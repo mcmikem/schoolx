@@ -41,7 +41,6 @@ import {
   useSubjects,
 } from "@/lib/hooks";
 import { isTimeoutResult, timeoutFallback, withTimeout } from "@/lib/hooks/utils";
-import { reportScoreForPrint } from "@/lib/report-summary";
 import { buildReportConfigSnapshot } from "@/lib/report-config-snapshot";
 import { logger } from "@/lib/logger";
 import { supabase } from "@/lib/supabase";
@@ -667,7 +666,10 @@ export default function ReportCardsPage() {
         )
         .map((g) => ({
           ...(g as object),
-          subjects: { id: g.subject_id, name: nameById.get(g.subject_id as string) || (g as any).subject_id || "Subject" },
+          subjects: {
+            id: g.subject_id,
+            name: nameById.get(g.subject_id as string) || (g as any).subject_id || "Subject",
+          },
         }));
       return { rows, offline: true };
     }
@@ -2624,7 +2626,10 @@ export default function ReportCardsPage() {
       <ConfirmDialog
         isOpen={confirmGenerateAll}
         onClose={() => setConfirmGenerateAll(false)}
-        onConfirm={() => { setConfirmGenerateAll(false); handleGenerateAll(); }}
+        onConfirm={() => {
+          setConfirmGenerateAll(false);
+          handleGenerateAll();
+        }}
         title="Generate report cards for all classes?"
         message={`This will generate and save report cards for every class with students (${classes.length} classes). It may take a while. Continue?`}
         confirmLabel="Generate all"
