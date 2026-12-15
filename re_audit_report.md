@@ -30,10 +30,19 @@
   unavailable-slot checks, atomic inserts, and transactional audit logging.
 - The migration was applied remotely as
   `20261205000100_timetable_approval_rpc.sql`.
-- Current approval route does not yet enforce all room/availability checks.
+- Schedule replacement is now versioned and transactional (Phase 2):
+  `20261207000000_timetable_schedule_version.sql` creates
+  `timetable_schedule_versions` + `timetable_generation_previews`, indexes
+  `teacher_timetable(academic_year, day, period)`, and the
+  `replace_timetable_schedule` RPC. `POST /api/timetable/schedule/` is live
+  and `SchoolDaySetupModal` saves through it (legacy client path kept only as
+  an endpoint-unreachable fallback). Rollback-safe: constraint remapping is
+  validated before any write, stale `expectedVersion` returns 409.
+- Remaining: generator preview versioning (single-use `previewId` tokens,
+  Phase 4) and scoped entry/event write endpoints (Phase 3). The approval RPC
+  already enforces room and availability checks server-side.
 - Current timetable/calendar writes still need scoped endpoints and timeout
   coverage.
-- Current schedule model does not yet contain the version/RPC migration.
 
 These are no longer ambiguous design decisions; the revised document names the
 required schema, endpoints, transaction function, file paths, status codes, and

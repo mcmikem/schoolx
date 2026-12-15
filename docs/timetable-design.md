@@ -543,5 +543,9 @@ test Saturday behavior separately for the main grid and FullCalendar.
 - Upper-secondary (S5–S6): bell schedule validated; NCDC weekly subject targets are only published for S1–S4, so the weekly-load panel is hidden for S5–S6 (manual confirmation required).
 - Year-aware public calendar: resolved (TermCalendar now derives holidays and term dates from the current year).
 - Server-side conflict and schedule transactions: resolved (approve_timetable_entries RPC with advisory lock + scope checks; generate route uses it when available).
+- Schedule versioning (Phase 2): resolved — migration
+  `20261207000000_timetable_schedule_version.sql` (applied remotely),
+  `replace_timetable_schedule` RPC, live `POST /api/timetable/schedule/`, and
+  `SchoolDaySetupModal` saving through the endpoint.
 - Full optimization solver: deferred; the deterministic preview solver is
   acceptable for v1.
