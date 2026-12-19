@@ -84,7 +84,7 @@ export const plans = [
       "Budget tracking",
       "Ugandan school-day timetables",
       "Lottie animated empty states",
-      "Tremor KPI dashboards",
+      "KPI dashboards",
       "Up to 10 admin users",
     ],
     featured: true,

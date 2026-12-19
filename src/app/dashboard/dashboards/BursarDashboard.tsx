@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import BursarReceiptPanel from "@/components/dashboard/BursarReceiptPanel";
 import SchoolCalendar from "@/components/dashboard/SchoolCalendar";
 import MoneyPositionStrip from "@/components/dashboard/MoneyPositionStrip";
-import TremorKPI from "@/components/dashboard/TremorKPI";
+import KpiCard from "@/components/dashboard/KpiCard";
 
 import ErrorBoundary from "@/components/ErrorBoundary";
 import MaterialIcon from "@/components/MaterialIcon";
@@ -519,7 +519,7 @@ function BursarDashboardContent() {
         )}
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {metrics.map((metric) => (
-            <TremorKPI
+            <KpiCard
               key={metric.label + metric.href}
               label={metric.label}
               value={figuresReady ? metric.value : "—"}
