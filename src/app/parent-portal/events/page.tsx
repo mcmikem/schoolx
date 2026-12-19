@@ -1,13 +1,13 @@
 "use client";
-import { useState, useEffect, useCallback, useMemo } from "react";
-import { useAuth } from "@/lib/auth-context";
-import { supabase } from "@/lib/supabase";
-import { withTimeout, timeoutFallback, getLocalDateString } from "@/lib/hooks/utils";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import MaterialIcon from "@/components/MaterialIcon";
-import { PageHeader } from "@/components/ui/PageHeader";
-import ParentPortalShell from "@/components/parent-portal/ParentPortalShell";
 import { ChildSelector } from "@/components/parent-portal/ChildSelector";
 import { useParentPortal } from "@/components/parent-portal/ParentPortalProvider";
+import ParentPortalShell from "@/components/parent-portal/ParentPortalShell";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { useAuth } from "@/lib/auth-context";
+import { getLocalDateString, timeoutFallback, withTimeout } from "@/lib/hooks/utils";
+import { supabase } from "@/lib/supabase";
 
 interface SchoolEvent {
   id: string;
@@ -36,8 +36,8 @@ const TYPE_STYLES: Record<string, string> = {
 const TYPE_ICONS: Record<string, string> = {
   exam: "checklist",
   meeting: "groups",
-  holiday: "beach_access",
-  event: "celebration",
+  holiday: "event_busy",
+  event: "stars",
   academic: "menu_book",
   substitution: "swap_horiz",
 };
@@ -152,7 +152,7 @@ export default function ParentEventsPage() {
 
   return (
     <ParentPortalShell pageTitle="School calendar">
-      <div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-6 animate-in fade-in duration-500">
+      <div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto w-full min-w-0 space-y-6 animate-in fade-in duration-500">
         <PageHeader
           title="School calendar"
           subtitle="Exams, meetings, holidays and activities from your child's school"

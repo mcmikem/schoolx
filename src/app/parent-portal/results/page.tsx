@@ -1,16 +1,16 @@
 "use client";
-import { useState, useEffect, useCallback } from "react";
-import { useAuth } from "@/lib/auth-context";
-import { isPleCoreSubject } from "@/lib/uganda-report";
-import { getDivisionColor, getGradeColor } from "@/lib/grading";
-import { supabase } from "@/lib/supabase";
-import { withTimeout, timeoutFallback } from "@/lib/hooks/utils";
+import { useCallback, useEffect, useState } from "react";
 import MaterialIcon from "@/components/MaterialIcon";
-import { PageHeader } from "@/components/ui/PageHeader";
-import { Card, CardBody } from "@/components/ui/Card";
-import ParentPortalShell from "@/components/parent-portal/ParentPortalShell";
 import { ChildSelector } from "@/components/parent-portal/ChildSelector";
 import { useParentPortal } from "@/components/parent-portal/ParentPortalProvider";
+import ParentPortalShell from "@/components/parent-portal/ParentPortalShell";
+import { Card, CardBody } from "@/components/ui/Card";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { useAuth } from "@/lib/auth-context";
+import { getDivisionColor, getGradeColor } from "@/lib/grading";
+import { timeoutFallback, withTimeout } from "@/lib/hooks/utils";
+import { supabase } from "@/lib/supabase";
+import { isPleCoreSubject } from "@/lib/uganda-report";
 
 interface ReportCardRecord {
   id: string;
@@ -91,7 +91,12 @@ function getDemoReportCards(child: {
     subjects: t.subjects,
     aggregate: t.aggregate,
     division: t.division,
-    best4: (t.subjects.filter((s) => isPleCoreSubject(s)).length > 0 ? t.subjects.filter((s) => isPleCoreSubject(s)) : t.subjects).slice(0, 4).map((s) => s.finalScore),
+    best4: (t.subjects.filter((s) => isPleCoreSubject(s)).length > 0
+      ? t.subjects.filter((s) => isPleCoreSubject(s))
+      : t.subjects
+    )
+      .slice(0, 4)
+      .map((s) => s.finalScore),
     attendance_rate: 95,
     generated_at: new Date("2026-04-20T09:00:00Z").toISOString(),
   }));
@@ -260,7 +265,7 @@ export default function ParentResultsPage() {
                         </p>
                         <p className="text-sm text-[var(--on-surface-variant)]">
                           {report.students?.first_name} {report.students?.last_name}
-                          {report.students?.class ? ` &middot; ${report.students.class.name}` : ""}
+                          {report.students?.class ? ` · ${report.students.class.name}` : ""}
                         </p>
                       </div>
                       <div className="text-right">

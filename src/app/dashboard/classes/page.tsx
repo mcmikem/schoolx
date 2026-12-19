@@ -1,23 +1,24 @@
 "use client";
 
-import { PageErrorBoundary } from "@/components/PageErrorBoundary";
-import { useState, useEffect, useCallback, useRef } from "react";
-import { useAuth } from "@/lib/auth-context";
-import { supabase } from "@/lib/supabase";
-import { useToast } from "@/components/Toast";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { EmptyState } from "@/components/EmptyState";
 import MaterialIcon from "@/components/MaterialIcon";
-import { PageHeader } from "@/components/ui/PageHeader";
+import { PageErrorBoundary } from "@/components/PageErrorBoundary";
+import { useToast } from "@/components/Toast";
 import { Card, CardBody } from "@/components/ui/Card";
 import { Button } from "@/components/ui/index";
-import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { TableSkeleton } from "@/components/ui/Skeleton";
-import { EmptyState } from "@/components/EmptyState";
 import { Modal } from "@/components/ui/Modal";
-import { getErrorMessage } from "@/lib/validation";
-import { isClassScopedRole } from "@/lib/roles";
-import { isTimeoutResult, withTimeout, timeoutFallback } from "@/lib/hooks/utils";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { TableSkeleton } from "@/components/ui/Skeleton";
+import { useAuth } from "@/lib/auth-context";
+import { CrudWriteError, createRecord, deleteRecord, updateRecord } from "@/lib/crud-service";
+import { DEMO_CLASSES, DEMO_STUDENTS } from "@/lib/demo-data";
 import { useStudentTotal } from "@/lib/hooks/students";
-import { createRecord, updateRecord, deleteRecord, CrudWriteError } from "@/lib/crud-service";
+import { isTimeoutResult, timeoutFallback, withTimeout } from "@/lib/hooks/utils";
+import { isClassScopedRole } from "@/lib/roles";
+import { supabase } from "@/lib/supabase";
+import { getErrorMessage } from "@/lib/validation";
 
 interface ClassRow {
   id: string;
@@ -92,38 +93,14 @@ export default function ClassesPage() {
       return;
     }
     if (isDemo) {
-      setClasses([
-        {
-          id: "demo-1",
-          name: "P.1A",
-          level: "P.1",
-          stream: "A",
-          max_students: 60,
+      // Same classes and pupils every other demo screen counts.
+      setClasses(
+        DEMO_CLASSES.map((c) => ({
+          ...c,
           academic_year: CURRENT_YEAR,
-          class_teacher_id: null,
-          student_count: 42,
-        },
-        {
-          id: "demo-2",
-          name: "P.2B",
-          level: "P.2",
-          stream: "B",
-          max_students: 55,
-          academic_year: CURRENT_YEAR,
-          class_teacher_id: null,
-          student_count: 38,
-        },
-        {
-          id: "demo-3",
-          name: "S.1 Science",
-          level: "S.1",
-          stream: "Science",
-          max_students: 50,
-          academic_year: CURRENT_YEAR,
-          class_teacher_id: null,
-          student_count: 45,
-        },
-      ]);
+          student_count: DEMO_STUDENTS.filter((student) => student.class_id === c.id).length,
+        })),
+      );
       setLoading(false);
       return;
     }
@@ -432,7 +409,8 @@ export default function ClassesPage() {
               className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-sm outline-none focus:ring-2 focus:ring-[var(--primary)]"
             />
           </div>
-          <select aria-label="Filter by year"
+          <select
+            aria-label="Filter by year"
             value={yearFilter}
             onChange={(e) => setYearFilter(e.target.value)}
             className="px-4 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-sm outline-none focus:ring-2 focus:ring-[var(--primary)]"
@@ -584,10 +562,14 @@ export default function ClassesPage() {
               <form onSubmit={handleSave} className="p-6 space-y-4">
                 <div className="grid grid-cols-2 gap-4">
                   <div className="col-span-2">
-                    <label className="block text-xs font-semibold text-[var(--on-surface-variant)] uppercase tracking-wide mb-1.5" htmlFor="class-name">
+                    <label
+                      className="block text-xs font-semibold text-[var(--on-surface-variant)] uppercase tracking-wide mb-1.5"
+                      htmlFor="class-name"
+                    >
                       Class Name *
                     </label>
-                    <input id="class-name"
+                    <input
+                      id="class-name"
                       value={form.name}
                       onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                       placeholder="e.g. P.5A, S.2 Science"
@@ -597,10 +579,14 @@ export default function ClassesPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[var(--on-surface-variant)] uppercase tracking-wide mb-1.5" htmlFor="level">
+                    <label
+                      className="block text-xs font-semibold text-[var(--on-surface-variant)] uppercase tracking-wide mb-1.5"
+                      htmlFor="level"
+                    >
                       Level *
                     </label>
-                    <input id="level"
+                    <input
+                      id="level"
                       value={form.level}
                       onChange={(e) => setForm((f) => ({ ...f, level: e.target.value }))}
                       placeholder="e.g. P.5, S.2"
@@ -610,10 +596,14 @@ export default function ClassesPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[var(--on-surface-variant)] uppercase tracking-wide mb-1.5" htmlFor="stream">
+                    <label
+                      className="block text-xs font-semibold text-[var(--on-surface-variant)] uppercase tracking-wide mb-1.5"
+                      htmlFor="stream"
+                    >
                       Stream
                     </label>
-                    <input id="stream"
+                    <input
+                      id="stream"
                       value={form.stream}
                       onChange={(e) => setForm((f) => ({ ...f, stream: e.target.value }))}
                       placeholder="e.g. A, Science, Arts"
@@ -622,10 +612,14 @@ export default function ClassesPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[var(--on-surface-variant)] uppercase tracking-wide mb-1.5" htmlFor="max-students">
+                    <label
+                      className="block text-xs font-semibold text-[var(--on-surface-variant)] uppercase tracking-wide mb-1.5"
+                      htmlFor="max-students"
+                    >
                       Max Students
                     </label>
-                    <input id="max-students"
+                    <input
+                      id="max-students"
                       type="number"
                       inputMode="numeric"
                       min={1}
@@ -636,10 +630,14 @@ export default function ClassesPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[var(--on-surface-variant)] uppercase tracking-wide mb-1.5" htmlFor="academic-year">
+                    <label
+                      className="block text-xs font-semibold text-[var(--on-surface-variant)] uppercase tracking-wide mb-1.5"
+                      htmlFor="academic-year"
+                    >
                       Academic Year
                     </label>
-                    <input id="academic-year"
+                    <input
+                      id="academic-year"
                       value={form.academic_year}
                       onChange={(e) => setForm((f) => ({ ...f, academic_year: e.target.value }))}
                       placeholder={CURRENT_YEAR}
@@ -649,10 +647,14 @@ export default function ClassesPage() {
                   </div>
                   {teachers.length > 0 && (
                     <div className="col-span-2">
-                      <label className="block text-xs font-semibold text-[var(--on-surface-variant)] uppercase tracking-wide mb-1.5" htmlFor="class-teacher">
+                      <label
+                        className="block text-xs font-semibold text-[var(--on-surface-variant)] uppercase tracking-wide mb-1.5"
+                        htmlFor="class-teacher"
+                      >
                         Class Teacher
                       </label>
-                      <select id="class-teacher"
+                      <select
+                        id="class-teacher"
                         value={form.class_teacher_id}
                         onChange={(e) => setForm((f) => ({ ...f, class_teacher_id: e.target.value }))}
                         className="w-full px-4 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-container-low)] text-sm outline-none focus:ring-2 focus:ring-[var(--primary)]"
@@ -684,10 +686,14 @@ export default function ClassesPage() {
         <Modal isOpen={showBulk} onClose={() => setShowBulk(false)} title="Assign a class teacher in bulk">
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-[var(--on-surface-variant)] uppercase tracking-wide mb-1.5" htmlFor="teacher">
+              <label
+                className="block text-xs font-semibold text-[var(--on-surface-variant)] uppercase tracking-wide mb-1.5"
+                htmlFor="teacher"
+              >
                 Teacher
               </label>
-              <select id="teacher"
+              <select
+                id="teacher"
                 value={bulkTeacherId}
                 onChange={(e) => setBulkTeacherId(e.target.value)}
                 className="w-full px-4 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-container-low)] text-sm outline-none focus:ring-2 focus:ring-[var(--primary)]"

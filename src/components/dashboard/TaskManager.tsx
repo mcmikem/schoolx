@@ -18,10 +18,13 @@ export default function TaskManager({
   tasks,
   emptyMessage = "All clear! No pending tasks.",
   variant = "cards",
+  highlightFirst = false,
 }: {
   tasks: Task[];
   emptyMessage?: string;
   variant?: "cards" | "list";
+  /** List only: give the first task, if urgent, a full button. */
+  highlightFirst?: boolean;
 }) {
   if (tasks.length === 0) {
     return (
@@ -35,7 +38,8 @@ export default function TaskManager({
   if (variant === "list") {
     return (
       <ul className="divide-y divide-[var(--border)]">
-        {tasks.map((task) => {
+        {tasks.map((task, index) => {
+          const featured = highlightFirst && index === 0 && task.priority === "urgent";
           const colors = {
             urgent: "bg-[var(--red-soft)] text-[var(--red-ink)]",
             attention: "bg-[var(--amber-soft)] text-[var(--amber-ink)]",
@@ -43,24 +47,40 @@ export default function TaskManager({
           }[task.priority];
 
           return (
-            <li key={task.id} className="flex items-start gap-3 py-3 sm:items-center">
+            <li
+              key={task.id}
+              className={`flex items-start gap-3 py-3 sm:items-center ${featured ? "flex-wrap sm:flex-nowrap" : ""}`}
+            >
               <span
                 className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full sm:mt-0 ${colors}`}
               >
                 <MaterialIcon icon={task.icon} className="text-base" />
               </span>
               <p className="min-w-0 flex-1 text-[13px] font-semibold leading-snug text-[var(--t1)]">{task.label}</p>
-              <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
+              <div
+                className={
+                  featured
+                    ? "flex w-full shrink-0 items-center justify-end gap-4 sm:w-auto"
+                    : "flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3"
+                }
+              >
                 {task.secondary && (
                   <button
                     type="button"
                     onClick={task.secondary.onClick}
-                    className="text-xs font-semibold text-[var(--t3)] transition-colors hover:text-[var(--t1)]"
+                    className="!text-xs font-semibold text-[var(--t3)] transition-colors hover:text-[var(--t1)]"
                   >
                     {task.secondary.label}
                   </button>
                 )}
-                <Link href={task.href} className="text-xs font-bold text-[var(--primary)] hover:underline">
+                <Link
+                  href={task.href}
+                  className={
+                    featured
+                      ? "btn-pill btn-primary min-h-11"
+                      : "text-xs font-bold text-[var(--primary)] hover:underline"
+                  }
+                >
                   {task.cta}
                 </Link>
               </div>

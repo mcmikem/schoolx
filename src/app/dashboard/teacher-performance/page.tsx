@@ -1,13 +1,13 @@
 "use client";
-import { PageErrorBoundary } from "@/components/PageErrorBoundary";
-import { useState, useEffect, useMemo, useCallback } from "react";
-import { useAuth } from "@/lib/auth-context";
-import { useAcademic } from "@/lib/academic-context";
-import { supabase } from "@/lib/supabase";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import MaterialIcon from "@/components/MaterialIcon";
+import { PageErrorBoundary } from "@/components/PageErrorBoundary";
 import { useToast } from "@/components/Toast";
-import { PageHeader } from "@/components/ui/PageHeader";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { useAcademic } from "@/lib/academic-context";
+import { useAuth } from "@/lib/auth-context";
+import { supabase } from "@/lib/supabase";
 
 interface TeacherStats {
   teacherId: string;
@@ -338,7 +338,7 @@ export default function TeacherPerformancePage() {
                 {m === "lessonPlans"
                   ? stats.reduce((a, b) => a + b.lessonPlansCount, 0)
                   : m === "syllabus"
-                    ? Math.round(stats.reduce((a, b) => a + b.syllabusCoverage, 0) / stats.length) + "%"
+                    ? Math.round(stats.reduce((a, b) => a + b.syllabusCoverage, 0) / Math.max(stats.length, 1)) + "%"
                     : m === "grades"
                       ? stats.reduce((a, b) => a + b.gradesEntered, 0)
                       : stats.reduce((a, b) => a + b.attendanceMarked, 0)}
@@ -355,27 +355,33 @@ export default function TeacherPerformancePage() {
               </CardHeader>
               <CardBody className="p-0">
                 <div className="divide-y divide-outline-variant/10">
-                  {stats.every((t) => t.lessonPlansCount === 0 && t.syllabusCoverage === 0 && t.gradesEntered === 0 && t.attendanceMarked === 0) ? (
+                  {stats.every(
+                    (t) =>
+                      t.lessonPlansCount === 0 &&
+                      t.syllabusCoverage === 0 &&
+                      t.gradesEntered === 0 &&
+                      t.attendanceMarked === 0,
+                  ) ? (
                     <p className="p-4 text-sm text-[var(--t3)]">Not enough activity to rank yet.</p>
                   ) : (
                     leaderboard.map((entry) => (
-                    <button
-                      key={entry.teacherId}
-                      onClick={() => setSelectedTeacher(stats.find((s) => s.teacherId === entry.teacherId) || null)}
-                      className="w-full p-4 flex items-center gap-4 hover:bg-surface-bright transition-colors text-left"
-                    >
-                      <span className="text-2xl w-10">{getRankEmoji(entry.rank)}</span>
-                      <div className="flex-1">
-                        <div className="font-semibold text-on-surface">{entry.name}</div>
-                        <div className="text-sm text-on-surface-variant">
-                          {entry.badges.includes("prolific") && "📚 Prolific"}
-                          {entry.badges.includes("completes") && " ✅ Complete"}
-                          {entry.badges.includes("graded") && " 📝 Graded"}
+                      <button
+                        key={entry.teacherId}
+                        onClick={() => setSelectedTeacher(stats.find((s) => s.teacherId === entry.teacherId) || null)}
+                        className="w-full p-4 flex items-center gap-4 hover:bg-surface-bright transition-colors text-left"
+                      >
+                        <span className="text-2xl w-10">{getRankEmoji(entry.rank)}</span>
+                        <div className="flex-1">
+                          <div className="font-semibold text-on-surface">{entry.name}</div>
+                          <div className="text-sm text-on-surface-variant">
+                            {entry.badges.includes("prolific") && "📚 Prolific"}
+                            {entry.badges.includes("completes") && " ✅ Complete"}
+                            {entry.badges.includes("graded") && " 📝 Graded"}
+                          </div>
                         </div>
-                      </div>
-                      <div className="text-xl font-bold text-[var(--primary)]">{entry.score}</div>
-                    </button>
-                  ))
+                        <div className="text-xl font-bold text-[var(--primary)]">{entry.score}</div>
+                      </button>
+                    ))
                   )}
                   {leaderboard.length === 0 && (
                     <div className="p-8 text-center text-on-surface-variant">
@@ -409,7 +415,7 @@ export default function TeacherPerformancePage() {
                   <span className="text-on-surface-variant">Avg Syllabus Cover</span>
                   <span className="font-bold text-on-surface">
                     {stats.length > 0
-                      ? Math.round(stats.reduce((a, b) => a + b.syllabusCoverage, 0) / stats.length)
+                      ? Math.round(stats.reduce((a, b) => a + b.syllabusCoverage, 0) / Math.max(stats.length, 1))
                       : 0}
                     %
                   </span>

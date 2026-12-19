@@ -30,7 +30,6 @@ interface Message {
 }
 
 const STORAGE_KEY = "skoolmate_owly_messages_v1";
-const FAB_HINT_FLAG = "owly_fab_hint_seen_v1";
 const MAX_STORED_MESSAGES = 40;
 const AI_TIMEOUT_MS = 12000;
 
@@ -202,8 +201,6 @@ export default function OwlAssistant() {
   const [online, setOnline] = useState(true);
   const [fabVisible, setFabVisible] = useState(true);
   const [dismissedSuggestions, setDismissedSuggestions] = useState<Set<string>>(() => new Set());
-  const [fabHint, setFabHint] = useState(false);
-  const hintInitFor = useRef<string | null>(null);
   const lastScrollY = useRef(0);
   // Status communications that arrived while the chat is closed sit here as a
   // badge on the owl and are delivered as messages when it opens.
@@ -326,21 +323,6 @@ export default function OwlAssistant() {
     setSuggestionOpen(false);
   }, []);
 
-  // One-time "Ask Owly" label. The owl icon alone gives a first-time user no
-  // clue that it is a guide, and a badge only appears when Owly has a reason to
-  // speak. This shows the name once, then never again for that user.
-  useEffect(() => {
-    if (!userId) {
-      hintInitFor.current = null;
-      setFabHint(false);
-      return;
-    }
-    // Read once per user, for the same StrictMode reason as the first-run flag.
-    if (hintInitFor.current === userId) return;
-    hintInitFor.current = userId;
-    setFabHint(readUserScoped<boolean>(FAB_HINT_FLAG, userId) !== true);
-  }, [userId]);
-
   // Opening the assistant delivers any status message that queued as a badge.
   useEffect(() => {
     if (!open || !commBadge) return;
@@ -399,7 +381,6 @@ ${detail}`
         if (!guide) return;
         setWalkthrough(null);
         setSuggestionOpen(false);
-        setFabHint(false);
         setOpen(true);
         setMessages((prev) => [...prev, { role: "assistant", text: guideToMessage(guide), time: time() }]);
         return;
@@ -435,7 +416,6 @@ ${request.detail}`
       if (request.kind === "error") {
         setWalkthrough(null);
         setSuggestionOpen(false);
-        setFabHint(false);
         setOpen(true);
         setMessages((prev) => [...prev, { role: "assistant", text: errorToMessage(request.message), time: time() }]);
         return;
@@ -444,7 +424,6 @@ ${request.detail}`
         setWalkthrough(pickWalkthrough(rolesRef.current) ?? FALLBACK_WALKTHROUGH);
         setWalkthroughStep(0);
         setSuggestionOpen(false);
-        setFabHint(false);
         setOpen(true);
         return;
       }
@@ -550,19 +529,6 @@ ${request.detail}`
   const tour = pickWalkthrough(user?.roles?.length ? user.roles : user?.role ? [user.role] : []);
   const fallbackTour = tour ?? FALLBACK_WALKTHROUGH;
 
-  // Remember that the label has actually been seen, not merely queued: a new
-  // user who arrives with the first-run popup should still meet it next time.
-  useEffect(() => {
-    if (!userId || !fabHint || open || attention) return;
-    writeUserScoped(FAB_HINT_FLAG, userId, true);
-  }, [userId, fabHint, open, attention]);
-
-  useEffect(() => {
-    if (!fabHint || !fabVisible || open || attention) return;
-    const timer = window.setTimeout(() => setFabHint(false), 8000);
-    return () => window.clearTimeout(timer);
-  }, [fabHint, fabVisible, open, attention]);
-
   const dismissSuggestion = (id: string) => {
     setDismissedSuggestions((prev) => {
       const next = new Set(prev);
@@ -570,9 +536,6 @@ ${request.detail}`
       return next;
     });
     setSuggestionOpen(false);
-    // Do not replace one window with another: a label appearing the moment the
-    // user dismisses a suggestion is the same "it opened something else" feel.
-    setFabHint(false);
   };
 
   const openWalkthrough = (which: Walkthrough) => {
@@ -580,7 +543,6 @@ ${request.detail}`
     setWalkthroughStep(0);
     setOpen(true);
     setSuggestionOpen(false);
-    setFabHint(false);
   };
 
   const handleFabClick = () => {
@@ -599,7 +561,6 @@ ${request.detail}`
       setSuggestionOpen(true);
       return;
     }
-    setFabHint(false);
     setOpen(true);
   };
 
@@ -660,51 +621,6 @@ ${request.detail}`
               {currentSuggestion.cta}
             </button>
           </div>
-        </div>
-      )}
-
-      {/* ── One-time welcome bubble ── */}
-      {fabHint && !open && !attention && fabVisible && (
-        <div
-          role="status"
-          aria-label="Owly welcome"
-          data-owl-float=""
-          className="fixed z-[9990] w-[min(320px,calc(100vw-32px))] rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-xl bottom-[calc(var(--mobile-nav-clearance)+74px)] right-4 sm:bottom-[92px] sm:right-6"
-        >
-          <div className="flex items-start gap-2">
-            <Image
-              src="/SkoolMate logos/SchoolMate icon.svg"
-              alt=""
-              width={28}
-              height={28}
-              loading="eager"
-              className="shrink-0 rounded-lg"
-            />
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-bold leading-snug text-[var(--t1)]">Hi, I’m Owly.</p>
-              <p className="mt-1 text-xs leading-relaxed text-[var(--t2)]">
-                I can help with SkoolMate. Ask me anything.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setFabHint(false)}
-              className="tap-44 -m-1 shrink-0 rounded-full p-1 text-[var(--t3)]"
-              aria-label="Dismiss Owly welcome"
-            >
-              <MaterialIcon icon="close" size={16} />
-            </button>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setFabHint(false);
-              setOpen(true);
-            }}
-            className="mt-3 min-h-10 w-full rounded-xl bg-[var(--primary)] px-3 text-sm font-semibold text-white"
-          >
-            Ask Owly
-          </button>
         </div>
       )}
 

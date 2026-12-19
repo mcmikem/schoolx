@@ -45,7 +45,8 @@ export function Tabs({ tabs, activeTab, onChange, className = "", scroll = false
     <div
       className={cn(
         "flex gap-1 p-1 bg-[var(--surface-container-low)] border border-[var(--border)] rounded-xl",
-        scroll ? "w-full flex-nowrap overflow-x-auto no-scrollbar sm:w-auto" : "flex-wrap sm:flex-nowrap",
+        "w-full flex-nowrap overflow-x-auto no-scrollbar",
+        !scroll && "sm:w-fit sm:max-w-full",
         className,
       )}
       role="tablist"
@@ -66,7 +67,7 @@ export function Tabs({ tabs, activeTab, onChange, className = "", scroll = false
           onKeyDown={(e) => handleKeyDown(e, i)}
           className={cn(
             "px-3 sm:px-4 py-2 text-[13px] sm:text-sm font-medium rounded-lg transition-all text-center min-h-9",
-            scroll ? "shrink-0 whitespace-nowrap" : "flex-1 min-w-[140px] sm:min-w-0 sm:flex-none",
+            "shrink-0 whitespace-nowrap",
             activeTab === tab.id
               ? "bg-[var(--surface)] text-[var(--t1)] shadow-[var(--sh1)]"
               : "text-[var(--t3)] hover:text-[var(--t2)]",

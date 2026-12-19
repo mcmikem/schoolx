@@ -522,17 +522,13 @@ export function useAnalytics(schoolId?: string) {
             { name: "Science", value: 72 },
             { name: "Social Studies", value: 68 },
           ],
-          feeCollection: [
-            { name: "Term 1", value: 45000000 },
-            { name: "Term 2", value: 42000000 },
-            { name: "Term 3", value: 38000000 },
-          ],
+          feeCollection: [{ name: "Term 1", value: DEMO_SUMMARY.feesCollected }],
           stats: {
-            totalStudents: 847,
+            totalStudents: DEMO_SUMMARY.students,
             avgAttendance: 92,
             avgGrade: 74,
-            feeCollectionRate: 78,
-            projectedRevenue: 57500000,
+            feeCollectionRate: DEMO_SUMMARY.collectionRate,
+            projectedRevenue: DEMO_SUMMARY.feesExpected,
           },
         });
         setLoading(false);

@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { cn } from "@/lib/utils";
 import MaterialIcon from "@/components/MaterialIcon";
 import { TableSkeleton } from "@/components/ui/Skeleton";
+import { cn } from "@/lib/utils";
 
 export interface DataColumn<T> {
   /** Stable identifier, also used as the sort key when `sortValue` is set. */
@@ -131,7 +131,7 @@ export function DataTable<T>({
                       >
                         {column.header}
                         <MaterialIcon
-                          icon={active ? (sort!.dir === "asc" ? "arrow_upward" : "arrow_downward") : "unfold_more"}
+                          icon={active ? (sort!.dir === "asc" ? "arrow_upward" : "arrow_downward") : "swap_vert"}
                           className={cn("text-[14px]", active ? "text-[var(--primary)]" : "opacity-50")}
                         />
                       </button>

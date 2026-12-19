@@ -505,7 +505,7 @@ export default function TopBar({ pageTitle, onSignOut }: { pageTitle: string; on
           </div>
         )}
         <div className="min-w-0">
-          <div className="text-[15px] sm:text-[17px] font-bold text-[var(--t1)] tracking-[-.2px] truncate leading-tight">
+          <div className="text-[15px] sm:text-[17px] font-bold text-[var(--t1)] tracking-[-.2px] truncate leading-tight hidden sm:block">
             {pageTitle}
           </div>
           <div className="text-xs text-[var(--t3)] truncate leading-tight mt-0.5 hidden sm:block">

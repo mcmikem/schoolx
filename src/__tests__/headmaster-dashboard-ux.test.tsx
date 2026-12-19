@@ -1,7 +1,7 @@
-import React from "react";
 import { render, screen, within } from "@testing-library/react";
-import { ToastProvider } from "@/components/Toast";
+import React from "react";
 import HeadmasterDashboard from "@/app/dashboard/dashboards/HeadmasterDashboard";
+import { ToastProvider } from "@/components/Toast";
 
 jest.mock("@/lib/auth-context", () => ({
   useAuth: () => ({
@@ -57,6 +57,7 @@ jest.mock("@/lib/hooks/useDashboardExtraData", () => ({
     timedOut: false,
   }),
 }));
+jest.mock("@/lib/school-day", () => ({ isWeekend: () => false }));
 jest.mock("@/lib/utils", () => ({
   formatNumber: (value: number) => String(value),
   greetingFor: () => "Good morning",
@@ -65,6 +66,7 @@ jest.mock("@/lib/utils", () => ({
 jest.mock("@/components/brand/OwlMascot", () => () => <div />);
 jest.mock("@/components/dashboard/SchoolCalendar", () => () => <div>School calendar</div>);
 jest.mock("@/components/dashboard/TaskManager", () => () => <div>Task manager</div>);
+jest.mock("@/components/dashboard/UpcomingEvents", () => () => <div>Coming up</div>);
 jest.mock("@/components/dashboard/TeamPreview", () => () => <div>Team preview</div>);
 jest.mock("@/components/dashboard/UpNextCard", () => ({ task }: any) => <div>{task?.label || "All caught up"}</div>);
 jest.mock("@/components/ErrorBoundary", () => ({ children }: { children: React.ReactNode }) => <>{children}</>);
@@ -101,7 +103,7 @@ describe("Headmaster dashboard metrics", () => {
     expect(feeCard).toHaveTextContent(/50% of expected/);
     expect(feeCard).toHaveTextContent(/3 overdue/);
 
-    const commonActions = screen.getByRole("navigation", { name: /headmaster common actions/i });
-    expect(within(commonActions).getByRole("link", { name: /students/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /needs you/i })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: /common actions/i })).not.toBeInTheDocument();
   });
 });

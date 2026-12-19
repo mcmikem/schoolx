@@ -1,5 +1,5 @@
 import { readFileSync } from "fs";
-import { getRequiredModuleForPath, isModuleInFeatureStage, type FeatureStage } from "@/lib/modules/catalog";
+import { type FeatureStage, getRequiredModuleForPath, isModuleInFeatureStage } from "@/lib/modules/catalog";
 
 /**
  * Regression cover for the `core`-plan dead zone.
@@ -71,12 +71,11 @@ describe("the two call sites actually use the filtered list", () => {
   // which is exactly how the bug came back once. Pin the render sites too.
   const read = (path: string) => readFileSync(path, "utf8");
 
-  it("TeacherDashboard renders the filtered actions, not the hardcoded array", () => {
+  it("TeacherDashboard gates its attendance and marks links by plan", () => {
     const src = read("src/app/dashboard/dashboards/TeacherDashboard.tsx");
-    expect(src).toContain("visibleTodayActions");
-    expect(src).toMatch(/<ActionPanel[\s\S]*?actions=\{visibleTodayActions\}/);
-    expect(src).not.toMatch(/actions=\{todayActions\}/);
-    expect(read("src/components/dashboard/ActionPanel.tsx")).toMatch(/\{actions\.map\(/);
+    expect(src).toContain('isIncluded("/dashboard/attendance")');
+    expect(src).toContain('const canRecordMarks = isIncluded("/dashboard/grades")');
+    expect(src).toMatch(/\{canRecordMarks && \(/);
   });
 
   it("TeacherQuickGuide filters its steps before rendering", () => {

@@ -1,19 +1,20 @@
 "use client";
-import { useState, useEffect, useCallback } from "react";
-import { useAuth } from "@/lib/auth-context";
-import { supabase } from "@/lib/supabase";
-import { withTimeout, timeoutFallback } from "@/lib/hooks/utils";
+import { useCallback, useEffect, useState } from "react";
 import MaterialIcon from "@/components/MaterialIcon";
-import { PageHeader } from "@/components/ui/PageHeader";
-import { Card, CardBody } from "@/components/ui/Card";
-import ParentPortalShell from "@/components/parent-portal/ParentPortalShell";
 import { ChildSelector } from "@/components/parent-portal/ChildSelector";
 import { useParentPortal } from "@/components/parent-portal/ParentPortalProvider";
+import ParentPortalShell from "@/components/parent-portal/ParentPortalShell";
+import { Card, CardBody } from "@/components/ui/Card";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { useAuth } from "@/lib/auth-context";
+import { timeoutFallback, withTimeout } from "@/lib/hooks/utils";
 import {
   calculateAttendanceStats,
   normalizeAttendanceRecords,
   ParentPortalAttendanceRecord,
 } from "@/lib/parent-portal";
+import { getDemoAttendance } from "@/lib/parent-portal-demo";
+import { supabase } from "@/lib/supabase";
 
 const STATUS_STYLES: Record<string, string> = {
   present: "bg-emerald-50 text-emerald-700 border-emerald-200",
@@ -34,12 +35,7 @@ export default function ParentAttendancePage() {
       if (!child) return;
       setLoading(true);
       if (isDemo) {
-        const demoRecords = Array.from({ length: 20 }, (_, i) => ({
-          id: `demo-${i}`,
-          date: new Date(Date.now() - i * 86400000).toISOString().split("T")[0],
-          status: ["present", "present", "present", "absent", "late"][i % 5],
-          notes: i % 5 === 3 ? "Parent not informed" : null,
-        }));
+        const demoRecords = getDemoAttendance(child.id);
         const normalized = normalizeAttendanceRecords(demoRecords);
         setRecords(normalized);
         setStats(calculateAttendanceStats(normalized));

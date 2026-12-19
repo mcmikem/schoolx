@@ -3,18 +3,18 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useAuth } from "@/lib/auth-context";
-import { useTheme } from "@/lib/theme-context";
-import { useSyncStatus } from "@/lib/useSyncStatus";
 import MaterialIcon from "@/components/MaterialIcon";
-import SkoolMateLogo from "@/components/SkoolMateLogo";
 import { OfflineModeBanner } from "@/components/OfflineModeBanner";
-import { StorageWarning } from "@/components/StorageWarning";
-import { useParentPortalGuard } from "@/lib/hooks/useParentPortalGuard";
 import { PageErrorBoundary } from "@/components/PageErrorBoundary";
 import { ChildSelector } from "@/components/parent-portal/ChildSelector";
 import { useParentPortal } from "@/components/parent-portal/ParentPortalProvider";
+import SkoolMateLogo from "@/components/SkoolMateLogo";
+import { StorageWarning } from "@/components/StorageWarning";
+import { useAuth } from "@/lib/auth-context";
+import { useParentPortalGuard } from "@/lib/hooks/useParentPortalGuard";
 import type { ParentPortalChild } from "@/lib/parent-portal";
+import { useTheme } from "@/lib/theme-context";
+import { useSyncStatus } from "@/lib/useSyncStatus";
 
 /**
  * Four destinations, named the way a parent talks about school.
@@ -285,7 +285,7 @@ function ParentPortalShellContent({ children, pageTitle }: { children: React.Rea
         <main
           id="main-content"
           aria-label={pageTitle}
-          className={`mx-auto flex w-full max-w-[1200px] min-w-0 flex-1 flex-col pb-[calc(5.75rem+env(safe-area-inset-bottom))] lg:pb-10 ${
+          className={`mx-auto flex w-full max-w-[1200px] min-w-0 flex-1 flex-col [&>*]:w-full [&>*]:min-w-0 pb-[calc(5.75rem+env(safe-area-inset-bottom))] lg:pb-10 ${
             onHome ? "" : "pt-1"
           }`}
         >
@@ -295,7 +295,7 @@ function ParentPortalShellContent({ children, pageTitle }: { children: React.Rea
 
       <nav
         aria-label="Parent portal mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-[var(--z-nav)] grid grid-cols-4 border-t border-[var(--border)] bg-[var(--surface)] px-2 pt-1.5 pb-[calc(0.4rem+env(safe-area-inset-bottom))] shadow-[0_-4px_18px_rgba(16,24,40,0.06)] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-[var(--z-nav)] flex [&>a]:min-w-0 [&>a]:flex-1 border-t border-[var(--border)] bg-[var(--surface)] px-2 pt-1.5 pb-[calc(0.4rem+env(safe-area-inset-bottom))] shadow-[0_-4px_18px_rgba(16,24,40,0.06)] lg:hidden"
       >
         {PARENT_NAV.map((item) => {
           const active = isActive(item.href);

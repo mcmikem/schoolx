@@ -1,15 +1,15 @@
 "use client";
 
-import { PageErrorBoundary } from "@/components/PageErrorBoundary";
-import { useState, useEffect, useRef } from "react";
-import { useAuth } from "@/lib/auth-context";
-import { useStudents, useClasses } from "@/lib/hooks";
-import { useAcademic } from "@/lib/academic-context";
-import { supabase } from "@/lib/supabase";
-import MaterialIcon from "@/components/MaterialIcon";
-import { cardClassName } from "@/lib/utils";
 import dynamic from "next/dynamic";
+import { useEffect, useRef, useState } from "react";
+import MaterialIcon from "@/components/MaterialIcon";
+import { PageErrorBoundary } from "@/components/PageErrorBoundary";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { useAcademic } from "@/lib/academic-context";
+import { useAuth } from "@/lib/auth-context";
+import { useClasses, useStudents } from "@/lib/hooks";
+import { supabase } from "@/lib/supabase";
+import { cardClassName } from "@/lib/utils";
 
 // recharts is ~390KB parsed. Keep it out of this route's initial chunk and
 // load it on demand — it matters on low-memory Android devices.
@@ -252,7 +252,7 @@ export default function PerformanceDNAPage() {
     <PageErrorBoundary>
       <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-8 animate-in fade-in duration-700">
         <div className="flex justify-between items-end flex-wrap gap-4">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
             <PageHeader
               title="Performance DNA"
               subtitle="Holistic student correlation and character-academic mapping"
@@ -314,7 +314,8 @@ export default function PerformanceDNAPage() {
               <p className="text-xs text-[var(--t3)] mt-1">8-week attendance rate for the selected class</p>
             </div>
             <div className="sm:w-56">
-              <select aria-label="Class"
+              <select
+                aria-label="Class"
                 value={trendClass}
                 onChange={(e) => setTrendClass(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-white text-xs font-semibold text-[var(--t2)] outline-none focus:ring-4 focus:ring-indigo-100"

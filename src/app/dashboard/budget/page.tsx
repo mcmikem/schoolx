@@ -1,16 +1,17 @@
 "use client";
-import { PageErrorBoundary } from "@/components/PageErrorBoundary";
-import { useState, useEffect, useCallback } from "react";
-import { useAuth } from "@/lib/auth-context";
-import { supabase } from "@/lib/supabase";
-import { useToast } from "@/components/Toast";
+import { useCallback, useEffect, useState } from "react";
 import MaterialIcon from "@/components/MaterialIcon";
-import { PageHeader } from "@/components/ui/PageHeader";
-import { Card, CardHeader, CardBody, CardTitle } from "@/components/ui/Card";
+import { PageErrorBoundary } from "@/components/PageErrorBoundary";
+import { useToast } from "@/components/Toast";
+import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Button } from "@/components/ui/index";
-import { Tabs, TabPanel } from "@/components/ui/Tabs";
-import { logger } from "@/lib/logger";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { TabPanel, Tabs } from "@/components/ui/Tabs";
+import { useAuth } from "@/lib/auth-context";
+import { DEMO_SUMMARY } from "@/lib/demo-summary";
 import { withTimeout } from "@/lib/hooks/utils";
+import { logger } from "@/lib/logger";
+import { supabase } from "@/lib/supabase";
 
 interface BudgetItem {
   id?: string;
@@ -37,7 +38,7 @@ const EXPENSE_CATEGORIES = [
 ];
 
 export default function BudgetPage() {
-  const { school } = useAuth();
+  const { school, isDemo } = useAuth();
   const toast = useToast();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -60,7 +61,7 @@ export default function BudgetPage() {
         15000,
         { count: 0, data: null, error: null } as any,
       );
-      setStudentCount(count || 0);
+      setStudentCount(isDemo ? DEMO_SUMMARY.students : count || 0);
 
       const { data: feeData } = await withTimeout(
         supabase
@@ -157,7 +158,7 @@ export default function BudgetPage() {
     } finally {
       setLoading(false);
     }
-  }, [school?.id]);
+  }, [isDemo, school?.id]);
 
   useEffect(() => {
     if (school?.id) loadData();

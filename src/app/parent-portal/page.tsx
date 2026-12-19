@@ -11,6 +11,7 @@ import { useParentPortal } from "@/components/parent-portal/ParentPortalProvider
 import ParentPortalShell from "@/components/parent-portal/ParentPortalShell";
 import { useToast } from "@/components/Toast";
 import { useAuth } from "@/lib/auth-context";
+import { cacheAside } from "@/lib/cache";
 import { getLocalDateString, timeoutFallback, withTimeout } from "@/lib/hooks/utils";
 import { logger } from "@/lib/logger";
 import {
@@ -29,7 +30,7 @@ import {
   ParentPortalPayment,
   pickPreferredSchemaRows,
 } from "@/lib/parent-portal";
-import { cacheAside } from "@/lib/cache";
+import { getDemoAttendance, getDemoFeeStructure, getDemoPayments } from "@/lib/parent-portal-demo";
 import { supabase } from "@/lib/supabase";
 
 /**
@@ -157,16 +158,10 @@ function ParentDashboardContent() {
     if (!selectedChild) return;
     if (isDemo) {
       setFeeAdjustments([]);
-      setFeeStructureItems([{ id: "demo-fee", name: "Tuition", amount: 1200000, term: "Term 1" }]);
-      setFeePayments([
-        {
-          id: "demo-pay",
-          amount_paid: 1080000,
-          payment_date: new Date().toISOString(),
-          payment_method: "Cash",
-          payment_reference: "DEMO-001",
-        },
-      ]);
+      // Same figures the Fees and Attendance pages show.
+      setFeeStructureItems(getDemoFeeStructure(selectedChild.id));
+      setFeePayments(getDemoPayments(selectedChild.id));
+      setAttendance(getDemoAttendance(selectedChild.id));
       return;
     }
     let cancelled = false;

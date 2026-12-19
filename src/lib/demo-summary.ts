@@ -37,3 +37,16 @@ export const DEMO_SUMMARY = {
   collectionRate: feesExpected > 0 ? Math.round((feesCollected / feesExpected) * 100) : 0,
   owingInFull: positions.filter((p) => p.balance > 0 && p.totalPaid === 0).length,
 };
+
+/** Every demo pupil who still owes money, largest balance first. */
+export const DEMO_DEBTORS = DEMO_STUDENTS.map((student, i) => ({
+  student_id: student.id,
+  first_name: student.first_name,
+  last_name: student.last_name,
+  parent_name: student.parent_name,
+  parent_phone: student.parent_phone,
+  class_name: DEMO_CLASSES.find((c) => c.id === student.class_id)?.name ?? null,
+  balance: positions[i].balance,
+}))
+  .filter((debtor) => debtor.balance > 0)
+  .sort((a, b) => b.balance - a.balance);

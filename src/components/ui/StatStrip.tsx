@@ -78,7 +78,8 @@ export function StatStrip({ items, columns = 4, className = "", ariaLive = "off"
           <dt className="text-xs font-semibold uppercase tracking-wide text-[var(--t3)]">{item.label}</dt>
           <dd
             className={cn(
-              "mt-1 truncate text-2xl font-bold tabular-nums leading-tight",
+              // Never truncate: half an amount of money is worse than a wrapped one.
+              "mt-1 break-words text-lg font-bold tabular-nums leading-tight sm:text-xl xl:text-2xl",
               toneClass[item.tone ?? "default"],
             )}
             title={typeof item.value === "string" ? item.value : undefined}

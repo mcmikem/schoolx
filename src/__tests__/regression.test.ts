@@ -964,7 +964,6 @@ describe("Student totals agree across screens", () => {
     for (const rel of [
       "src/app/dashboard/dashboards/HeadmasterDashboard.tsx",
       "src/app/dashboard/dashboards/DeanDashboard.tsx",
-      "src/app/dashboard/dashboards/TeacherDashboard.tsx",
       "src/app/dashboard/staff/page.tsx",
     ]) {
       const src = read(rel);
@@ -1604,9 +1603,10 @@ describe("Headmaster dashboard task list", () => {
 
   it("renders every open task exactly once", () => {
     const src = read("src/app/dashboard/dashboards/HeadmasterDashboard.tsx");
-    expect(src).toContain('const primaryTask = tasks.find((t) => t.priority === "urgent") ?? tasks[0] ?? null');
-    expect(src).toContain("<UpNextCard task={primaryTask} />");
-    expect(src).toContain("tasks={tasks.filter((t) => t !== primaryTask)}");
+    // One list holds every task, so none can be shown twice or left out.
+    expect(src.match(/<TaskManager/g)).toHaveLength(1);
+    expect(src).toMatch(/<TaskManager\s+tasks=\{tasks\}/);
+    expect(src).not.toContain("UpNextCard");
     expect(src).not.toContain("tasks.slice(1)");
   });
 

@@ -315,11 +315,11 @@ export default function ExamLabPage() {
   };
 
   return (
-    <div style={{ minHeight: "100vh", background: "#f6f7f9", padding: 16 }}>
+    <div style={{ minHeight: "100vh", background: "var(--bg)", color: "var(--t1)", padding: 16 }}>
       <div style={{ maxWidth: 1180, margin: "0 auto" }}>
         <header style={{ marginBottom: 16 }}>
           <h1 style={{ fontSize: 20, fontWeight: 700, margin: "0 0 4px" }}>Exam Lab</h1>
-          <p style={{ margin: 0, fontSize: 13, color: "#5b6472" }}>
+          <p style={{ margin: 0, fontSize: 13, color: "var(--t3)" }}>
             Drop in a past paper &mdash; a PDF (scans are read by OCR here in the browser) or a text file &mdash; or
             paste its text. You get the parsed questions, the form a pupil would answer on, and an honest list of
             anything the parser was unsure about.
@@ -332,13 +332,13 @@ export default function ExamLabPage() {
                 minHeight: 40,
                 alignItems: "center",
                 padding: "0 12px",
-                border: "1px solid #cbd1d9",
+                border: "1px solid var(--border)",
                 borderRadius: 7,
-                color: "#24384c",
+                color: "var(--t1)",
                 fontSize: 13,
                 fontWeight: 700,
                 textDecoration: "none",
-                background: "white",
+                background: "var(--surface)",
               }}
             >
               Review student submissions
@@ -367,15 +367,21 @@ export default function ExamLabPage() {
         </header>
 
         <section
-          style={{ background: "white", border: "1px solid #d8dce2", borderRadius: 10, padding: 14, marginBottom: 16 }}
+          style={{
+            background: "var(--surface)",
+            border: "1px solid var(--border)",
+            borderRadius: 10,
+            padding: 14,
+            marginBottom: 16,
+          }}
         >
           <h2 style={{ fontSize: 15, fontWeight: 700, margin: "0 0 4px" }}>Turn this paper into class practice</h2>
-          <p style={{ fontSize: 12, color: "#5b6472", margin: "0 0 12px" }}>
+          <p style={{ fontSize: 12, color: "var(--t3)", margin: "0 0 12px" }}>
             The original PDF stays attached as the source of truth. Pupils and teachers can check diagrams, graphs,
             tables and formulas against it.
           </p>
           {savedPapers.length > 0 && (
-            <div style={{ marginBottom: 12, border: "1px solid #e2e6eb", borderRadius: 8, padding: 10 }}>
+            <div style={{ marginBottom: 12, border: "1px solid var(--border)", borderRadius: 8, padding: 10 }}>
               <p style={{ fontSize: 12, fontWeight: 700, margin: "0 0 6px" }}>
                 Saved papers — resume a draft or update a published paper
               </p>
@@ -451,7 +457,10 @@ export default function ExamLabPage() {
             <p
               role="status"
               style={{
-                color: saveMessage.includes("published") || saveMessage.includes("Draft saved") ? "#1b5e34" : "#8a5a00",
+                color:
+                  saveMessage.includes("published") || saveMessage.includes("Draft saved")
+                    ? "var(--green)"
+                    : "var(--amber)",
                 fontSize: 13,
                 margin: "10px 0 0",
               }}
@@ -516,7 +525,8 @@ export default function ExamLabPage() {
               </label>
             </div>
 
-            <textarea aria-label="Extracted text"
+            <textarea
+              aria-label="Extracted text"
               value={text}
               onChange={(e) => {
                 setText(e.target.value);
@@ -533,7 +543,7 @@ export default function ExamLabPage() {
                 lineHeight: 1.5,
                 padding: 10,
                 borderRadius: 8,
-                border: "1px solid #d8dce2",
+                border: "1px solid var(--border)",
               }}
             />
 
@@ -626,7 +636,7 @@ export default function ExamLabPage() {
                 }}
                 style={{ fontSize: 12 }}
               />
-              <span style={{ fontSize: 11, color: "#5b6472", display: "block", marginTop: 4 }}>
+              <span style={{ fontSize: 11, color: "var(--t3)", display: "block", marginTop: 4 }}>
                 .txt or .pdf. A scanned PDF is read by OCR in this browser — expect tens of seconds per page, not
                 instantly.
               </span>
@@ -639,7 +649,7 @@ export default function ExamLabPage() {
                     padding: 12,
                     border: "1px solid #e6c36a",
                     borderRadius: 8,
-                    background: "#fff9e8",
+                    background: "var(--surface-container-low)",
                   }}
                 >
                   <strong style={{ display: "block", fontSize: 13 }}>This scan is too long to read all at once</strong>
@@ -660,7 +670,7 @@ export default function ExamLabPage() {
                         style={{
                           width: 100,
                           minHeight: 40,
-                          border: "1px solid #b9c0ca",
+                          border: "1px solid var(--border)",
                           borderRadius: 6,
                           padding: "4px 8px",
                         }}
@@ -678,7 +688,7 @@ export default function ExamLabPage() {
                         style={{
                           width: 100,
                           minHeight: 40,
-                          border: "1px solid #b9c0ca",
+                          border: "1px solid var(--border)",
                           borderRadius: 6,
                           padding: "4px 8px",
                         }}
@@ -697,15 +707,15 @@ export default function ExamLabPage() {
                       style={{
                         ...actionStyle,
                         minHeight: 40,
-                        background: "#24384c",
-                        color: "white",
-                        borderColor: "#24384c",
+                        background: "var(--primary)",
+                        color: "var(--on-primary)",
+                        borderColor: "var(--primary)",
                       }}
                     >
                       Read selected pages
                     </button>
                   </div>
-                  <p style={{ margin: "6px 0 0", fontSize: 11, color: "#5b6472" }}>
+                  <p style={{ margin: "6px 0 0", fontSize: 11, color: "var(--t3)" }}>
                     For example, choose pages 35 to 40 if the exam starts on PDF page 35.
                   </p>
                 </div>
@@ -714,18 +724,18 @@ export default function ExamLabPage() {
 
             {(reading || howRead || rawExtract) && (
               <div style={{ marginTop: 8, fontSize: 12 }}>
-                {reading && <div style={{ color: "#8a5a00" }}>{reading}</div>}
-                {howRead && <div style={{ color: "#1b5e34" }}>{howRead}</div>}
+                {reading && <div style={{ color: "var(--amber)" }}>{reading}</div>}
+                {howRead && <div style={{ color: "var(--green)" }}>{howRead}</div>}
                 {rawExtract && rawExtract.trim() && (
                   <details style={{ marginTop: 4 }}>
-                    <summary style={{ cursor: "pointer", color: "#5b6472" }}>
+                    <summary style={{ cursor: "pointer", color: "var(--t3)" }}>
                       Show exactly what was read from the file
                     </summary>
                     <pre
                       style={{
                         maxHeight: 240,
                         overflow: "auto",
-                        background: "#f4f5f7",
+                        background: "var(--surface-container-low)",
                         padding: 8,
                         borderRadius: 6,
                         fontSize: 11,
@@ -744,8 +754,8 @@ export default function ExamLabPage() {
                 style={{
                   marginTop: 8,
                   fontSize: 12,
-                  color: "#8a5a00",
-                  background: "#fff6e0",
+                  color: "var(--amber)",
+                  background: "var(--surface-container-low)",
                   border: "1px solid #f0d090",
                   borderRadius: 6,
                   padding: 8,
@@ -782,7 +792,7 @@ export default function ExamLabPage() {
               )}
 
               {audited.length > 0 && (
-                <ul style={{ margin: "10px 0 0", paddingLeft: 18, fontSize: 12, color: "#8a5a00" }}>
+                <ul style={{ margin: "10px 0 0", paddingLeft: 18, fontSize: 12, color: "var(--amber)" }}>
                   {audited.slice(0, 8).map((a) => (
                     <li key={a.question.id}>
                       Question {a.question.number ?? "?"}: {a.issues.join("; ")} — compare with the original page below
@@ -794,7 +804,7 @@ export default function ExamLabPage() {
               )}
 
               {result.warnings.length > 0 && (
-                <ul style={{ margin: "10px 0 0", paddingLeft: 18, fontSize: 12, color: "#8a5a00" }}>
+                <ul style={{ margin: "10px 0 0", paddingLeft: 18, fontSize: 12, color: "var(--amber)" }}>
                   {result.warnings.map((w, i) => (
                     <li key={i}>{w}</li>
                   ))}
@@ -812,19 +822,19 @@ export default function ExamLabPage() {
                 margin: "0 0 8px",
                 textTransform: "uppercase",
                 letterSpacing: ".04em",
-                color: "#5b6472",
+                color: "var(--t3)",
               }}
             >
               What a pupil would get
             </h2>
-            <div style={{ border: "1px solid #d8dce2", borderRadius: 8, overflow: "hidden", background: "#fff" }}>
+            <div style={{ border: "1px solid var(--border)", borderRadius: 8, overflow: "hidden", background: "#fff" }}>
               {html ? (
                 <iframe title="Rendered exam form" srcDoc={html} style={{ width: "100%", height: 560, border: 0 }} />
               ) : (
-                <div style={{ padding: 24, fontSize: 13, color: "#5b6472" }}>Nothing parsed yet.</div>
+                <div style={{ padding: 24, fontSize: 13, color: "var(--t3)" }}>Nothing parsed yet.</div>
               )}
             </div>
-            <p style={{ fontSize: 11, color: "#5b6472", marginTop: 6 }}>
+            <p style={{ fontSize: 11, color: "var(--t3)", marginTop: 6 }}>
               Shown at phone width. This is the exact file that would be saved or served &mdash; self-contained, no
               network needed at answer time.
             </p>
@@ -838,7 +848,7 @@ export default function ExamLabPage() {
                     margin: "16px 0 8px",
                     textTransform: "uppercase",
                     letterSpacing: ".04em",
-                    color: "#5b6472",
+                    color: "var(--t3)",
                   }}
                 >
                   The structured model
@@ -867,12 +877,17 @@ export default function ExamLabPage() {
 }
 
 function Stat({ label, value, tone }: { label: string; value: string; tone?: "good" | "warn" }) {
-  const colour = tone === "warn" ? "#8a5a00" : tone === "good" ? "#1b5e34" : "#111";
+  const colour = tone === "warn" ? "var(--amber)" : tone === "good" ? "var(--green)" : "var(--t1)";
   return (
     <div
-      style={{ display: "flex", justifyContent: "space-between", padding: "3px 0", borderBottom: "1px solid #eef0f3" }}
+      style={{
+        display: "flex",
+        justifyContent: "space-between",
+        padding: "3px 0",
+        borderBottom: "1px solid var(--border)",
+      }}
     >
-      <span style={{ color: "#5b6472" }}>{label}</span>
+      <span style={{ color: "var(--t3)" }}>{label}</span>
       <span style={{ fontWeight: 700, color: colour }}>{value}</span>
     </div>
   );
@@ -885,16 +900,18 @@ const fieldStyle: React.CSSProperties = {
   minHeight: 40,
   marginTop: 4,
   padding: "8px 10px",
-  border: "1px solid #cbd1d9",
+  border: "1px solid var(--border)",
   borderRadius: 6,
-  background: "white",
+  background: "var(--surface)",
+  color: "var(--t1)",
 };
 const actionStyle: React.CSSProperties = {
   minHeight: 42,
   padding: "8px 14px",
-  border: "1px solid #b7c0ca",
+  border: "1px solid var(--border)",
   borderRadius: 7,
-  background: "white",
+  background: "var(--surface)",
+  color: "var(--t1)",
   fontWeight: 700,
   cursor: "pointer",
 };

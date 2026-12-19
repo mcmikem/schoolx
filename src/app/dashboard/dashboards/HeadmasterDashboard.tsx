@@ -2,23 +2,24 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import UpNextCard from "@/components/dashboard/UpNextCard";
+import NotifyTeachersModal from "@/components/dashboard/NotifyTeachersModal";
+import SchoolHero from "@/components/dashboard/SchoolHero";
+import UpcomingEvents from "@/components/dashboard/UpcomingEvents";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import MaterialIcon from "@/components/MaterialIcon";
 import CollapsibleSection from "@/components/ui/CollapsibleSection";
-import SchoolHero from "@/components/dashboard/SchoolHero";
 import LoadingState from "@/components/ui/LoadingState";
 import { StuckLoadingOverlay, TopLoadingBar } from "@/components/ui/Skeleton";
 import { useAcademic } from "@/lib/academic-context";
 import { useAuth } from "@/lib/auth-context";
 import { useDashboardStats } from "@/lib/hooks/analytics";
+import { useStaff } from "@/lib/hooks/staff";
 import { useAllStudents, useClasses } from "@/lib/hooks/students";
 import { useDashboardExtraData } from "@/lib/hooks/useDashboardExtraData";
-import { useStaff } from "@/lib/hooks/staff";
-import { useSyncStatus } from "@/lib/useSyncStatus";
-import NotifyTeachersModal from "@/components/dashboard/NotifyTeachersModal";
 import { askOwly } from "@/lib/owly-bus";
 import { refreshFailedComm } from "@/lib/owly-comm";
+import { isWeekend } from "@/lib/school-day";
+import { useSyncStatus } from "@/lib/useSyncStatus";
 import { formatNumber, greetingFor, todayLabelFor } from "@/lib/utils";
 
 const SetupChecklist = dynamic(() => import("@/components/onboarding/SetupChecklist"), {
@@ -81,11 +82,16 @@ function HeadmasterDashboardContent() {
   }, [timedOut, refreshFailedDelivered]);
   const currentDate = useMemo(() => new Date(), []);
   const greeting = greetingFor(currentDate);
+  const weekend = isWeekend(currentDate);
 
   const boysCount = stats.maleStudents;
   const girlsCount = stats.femaleStudents;
 
   const totalExpected = stats.feesCollected + stats.feesBalance;
+  const compactMoney = useMemo(
+    () => new Intl.NumberFormat("en-UG", { notation: "compact", maximumFractionDigits: 1 }),
+    [],
+  );
   const compactFeesCollected = useMemo(
     () => new Intl.NumberFormat("en-UG", { notation: "compact", maximumFractionDigits: 1 }).format(stats.feesCollected),
     [stats.feesCollected],
@@ -123,41 +129,9 @@ function HeadmasterDashboardContent() {
 
   const todayLabel = todayLabelFor(currentDate);
 
-  const hour = currentDate.getHours();
-  // Surface the day's most urgent task first: attendance in the morning,
-  // fees in the afternoon, report cards toward the end of the day.
-  const baseQuickActions = [
-    { label: "Students", href: "/dashboard/students", icon: "group" },
-    { label: "Attendance", href: "/dashboard/attendance", icon: "how_to_reg" },
-    { label: "Fees", href: "/dashboard/fees", icon: "payments" },
-    { label: "Grades", href: "/dashboard/grades", icon: "school" },
-    { label: "Report cards", href: "/dashboard/report-cards", icon: "description" },
-    { label: "Timetable", href: "/dashboard/timetable", icon: "calendar_month" },
-    { label: "Messages", href: "/dashboard/messages", icon: "sms" },
-  ] as const;
-
-  const quickActions = useMemo(() => {
-    const ordered = [...baseQuickActions];
-    if (hour >= 6 && hour < 12) {
-      // Morning: attendance first
-      ordered.sort((a, b) => (a.label === "Attendance" ? -1 : b.label === "Attendance" ? 1 : 0));
-    } else if (hour >= 12 && hour < 17) {
-      // Afternoon: fees first
-      ordered.sort((a, b) => (a.label === "Fees" ? -1 : b.label === "Fees" ? 1 : 0));
-    } else {
-      // Evening: report cards and grades first
-      ordered.sort(
-        (a, b) =>
-          (a.label === "Report cards" ? -1 : b.label === "Report cards" ? 1 : 0) ||
-          (a.label === "Grades" ? -1 : b.label === "Grades" ? 1 : 0),
-      );
-    }
-    return ordered;
-  }, [hour]);
-
   const tasks = useMemo(() => {
     const items = [];
-    if (!statsLoading && stats.presentToday === 0 && classes.length > 0) {
+    if (!weekend && !statsLoading && stats.presentToday === 0 && classes.length > 0) {
       items.push({
         id: "attendance",
         label: "Attendance not taken for today",
@@ -189,7 +163,8 @@ function HeadmasterDashboardContent() {
         cta: "View",
       });
     }
-    if (lowAttendanceClasses > 0) {
+    // The class-by-class panel below says this, with the reminder button.
+    if (lowAttendanceClasses > 0 && lowAttendanceClassList.length === 0) {
       items.push({
         id: "low-attendance",
         label: `${lowAttendanceClasses} class${lowAttendanceClasses > 1 ? "es" : ""} below 70% attendance`,
@@ -240,20 +215,21 @@ function HeadmasterDashboardContent() {
         cta: "Approve",
       });
     }
-    return items;
+    // Urgent first; the sort is stable, so the order above holds within each.
+    return items.sort((a, b) => Number(b.priority === "urgent") - Number(a.priority === "urgent"));
   }, [
+    weekend,
     statsLoading,
     stats.presentToday,
     classes,
     overdueFeeCount,
     lowAttendanceClasses,
+    lowAttendanceClassList.length,
     atRiskStudents,
     dropoutRiskCount,
     pendingLeave,
     pendingExpenses,
   ]);
-
-  const primaryTask = tasks.find((t) => t.priority === "urgent") ?? tasks[0] ?? null;
 
   const isDataLoading = statsLoading || loadingExtra;
 
@@ -371,7 +347,7 @@ function HeadmasterDashboardContent() {
             school={school}
             userName={user?.full_name?.split(" ")[0] || "there"}
             dateLabel={todayLabel}
-            subtitle={[school?.name, `Term ${currentTerm}, ${academicYear}`].filter(Boolean).join(" · ")}
+            subtitle={[todayLabel, `Term ${currentTerm}, ${academicYear}`].join(" · ")}
             rightSection={
               <Link href="/dashboard/students?action=add" className="btn-pill btn-primary">
                 <MaterialIcon icon="add" style={{ fontSize: 16 }} />
@@ -395,34 +371,8 @@ function HeadmasterDashboardContent() {
             </div>
           )}
 
-          {tasks.filter((t) => t.priority === "urgent").length > 0 && (
-            <div className="rounded-xl border border-[var(--red)]/20 bg-[var(--red-soft)] px-4 py-3 mb-4">
-              <div className="flex items-start gap-2">
-                <span className="material-symbols-outlined text-[var(--red-ink)] mt-0.5" aria-hidden>
-                  priority_high
-                </span>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-[var(--t1)]">Attention needed</p>
-                  <ul className="text-xs text-[var(--t3)] mt-0.5 space-y-1">
-                    {tasks
-                      .filter((t) => t.priority === "urgent")
-                      .map((t) => (
-                        <li key={t.id} className="flex items-center gap-1">
-                          <span
-                            className="material-symbols-outlined text-[var(--red-ink)]"
-                            style={{ fontSize: 14 }}
-                            aria-hidden
-                          >
-                            check_circle
-                          </span>
-                          <span>{t.label}</span>
-                        </li>
-                      ))}
-                  </ul>
-                </div>
-              </div>
-            </div>
-          )}
+          {/* First while unfinished; it hides itself once setup is complete. */}
+          <SetupChecklist autoHide />
 
           <section aria-label="School at a glance" className="border-y border-[var(--border)] py-4">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-[var(--border)] lg:grid-cols-2 xl:grid-cols-3">
@@ -441,29 +391,39 @@ function HeadmasterDashboardContent() {
                 </p>
                 {statTrends.students && <p className="mt-1">{trendChip(statTrends.students)}</p>}
               </Link>
-              <Link
-                href="/dashboard/attendance"
-                data-testid="stat-Attendance today"
-                aria-label="Open attendance"
-                className="group min-w-0 pl-3 sm:px-5"
-              >
-                <p className="text-[11px] font-medium text-[var(--t3)] sm:text-xs">Attendance today</p>
-                <p className="mt-1 break-words text-base font-bold tracking-tight text-[var(--t1)] tabular-nums sm:text-2xl">
-                  {statsLoading || !attendanceKnown
-                    ? "—"
-                    : stats.presentToday > 0
-                      ? `${attendanceRate}%`
-                      : "Not recorded"}
-                </p>
-                <p className="mt-0.5 text-[11px] text-[var(--t3)] sm:text-xs">
-                  {statsLoading || !attendanceKnown
-                    ? "Updating…"
-                    : stats.presentToday > 0
-                      ? `${stats.presentToday} present`
-                      : "Not taken yet"}
-                </p>
-                {statTrends.attendance && <p className="mt-1">{trendChip(statTrends.attendance)}</p>}
-              </Link>
+              {weekend && stats.presentToday === 0 ? (
+                <Link href="/dashboard/fees" aria-label="Open balances" className="group min-w-0 pl-3 sm:px-5">
+                  <p className="text-[11px] font-medium text-[var(--t3)] sm:text-xs">Fees outstanding</p>
+                  <p className="mt-1 break-words text-base font-bold tracking-tight text-[var(--t1)] tabular-nums sm:text-2xl">
+                    {statsLoading ? "—" : `UGX ${compactMoney.format(stats.feesBalance)}`}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[var(--t3)] sm:text-xs">Weekend · no register due</p>
+                </Link>
+              ) : (
+                <Link
+                  href="/dashboard/attendance"
+                  data-testid="stat-Attendance today"
+                  aria-label="Open attendance"
+                  className="group min-w-0 pl-3 sm:px-5"
+                >
+                  <p className="text-[11px] font-medium text-[var(--t3)] sm:text-xs">Attendance today</p>
+                  <p className="mt-1 break-words text-base font-bold tracking-tight text-[var(--t1)] tabular-nums sm:text-2xl">
+                    {statsLoading || !attendanceKnown
+                      ? "—"
+                      : stats.presentToday > 0
+                        ? `${attendanceRate}%`
+                        : "Not recorded"}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[var(--t3)] sm:text-xs">
+                    {statsLoading || !attendanceKnown
+                      ? "Updating…"
+                      : stats.presentToday > 0
+                        ? `${stats.presentToday} present`
+                        : "Not taken yet"}
+                  </p>
+                  {statTrends.attendance && <p className="mt-1">{trendChip(statTrends.attendance)}</p>}
+                </Link>
+              )}
               <Link
                 href="/dashboard/fees"
                 data-testid="stat-Fees collected"
@@ -500,8 +460,6 @@ function HeadmasterDashboardContent() {
             </div>
           </section>
 
-          <SetupChecklist autoHide />
-
           <NotifyTeachersModal
             open={nudgeOpen}
             onClose={() => setNudgeOpen(false)}
@@ -512,35 +470,38 @@ function HeadmasterDashboardContent() {
             staffLoading={staffLoading}
           />
 
-          <nav aria-label="Headmaster common actions" className="min-w-0">
-            <div className="grid grid-cols-2 gap-x-5 sm:grid-cols-4 xl:grid-cols-7">
-              {quickActions.map((action) => (
-                <Link
-                  key={action.href}
-                  href={action.href}
-                  className="group flex min-h-12 min-w-0 items-center gap-2 border-b border-[var(--border)] py-2 text-[13px] font-semibold text-[var(--t1)] transition-colors hover:text-[var(--primary)]"
-                >
-                  <MaterialIcon
-                    icon={action.icon}
-                    className="text-lg text-[var(--t3)] transition-colors group-hover:text-[var(--primary)]"
-                  />
-                  <span className="truncate">{action.label}</span>
-                </Link>
-              ))}
-            </div>
-          </nav>
-
           {/* ── Two-Column Layout ── */}
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 xl:grid-cols-3">
             {/* ── Left Column: Metrics + Task Manager ── */}
             <div className="xl:col-span-2 space-y-6">
+              <section
+                aria-labelledby="needs-you-title"
+                className="rounded-[22px] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5"
+              >
+                <h2 id="needs-you-title" className="text-sm font-bold text-[var(--t1)]">
+                  Needs you{tasks.length > 0 ? ` (${tasks.length})` : ""}
+                </h2>
+                <TaskManager
+                  tasks={tasks}
+                  emptyMessage="All caught up! No pending tasks."
+                  variant="list"
+                  highlightFirst
+                />
+              </section>
               {lowAttendanceClassList.length > 0 && (
                 <section
                   aria-label="Classes needing attendance attention"
                   className="rounded-[22px] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5"
                 >
-                  <div className="mb-3 flex items-center justify-between gap-2">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-sm font-bold text-[var(--t1)]">Classes below 70% attendance today</h3>
+                    <button
+                      type="button"
+                      onClick={openNudge}
+                      className="ml-auto text-xs font-semibold text-[var(--primary)] hover:underline"
+                    >
+                      Remind teachers
+                    </button>
                     <Link
                       href="/dashboard/attendance/history"
                       className="text-xs font-semibold text-[var(--primary)] hover:underline"
@@ -568,32 +529,17 @@ function HeadmasterDashboardContent() {
                   </ul>
                 </section>
               )}
-              <UpNextCard task={primaryTask} />
+            </div>
 
-              {tasks.length > 1 && (
-                <CollapsibleSection
-                  title="All open tasks"
-                  badge={tasks.length}
-                  storageKey={`hm-tasks-${school?.id}`}
-                  defaultOpen
-                  variant="flat"
-                >
-                  <TaskManager
-                    tasks={tasks.filter((t) => t !== primaryTask)}
-                    emptyMessage="All caught up! No pending tasks."
-                    variant="list"
-                  />
-                </CollapsibleSection>
-              )}
-
+            <div className="space-y-6">
+              <UpcomingEvents schoolId={school?.id} userId={user?.id} />
               <TeamPreview schoolId={school?.id} />
             </div>
-
-            {/* ── Right Column: Calendar + Quick Actions ── */}
-            <div className="space-y-6">
-              <SchoolCalendar schoolId={school?.id} userId={user?.id} />
-            </div>
           </div>
+
+          <CollapsibleSection title="School calendar" storageKey={`hm-calendar-${school?.id}`} defaultOpen={false}>
+            <SchoolCalendar schoolId={school?.id} userId={user?.id} />
+          </CollapsibleSection>
         </>
       )}
     </div>

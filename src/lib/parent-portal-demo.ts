@@ -3,11 +3,11 @@ import type {
   ParentPortalAttendanceRecord,
   ParentPortalChild,
   ParentPortalFeeStructureItem,
+  ParentPortalGradeRecord,
   ParentPortalHomeworkAssignment,
   ParentPortalMessageThreadItem,
   ParentPortalNotice,
   ParentPortalPayment,
-  ParentPortalGradeRecord,
   ParentPortalWalletTransaction,
 } from "./parent-portal";
 
@@ -53,22 +53,20 @@ const DEMO_NOTICES: ParentPortalNotice[] = [
   },
 ];
 
+// Relative to today so "today" reads the same on every parent screen.
+const daysAgo = (n: number) => new Date(Date.now() - n * 86400000).toISOString().split("T")[0];
+
 const DEMO_ATTENDANCE: Record<string, ParentPortalAttendanceRecord[]> = {
   "child-1": Array.from({ length: 20 }, (_, index) => ({
     id: `child-1-att-${index + 1}`,
-    date: new Date(Date.UTC(2026, 3, 17 - index)).toISOString().split("T")[0],
-    status: ["present", "present", "late", "present", "absent"][index % 5] as
-      | "present"
-      | "late"
-      | "absent",
+    date: daysAgo(index),
+    status: ["present", "present", "late", "present", "absent"][index % 5] as "present" | "late" | "absent",
     notes: index % 5 === 4 ? "Parent informed the school." : null,
   })),
   "child-2": Array.from({ length: 20 }, (_, index) => ({
     id: `child-2-att-${index + 1}`,
-    date: new Date(Date.UTC(2026, 3, 17 - index)).toISOString().split("T")[0],
-    status: ["present", "present", "present", "late", "present"][index % 5] as
-      | "present"
-      | "late",
+    date: daysAgo(index),
+    status: ["present", "present", "present", "late", "present"][index % 5] as "present" | "late",
     notes: null,
   })),
 };
@@ -413,9 +411,7 @@ export function getDemoWalletBalance(childId?: string | null) {
 }
 
 export function getDemoWalletTransactions(childId?: string | null) {
-  return (
-    PARENT_PORTAL_DEMO.walletTransactions[childId || "child-1"] || []
-  ).slice();
+  return (PARENT_PORTAL_DEMO.walletTransactions[childId || "child-1"] || []).slice();
 }
 
 export function getDemoMessages() {

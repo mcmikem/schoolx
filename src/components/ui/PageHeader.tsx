@@ -54,7 +54,7 @@ export function PageHeader({ title, subtitle, actions, children, variant = "stan
 
   return (
     <div className="flex flex-col gap-4 border-b border-[var(--border)] pb-5 mb-6 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 lg:min-w-[18rem]">
         <h1 className="text-2xl sm:text-3xl font-heading text-[var(--t1)] tracking-tight leading-tight">{title}</h1>
         {subtitle && <p className="text-sm text-[var(--t3)] mt-2 max-w-3xl leading-relaxed break-words">{subtitle}</p>}
       </div>

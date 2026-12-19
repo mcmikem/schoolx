@@ -2,19 +2,20 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import BursarReceiptPanel from "@/components/dashboard/BursarReceiptPanel";
-import SchoolCalendar from "@/components/dashboard/SchoolCalendar";
-import MoneyPositionStrip from "@/components/dashboard/MoneyPositionStrip";
 import KpiCard from "@/components/dashboard/KpiCard";
-
+import MoneyPositionStrip from "@/components/dashboard/MoneyPositionStrip";
+import SchoolCalendar from "@/components/dashboard/SchoolCalendar";
+import SchoolHero from "@/components/dashboard/SchoolHero";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import MaterialIcon from "@/components/MaterialIcon";
 import CollapsibleSection from "@/components/ui/CollapsibleSection";
-import SchoolHero from "@/components/dashboard/SchoolHero";
 import LoadingState from "@/components/ui/LoadingState";
 import { StuckLoadingOverlay, TopLoadingBar } from "@/components/ui/Skeleton";
 import { useAcademic } from "@/lib/academic-context";
 import { useAuth } from "@/lib/auth-context";
 import { formatCompactCurrency, formatCurrency } from "@/lib/currency";
+import { DEMO_DEBTORS, DEMO_SUMMARY } from "@/lib/demo-summary";
+import type { FeeDefaulter } from "@/lib/hooks";
 import {
   HIGH_RISK_ARREARS_THRESHOLD,
   MAX_RETURNED_DEFAULTERS,
@@ -23,7 +24,6 @@ import {
   useFeeSummary,
   useStudents,
 } from "@/lib/hooks";
-import type { FeeDefaulter } from "@/lib/hooks";
 import { greetingFor } from "@/lib/utils";
 
 type CollectionPeriod = "today" | "week" | "month";
@@ -200,7 +200,17 @@ function BursarDashboardContent() {
     };
   }, [payments]);
 
-  const figures = feeSummary ?? legacyFigures;
+  // The demo has no database to summarise it, and the rough fallback above skips
+  // optional fees and carried-over balances, so it would not match the Fees page.
+  const demoFigures = {
+    studentsCount: DEMO_SUMMARY.students,
+    expectedTotal: DEMO_SUMMARY.feesExpected,
+    collectedTotal: DEMO_SUMMARY.feesCollected,
+    overdueCount: DEMO_DEBTORS.length,
+    highRiskCount: DEMO_DEBTORS.filter((d) => d.balance >= HIGH_RISK_ARREARS_THRESHOLD).length,
+    defaulters: DEMO_DEBTORS.slice(0, MAX_RETURNED_DEFAULTERS),
+  };
+  const figures = isDemo ? demoFigures : (feeSummary ?? legacyFigures);
   const totalFeesExpected = figures.expectedTotal;
   const totalFeesCollected = figures.collectedTotal;
   const totalArrears = Math.max(0, totalFeesExpected - totalFeesCollected);

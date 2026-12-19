@@ -30,6 +30,7 @@ import { useStudentPromotion } from "@/hooks/useStudentPromotion";
 import { useStudentTransfers } from "@/hooks/useStudentTransfers";
 import { useAcademic } from "@/lib/academic-context";
 import { useAuth } from "@/lib/auth-context";
+import { isRouteAllowed } from "@/components/dashboard/AccessControlGuard";
 import { DEMO_ATTENDANCE } from "@/lib/demo-data";
 import { useClasses, useStudents } from "@/lib/hooks";
 import { useKeyboardShortcuts } from "@/lib/hooks/useKeyboardShortcuts";
@@ -108,6 +109,8 @@ export default function StudentHubPage() {
   // non-class-scoped staff, matching the database policies.
   const canManageStudents = user?.role ? canAccess(user.role as UserRole, "students") : false;
   const canBulkAdmin = !isClassScopedRole(user?.role);
+  // Do not offer a link that only leads to "Access restricted".
+  const canOpen = (path: string) => isRouteAllowed(user?.role as UserRole | undefined, path);
   const canExportStudents = user?.role ? canAccess(user.role as UserRole, "export") : false;
   const toast = useToast();
   const searchParams = useSearchParams();
@@ -814,27 +817,33 @@ export default function StudentHubPage() {
               <span className="dashboard-pill bg-[var(--amber-soft)] text-[var(--amber-ink)]">Data saver mode</span>
             )}
             <div className="ml-auto flex flex-wrap items-center gap-2">
-              <Link
-                href="/dashboard/students/id-cards"
-                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)]/70 px-3 py-1.5 text-[12px] font-bold text-[var(--t2)] no-underline hover:text-[var(--secondary)] hover:border-[var(--secondary)] transition-colors"
-              >
-                <MaterialIcon size={15}>id_card</MaterialIcon>
-                ID Card Studio
-              </Link>
-              <Link
-                href="/dashboard/reports"
-                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)]/70 px-3 py-1.5 text-[12px] font-bold text-[var(--t2)] no-underline hover:text-[var(--secondary)] hover:border-[var(--secondary)] transition-colors"
-              >
-                <MaterialIcon size={15}>description</MaterialIcon>
-                Individual Reports
-              </Link>
-              <Link
-                href="/dashboard/report-cards"
-                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)]/70 px-3 py-1.5 text-[12px] font-bold text-[var(--t2)] no-underline hover:text-[var(--secondary)] hover:border-[var(--secondary)] transition-colors"
-              >
-                <MaterialIcon size={15}>print</MaterialIcon>
-                Batch Reports
-              </Link>
+              {canOpen("/dashboard/students/id-cards") && (
+                <Link
+                  href="/dashboard/students/id-cards"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)]/70 px-3 py-1.5 text-[12px] font-bold text-[var(--t2)] no-underline hover:text-[var(--secondary)] hover:border-[var(--secondary)] transition-colors"
+                >
+                  <MaterialIcon size={15}>id_card</MaterialIcon>
+                  ID Card Studio
+                </Link>
+              )}
+              {canOpen("/dashboard/reports") && (
+                <Link
+                  href="/dashboard/reports"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)]/70 px-3 py-1.5 text-[12px] font-bold text-[var(--t2)] no-underline hover:text-[var(--secondary)] hover:border-[var(--secondary)] transition-colors"
+                >
+                  <MaterialIcon size={15}>description</MaterialIcon>
+                  Individual Reports
+                </Link>
+              )}
+              {canOpen("/dashboard/report-cards") && (
+                <Link
+                  href="/dashboard/report-cards"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)]/70 px-3 py-1.5 text-[12px] font-bold text-[var(--t2)] no-underline hover:text-[var(--secondary)] hover:border-[var(--secondary)] transition-colors"
+                >
+                  <MaterialIcon size={15}>print</MaterialIcon>
+                  Batch Reports
+                </Link>
+              )}
             </div>
           </div>
         </PageHeader>

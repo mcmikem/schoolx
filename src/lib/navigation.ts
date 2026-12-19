@@ -407,14 +407,7 @@ export const navigationByRole: Record<NavigationRole, readonly NavGroup[]> = dee
     {
       label: "Main",
       defaultOpen: true,
-      items: [
-        { href: "/dashboard", label: "Dashboard", icon: "dashboard" },
-        {
-          href: "/dashboard/analytics",
-          label: "Analytics",
-          icon: "analytics",
-        },
-      ],
+      items: [{ href: "/dashboard", label: "Dashboard", icon: "dashboard" }],
     },
     {
       label: "Finance",
