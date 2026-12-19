@@ -39,7 +39,6 @@ import { MinimalLoadingScreen, StuckLoadingOverlay, TopLoadingBar } from "@/comp
 import { SidebarProvider, useSidebar } from "@/contexts/SidebarContext";
 import { OFFLINE_USER_KEY } from "@/lib/auth-context-types";
 import { readDemoStorage } from "@/lib/auth-demo";
-import { useSchoolColors } from "@/lib/useSchoolColors";
 import { useSessionTimeout } from "@/lib/useSessionTimeout";
 
 const OwlAssistant = dynamic(() => import("@/components/OwlAssistant"), { ssr: false });
@@ -173,7 +172,6 @@ function SessionTimeoutWarning({ remainingTime, onExtend }: { remainingTime: num
 
 function DashboardContent({ children }: { children: React.ReactNode }) {
   const { user, school, loading, authInitialized, isDemo, isTrialExpired, signOut } = useAuth();
-  useSchoolColors();
   const pathname = usePathname();
   const router = useRouter();
   const toast = useToast();

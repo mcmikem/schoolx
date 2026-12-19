@@ -8,8 +8,8 @@ import { saveDemoStorage } from "@/lib/auth-demo";
 
 const DEMO_ACCOUNTS = [
   { label: "Admin", phone: "256700000001", target: "/dashboard" },
-  { label: "Bursar", phone: "256700000002", target: "/dashboard" },
-  { label: "Teacher", phone: "256700000003", target: "/dashboard" },
+  { label: "Teacher", phone: "256700000002", target: "/dashboard" },
+  { label: "Bursar", phone: "256700000003", target: "/dashboard" },
   { label: "DOS", phone: "256700000004", target: "/dashboard" },
   { label: "Parent", phone: "256700000005", target: "/parent-portal" },
 ] as const;

@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { safeLocalStorage } from "@/lib/safe-storage";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import MaterialIcon from "@/components/MaterialIcon";
@@ -10,9 +9,10 @@ import { useToast } from "@/components/Toast";
 import { Input } from "@/components/ui";
 import { useAuth } from "@/lib/auth-context";
 import { DEMO_MODE_ENABLED } from "@/lib/auth-context-types";
-import { useOnlineStatus } from "@/lib/offline";
 import { saveDemoStorage } from "@/lib/auth-demo";
 import { classifyAuthFailure, countsAsCredentialGuess, loginFailureMessage } from "@/lib/auth-failure";
+import { useOnlineStatus } from "@/lib/offline";
+import { safeLocalStorage } from "@/lib/safe-storage";
 import { supabase } from "@/lib/supabase";
 import { generateSupportWhatsAppLink, PLATFORM_SUPPORT_PHONE_DISPLAY } from "@/lib/support-contact";
 import { isValidEmail, normalizeAuthPhone } from "@/lib/validation";
@@ -466,8 +466,8 @@ export default function LoginPage() {
               <div className="grid grid-cols-2 gap-1.5 mb-2">
                 {[
                   { label: "Admin", phone: "256700000001" },
-                  { label: "Bursar", phone: "256700000002" },
-                  { label: "Teacher", phone: "256700000003" },
+                  { label: "Teacher", phone: "256700000002" },
+                  { label: "Bursar", phone: "256700000003" },
                   { label: "DOS", phone: "256700000004" },
                 ].map((acc) => (
                   <button

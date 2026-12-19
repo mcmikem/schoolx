@@ -3,23 +3,31 @@ import { ReactNode, useEffect } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { useTheme } from "@/lib/theme-context";
 
+/** The dark theme's page colour, which dark tints blend toward. */
+const DARK_SURFACE = "#10141a";
+
 /**
- * Build a real tint ramp from a brand hex color. Low shades blend toward
- * white (tinted surfaces stay light, text on them stays readable), the
- * middle holds the brand, high shades deepen toward black.
+ * Build a real tint ramp from a brand hex color. In light mode low shades blend
+ * toward white and high shades deepen toward black. Dark mode runs the other
+ * way, matching the dark ramp in globals.css: low shades are tinted dark
+ * surfaces and high shades are light enough to read as text on them.
  */
-export function generateMonochromePalette(base: string) {
+export function generateMonochromePalette(base: string, dark = false) {
+  const low = dark ? DARK_SURFACE : "#ffffff";
+  const high = dark ? "#ffffff" : "#000000";
+  const [l50, l100, l200, l300, l400] = dark ? [0.86, 0.78, 0.66, 0.52, 0.36] : [0.93, 0.82, 0.62, 0.42, 0.22];
+  const [h600, h700, h800, h900] = dark ? [0.15, 0.35, 0.55, 0.78] : [0, 0.15, 0.3, 0.45];
   return {
-    "--primary-50": mixToward(base, "#ffffff", 0.93),
-    "--primary-100": mixToward(base, "#ffffff", 0.82),
-    "--primary-200": mixToward(base, "#ffffff", 0.62),
-    "--primary-300": mixToward(base, "#ffffff", 0.42),
-    "--primary-400": mixToward(base, "#ffffff", 0.22),
+    "--primary-50": mixToward(base, low, l50),
+    "--primary-100": mixToward(base, low, l100),
+    "--primary-200": mixToward(base, low, l200),
+    "--primary-300": mixToward(base, low, l300),
+    "--primary-400": mixToward(base, low, l400),
     "--primary-500": base,
-    "--primary-600": base,
-    "--primary-700": mixToward(base, "#000000", 0.15),
-    "--primary-800": mixToward(base, "#000000", 0.3),
-    "--primary-900": mixToward(base, "#000000", 0.45),
+    "--primary-600": mixToward(base, high, h600),
+    "--primary-700": mixToward(base, high, h700),
+    "--primary-800": mixToward(base, high, h800),
+    "--primary-900": mixToward(base, high, h900),
   } as Record<string, string>;
 }
 
@@ -63,12 +71,12 @@ export default function BrandProvider({ children }: { children: ReactNode }) {
     root.style.setProperty("--on-primary", isDark ? "#0b1420" : "#ffffff");
     root.style.setProperty("--on-secondary", isDark ? "#031712" : "#ffffff");
 
-    const palette = generateMonochromePalette(primary);
+    const palette = generateMonochromePalette(primary, isDark);
     for (const [varName, value] of Object.entries(palette)) {
       root.style.setProperty(varName, value);
     }
 
-    const accentPalette = generateMonochromePalette(accentColor);
+    const accentPalette = generateMonochromePalette(accentColor, isDark);
     for (const [varName, value] of Object.entries(accentPalette)) {
       root.style.setProperty(varName.replace("--primary", "--accent"), value);
     }

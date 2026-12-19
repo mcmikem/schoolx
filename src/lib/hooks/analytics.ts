@@ -1,20 +1,21 @@
 "use client";
-import { useState, useEffect, useCallback, useRef } from "react";
-import { supabase } from "@/lib/supabase";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
+import { DEMO_SUMMARY } from "@/lib/demo-summary";
+import { isDemoSchool } from "@/lib/demo-utils";
+import { logger } from "@/lib/logger";
+import { offlineDB } from "@/lib/offline";
+import { supabase } from "@/lib/supabase";
+import { type FeeSummary, feeSummaryCacheKey, normalizeFeeSummary } from "./fees";
+import { getCachedData, getOrFetchCached, setCachedData } from "./queryCache";
 import {
-  getQuerySchoolId,
-  withTimeout,
-  getLocalDateString,
-  isDashboardStatsDirty,
   clearDashboardStatsDirty,
   dedupeRead,
+  getLocalDateString,
+  getQuerySchoolId,
+  isDashboardStatsDirty,
+  withTimeout,
 } from "./utils";
-import { isDemoSchool } from "@/lib/demo-utils";
-import { offlineDB } from "@/lib/offline";
-import { logger } from "@/lib/logger";
-import { normalizeFeeSummary, feeSummaryCacheKey, type FeeSummary } from "./fees";
-import { getOrFetchCached, getCachedData, setCachedData } from "./queryCache";
 
 interface DashboardStats {
   /** Every student on the roster — active, transferred, dropped, completed and
@@ -51,15 +52,16 @@ const EMPTY_STATS: DashboardStats = {
 };
 
 const DEMO_STATS: DashboardStats = {
-  totalStudents: 847,
-  maleStudents: 423,
-  femaleStudents: 424,
-  activeStudents: 847,
-  presentToday: 798,
-  feesCollected: 45000000,
-  feesBalance: 12500000,
-  totalClasses: 12,
-  totalTeachers: 24,
+  totalStudents: DEMO_SUMMARY.students,
+  maleStudents: DEMO_SUMMARY.boys,
+  femaleStudents: DEMO_SUMMARY.girls,
+  activeStudents: DEMO_SUMMARY.activeStudents,
+  // The demo has no register for today, and the Attendance page says so.
+  presentToday: 0,
+  feesCollected: DEMO_SUMMARY.feesCollected,
+  feesBalance: DEMO_SUMMARY.feesBalance,
+  totalClasses: DEMO_SUMMARY.classes,
+  totalTeachers: DEMO_SUMMARY.teachers,
 };
 
 // Cached stats are considered "fresh" for this long. While fresh, revisits
@@ -477,12 +479,12 @@ export function useAnalytics(schoolId?: string) {
       if (isDemo || isDemoSchool(schoolId)) {
         setData({
           genderDistribution: [
-            { name: "Boys", value: 423, color: "#3b82f6" },
-            { name: "Girls", value: 424, color: "#ec4899" },
+            { name: "Boys", value: DEMO_SUMMARY.boys, color: "#3b82f6" },
+            { name: "Girls", value: DEMO_SUMMARY.girls, color: "#ec4899" },
           ],
           revenueProjections: [
-            { name: "Collected", value: 45000000 },
-            { name: "Outstanding", value: 12500000 },
+            { name: "Collected", value: DEMO_SUMMARY.feesCollected },
+            { name: "Outstanding", value: DEMO_SUMMARY.feesBalance },
           ],
           atRiskStudents: [
             {

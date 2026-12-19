@@ -1,15 +1,16 @@
 "use client";
-import { PageErrorBoundary } from "@/components/PageErrorBoundary";
-import { useState, useEffect } from "react";
-import { useAuth } from "@/lib/auth-context";
-import { useAnalytics } from "@/lib/hooks";
-import MaterialIcon from "@/components/MaterialIcon";
-import { PageHeader } from "@/components/ui/PageHeader";
-import { Card, CardBody } from "@/components/ui/Card";
-import { TableSkeleton } from "@/components/ui/Skeleton";
-import { EmptyState } from "@/components/EmptyState";
-import { Tabs, TabPanel } from "@/components/ui/Tabs";
 import dynamic from "next/dynamic";
+import { useEffect, useState } from "react";
+import { EmptyState } from "@/components/EmptyState";
+import MaterialIcon from "@/components/MaterialIcon";
+import { PageErrorBoundary } from "@/components/PageErrorBoundary";
+import { Card, CardBody } from "@/components/ui/Card";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { TableSkeleton } from "@/components/ui/Skeleton";
+import { TabPanel, Tabs } from "@/components/ui/Tabs";
+import { useAuth } from "@/lib/auth-context";
+import { DEMO_SUMMARY } from "@/lib/demo-summary";
+import { useAnalytics } from "@/lib/hooks";
 
 // recharts is ~390KB parsed. Keep it out of this route's initial chunk and
 // load it on demand — it matters on low-memory Android devices.
@@ -53,17 +54,17 @@ export default function AnalyticsPage() {
     loading || !data?.stats?.totalStudents
       ? {
           stats: {
-            totalStudents: isDemo ? 847 : 0,
+            totalStudents: isDemo ? DEMO_SUMMARY.students : 0,
             avgAttendance: isDemo ? 92 : 0,
             avgGrade: isDemo ? 74 : 0,
-            feeCollectionRate: isDemo ? 78 : 0,
-            projectedRevenue: isDemo ? 57500000 : 0,
+            feeCollectionRate: isDemo ? DEMO_SUMMARY.collectionRate : 0,
+            projectedRevenue: isDemo ? DEMO_SUMMARY.feesExpected : 0,
             healthScore: isDemo ? 82 : 0,
           },
           genderDistribution: isDemo
             ? [
-                { name: "Boys", value: 423, color: "#3b82f6" },
-                { name: "Girls", value: 424, color: "#ec4899" },
+                { name: "Boys", value: DEMO_SUMMARY.boys, color: "#3b82f6" },
+                { name: "Girls", value: DEMO_SUMMARY.girls, color: "#ec4899" },
               ]
             : [],
           attendanceTrends: isDemo
@@ -231,18 +232,16 @@ export default function AnalyticsPage() {
             spelled out once, here, rather than guessed at per card.
           */}
           <details className="mb-8 rounded-xl border border-[var(--border)] bg-[var(--surface-container-low)] px-4 py-3 text-sm">
-            <summary className="cursor-pointer font-semibold text-[var(--t1)]">
-              What these numbers count
-            </summary>
+            <summary className="cursor-pointer font-semibold text-[var(--t1)]">What these numbers count</summary>
             <ul className="mt-3 space-y-1.5 text-[var(--t3)] leading-relaxed">
               <li>
                 <strong className="text-[var(--t2)]">Total Students</strong> — every row on the roster, including
                 inactive and graduated pupils.
               </li>
               <li>
-                <strong className="text-[var(--t2)]">Fee Collection</strong> — all payments ever recorded against all
-                of this school&apos;s fee structures, divided by the sum of those structures. Switch to the Fees page
-                for a term-by-term position.
+                <strong className="text-[var(--t2)]">Fee Collection</strong> — all payments ever recorded against all of
+                this school&apos;s fee structures, divided by the sum of those structures. Switch to the Fees page for a
+                term-by-term position.
               </li>
               <li>
                 <strong className="text-[var(--t2)]">Avg. Grade</strong> — mean of every grade mark on file, with no
@@ -253,8 +252,8 @@ export default function AnalyticsPage() {
                 recent 2,000 register entries, so on a large school it covers fewer days than a month.
               </li>
               <li>
-                <strong className="text-[var(--t2)]">Projected Revenue</strong> — the total billed by the fee
-                structure, whatever has been collected so far.
+                <strong className="text-[var(--t2)]">Projected Revenue</strong> — the total billed by the fee structure,
+                whatever has been collected so far.
               </li>
             </ul>
           </details>

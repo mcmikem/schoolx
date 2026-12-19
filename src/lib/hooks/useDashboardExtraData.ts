@@ -2,6 +2,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
+import { DEMO_SUMMARY } from "@/lib/demo-summary";
 import { isDemoSchool } from "@/lib/demo-utils";
 import { getLocalDateString, timeoutFallback, withTimeout } from "@/lib/hooks/utils";
 import { logger } from "@/lib/logger";
@@ -75,11 +76,7 @@ interface RpcExtra {
 }
 
 const DEMO_PAYLOAD: DashboardPayload = {
-  classAttendance: {
-    "demo-class-1": { present: 28, total: 30 },
-    "demo-class-2": { present: 25, total: 28 },
-    "demo-class-3": { present: 22, total: 25 },
-  },
+  classAttendance: {},
   atRiskStudents: [
     { id: "demo-1", first_name: "John", last_name: "Okello", classes: { name: "Primary 4" } },
     { id: "demo-2", first_name: "Sarah", last_name: "Nabukeera", classes: { name: "Primary 5" } },
@@ -87,13 +84,13 @@ const DEMO_PAYLOAD: DashboardPayload = {
   smsStats: { sentToday: 12, deliveryRate: 92, remaining: 0, total: 0 },
   pendingExpenses: 2,
   pendingLeave: 1,
-  feesToday: 850000,
-  feesThisWeek: 4200000,
-  feesThisTerm: 18500000,
+  feesToday: 0,
+  feesThisWeek: 0,
+  feesThisTerm: DEMO_SUMMARY.feesCollected,
   staffOnDuty: 18,
-  overdueFeeCount: 15,
-  lowAttendanceClasses: 1,
-  hasAttendanceData: true,
+  overdueFeeCount: DEMO_SUMMARY.owingInFull,
+  lowAttendanceClasses: 0,
+  hasAttendanceData: false,
   dropoutRiskCount: 3,
 };
 

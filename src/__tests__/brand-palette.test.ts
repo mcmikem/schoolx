@@ -42,6 +42,17 @@ describe("generateMonochromePalette", () => {
   });
 });
 
+describe("generateMonochromePalette in dark mode", () => {
+  const brand = "#97a3bc";
+  const brightness = (hex: string) => [1, 3, 5].reduce((sum, i) => sum + parseInt(hex.slice(i, i + 2), 16), 0);
+
+  it("keeps tinted surfaces dark and high shades light", () => {
+    const palette = generateMonochromePalette(brand, true);
+    expect(brightness(palette["--primary-50"])).toBeLessThan(brightness("#404040"));
+    expect(brightness(palette["--primary-800"])).toBeGreaterThan(brightness(palette["--primary-500"]));
+  });
+});
+
 describe("mixToward", () => {
   it("blends toward white and black at the extremes", () => {
     expect(mixToward("#17325f", "#ffffff", 1)).toBe("#ffffff");
