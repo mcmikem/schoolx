@@ -29,12 +29,14 @@ function resolveTermByDate(now: Date = new Date()): 1 | 2 | 3 {
   if (isTerm2) return 2;
   if (isTerm3) return 3;
 
-  // During a school break, show the next upcoming term instead of falling
-  // back to Term 1, which makes late-August and early-September misleading.
+  // During a mid-year break, show the next upcoming term. After Term 3 closes
+  // in December the school year is still this one, so stay on Term 3: "Term 1"
+  // there would file end-of-year work under last January's term.
   if (month === 5 || month === 8 || month === 9 || month === 12 || month === 1) {
     if (month === 5 && day < 27) return 2;
     if (month === 8 && day > 23) return 3;
     if (month === 9 && day < 16) return 3;
+    if (month === 12) return 3;
     return 1;
   }
 

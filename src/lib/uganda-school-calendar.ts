@@ -49,6 +49,14 @@ function isCurrentDateInRange(start: string, end: string, today = new Date()) {
 export function buildUgandaAcademicTerms(schoolId: string, academicYear: string) {
   const year = Number(academicYear);
 
+  // The latest term that has started: during a break (and after Term 3) that
+  // is the term just finished, not Term 1.
+  const currentIndex = TERM_TEMPLATE.reduce(
+    (latest, term, index) =>
+      isCurrentDateInRange(formatDate(year, term.startMonth, term.startDay), `${year}-12-31`) ? index : latest,
+    0,
+  );
+
   return TERM_TEMPLATE.map((term, index) => {
     const startDate = formatDate(year, term.startMonth, term.startDay);
     const endDate = formatDate(year, term.endMonth, term.endDay);
@@ -62,14 +70,7 @@ export function buildUgandaAcademicTerms(schoolId: string, academicYear: string)
       term_number: term.termNumber,
       academic_year: academicYear,
       is_active: true,
-      is_current: TERM_TEMPLATE.some((candidate, candidateIndex) => {
-        if (candidateIndex < index) return false;
-        const candidateStart = formatDate(year, candidate.startMonth, candidate.startDay);
-        const candidateEnd = formatDate(year, candidate.endMonth, candidate.endDay);
-        return isCurrentDateInRange(candidateStart, candidateEnd);
-      })
-        ? isCurrentDateInRange(startDate, endDate)
-        : index === 0,
+      is_current: index === currentIndex,
     };
   });
 }

@@ -16,6 +16,7 @@ import { ChildSelector } from "@/components/parent-portal/ChildSelector";
 import ParentMobileMoneyCheckout from "@/components/parent-portal/ParentMobileMoneyCheckout";
 import { useParentPortal } from "@/components/parent-portal/ParentPortalProvider";
 import {
+  applicableParentFees,
   calculateFeeStats,
   groupFeesByTerm,
   nextDueDate,
@@ -54,7 +55,10 @@ export default function ParentFeesPage() {
   const [walletTransactions, setWalletTransactions] = useState<ParentPortalWalletTransaction[]>([]);
   // Clearance comes from the same engine the bursar's screen uses. It gates
   // report-card release only -- never exams or class placement.
-  const [clearance, setClearance] = useState<{ isCleared: boolean; balance: number } | null>(null);
+  const [clearance, setClearance] = useState<{
+    isCleared: boolean;
+    balance: number;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [showTopup, setShowTopup] = useState(false);
   const [showPayModal, setShowPayModal] = useState(false);
@@ -134,7 +138,7 @@ export default function ParentFeesPage() {
           withTimeout(
             supabase
               .from("fee_structure")
-              .select("id, name, amount, term, due_date")
+              .select("id, name, category, class_id, boarding_status, amount, term, due_date")
               .eq("school_id", child.school_id)
               .is("deleted_at", null)
               .or(`class_id.is.null,class_id.eq.${child.class_id}`),
@@ -153,10 +157,23 @@ export default function ParentFeesPage() {
           ),
         ]);
 
+        const { data: billedStudent } = await withTimeout(
+          supabase
+            .from("students")
+            .select("class_id, boarding_status, takes_meals, is_new_admission, opening_balance")
+            .eq("id", child.id)
+            .maybeSingle(),
+          12000,
+          timeoutFallback(),
+        );
+
         const feeRows = pickPreferredSchemaRows({
           modernRows: normalizeFeeTermItems((modernFeeTermsRes.data || []) as never[]),
           modernError: modernFeeTermsRes.error,
-          legacyRows: (legacyFeeTermsRes.data || []) as ParentPortalFeeStructureItem[],
+          legacyRows: applicableParentFees(
+            (legacyFeeTermsRes.data || []) as ParentPortalFeeStructureItem[],
+            billedStudent || { class_id: child.class_id },
+          ),
           legacyError: legacyFeeTermsRes.error,
         });
 
@@ -267,7 +284,11 @@ export default function ParentFeesPage() {
   // pay sheet always shows the school's real numbers, never a guess.
   useEffect(() => {
     if (isDemo) {
-      setPayDetails({ momo: "0772 000 111", airtel: "0700 000 222", instructions: "" });
+      setPayDetails({
+        momo: "0772 000 111",
+        airtel: "0700 000 222",
+        instructions: "",
+      });
       return;
     }
     const schoolId = selectedChild?.school_id;
@@ -452,7 +473,12 @@ export default function ParentFeesPage() {
             },
             {
               label: "Next due",
-              value: nextDue ? nextDue.toLocaleDateString("en-GB", { day: "2-digit", month: "short" }) : "—",
+              value: nextDue
+                ? nextDue.toLocaleDateString("en-GB", {
+                    day: "2-digit",
+                    month: "short",
+                  })
+                : "—",
               tone: nextDue ? "warning" : "default",
               hint: nextDue ? "term due date" : "no due date set",
             },
@@ -822,10 +848,14 @@ export default function ParentFeesPage() {
                   </div>
 
                   <div>
-                    <label className="text-xs font-black uppercase tracking-widest text-[var(--on-surface-variant)] block mb-2" htmlFor="amount-you-paid-ugx">
+                    <label
+                      className="text-xs font-black uppercase tracking-widest text-[var(--on-surface-variant)] block mb-2"
+                      htmlFor="amount-you-paid-ugx"
+                    >
                       Amount you paid (UGX)
                     </label>
-                    <input id="amount-you-paid-ugx"
+                    <input
+                      id="amount-you-paid-ugx"
                       type="number"
                       inputMode="numeric"
                       value={payAmount}
@@ -870,10 +900,14 @@ export default function ParentFeesPage() {
                   </div>
 
                   <div>
-                    <label className="text-xs font-black uppercase tracking-widest text-[var(--on-surface-variant)] block mb-2" htmlFor="how-did-you-pay">
+                    <label
+                      className="text-xs font-black uppercase tracking-widest text-[var(--on-surface-variant)] block mb-2"
+                      htmlFor="how-did-you-pay"
+                    >
                       How did you pay?
                     </label>
-                    <select id="how-did-you-pay"
+                    <select
+                      id="how-did-you-pay"
                       value={payMethod}
                       onChange={(event) =>
                         setPayMethod(event.target.value as "mobile_money" | "cash" | "bank" | "in_kind")
@@ -888,10 +922,14 @@ export default function ParentFeesPage() {
                   </div>
 
                   <div>
-                    <label className="text-xs font-black uppercase tracking-widest text-[var(--on-surface-variant)] block mb-2" htmlFor="reference-optional">
+                    <label
+                      className="text-xs font-black uppercase tracking-widest text-[var(--on-surface-variant)] block mb-2"
+                      htmlFor="reference-optional"
+                    >
                       Reference (optional)
                     </label>
-                    <input id="reference-optional"
+                    <input
+                      id="reference-optional"
                       type="text"
                       value={payReference}
                       onChange={(event) => setPayReference(event.target.value)}
@@ -904,10 +942,14 @@ export default function ParentFeesPage() {
                   </div>
 
                   <div>
-                    <label className="text-xs font-black uppercase tracking-widest text-[var(--on-surface-variant)] block mb-2" htmlFor="note-optional">
+                    <label
+                      className="text-xs font-black uppercase tracking-widest text-[var(--on-surface-variant)] block mb-2"
+                      htmlFor="note-optional"
+                    >
                       Note (optional)
                     </label>
-                    <input id="note-optional"
+                    <input
+                      id="note-optional"
                       type="text"
                       value={payNote}
                       onChange={(event) => setPayNote(event.target.value)}

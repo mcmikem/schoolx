@@ -1,4 +1,5 @@
 import { getGradeLabel } from "@/lib/automation";
+import { feeAppliesToStudent } from "@/lib/operations";
 
 export interface ParentPortalChild {
   id: string;
@@ -465,6 +466,36 @@ export function groupFeesByTerm(fees: ParentPortalFeeStructureItem[]): ParentPor
     }));
 }
 
+/**
+ * The school's fee list narrowed to what this pupil is actually billed (class,
+ * boarding, meals, admission), plus any balance carried in — the same rules the
+ * bursar's screen uses.
+ */
+export function applicableParentFees(
+  fees: ParentPortalFeeStructureItem[],
+  student: {
+    class_id?: string | null;
+    boarding_status?: string | null;
+    takes_meals?: boolean | null;
+    is_new_admission?: boolean | null;
+    opening_balance?: number | null;
+  },
+): ParentPortalFeeStructureItem[] {
+  const billed = fees.filter((fee) => feeAppliesToStudent(fee as never, student as never));
+  const opening = Number(student.opening_balance || 0);
+  return opening > 0
+    ? [
+        ...billed,
+        {
+          id: "opening-balance",
+          name: "Balance brought forward",
+          amount: opening,
+          term: null,
+        },
+      ]
+    : billed;
+}
+
 export function pickPreferredSchemaRows<T>({
   modernRows,
   modernError,
@@ -476,8 +507,10 @@ export function pickPreferredSchemaRows<T>({
   legacyRows?: T[] | null;
   legacyError?: unknown;
 }): T[] {
-  if (!modernError) {
-    return modernRows || [];
+  // Most schools keep their fees in the older tables, so an empty (but
+  // successful) newer query must not hide them.
+  if (!modernError && modernRows?.length) {
+    return modernRows;
   }
 
   if (!legacyError) {
@@ -515,6 +548,31 @@ export function calculateAttendanceStats(records: ParentPortalAttendanceRecord[]
   );
 }
 
+const ASSESSMENT_LABELS: Record<string, string> = {
+  aoi: "Activity of Integration",
+  identifier_score: "Identifier",
+  u1: "Activity 1",
+  u2: "Activity 2",
+  bot: "Beginning of term",
+  mid_term: "Mid term",
+  eot: "End of term",
+  exam: "Exam",
+  holiday_package: "Holiday package",
+  project: "Project",
+};
+
+/** Parents should read "End of term", not the stored code "eot". */
+export function assessmentLabel(type?: string | null): string | null {
+  if (!type) return null;
+  return (
+    ASSESSMENT_LABELS[type] ??
+    type
+      .replace(/_/g, " ")
+      .replace(/^ca(\d*)$/i, "Coursework $1")
+      .trim()
+  );
+}
+
 export function normalizeGrades(
   grades: Array<{
     id: string;
@@ -534,9 +592,10 @@ export function normalizeGrades(
     subject_name: grade.subject_name || resolveRelationName(grade.subjects) || "Unknown",
     score: Number(grade.score || 0),
     max_score: Number(grade.max_score || 100),
-    grade: grade.grade || getGradeLabel(Number(grade.score || 0)),
+    // Label by percentage: a raw 3 out of 3 is not a fail.
+    grade: grade.grade || getGradeLabel((Number(grade.score || 0) / Number(grade.max_score || 100)) * 100),
     term: grade.term || null,
-    exam_type: grade.exam_type || grade.assessment_type || null,
+    exam_type: assessmentLabel(grade.exam_type || grade.assessment_type),
     teacher_comment: grade.teacher_comment || null,
   }));
 }
@@ -563,7 +622,7 @@ export function buildReportCardSummaries(grades: ParentPortalGradeRecord[]): Par
     return {
       term,
       averagePercent,
-      subjectCount: records.length,
+      subjectCount: new Set(records.map((record) => record.subject_name)).size,
       strongestSubject: strongestRecord?.subject_name || "—",
       latestExamType: records.find((record) => record.exam_type)?.exam_type || null,
       teacherComment: latestComment,
@@ -638,7 +697,10 @@ export function findUnseenNotificationIds(
     if (!id) continue;
     current.add(id);
     if (!previous.has(id)) {
-      toAnnounce.push({ id, title: String((row as { title?: unknown }).title ?? "New notification") });
+      toAnnounce.push({
+        id,
+        title: String((row as { title?: unknown }).title ?? "New notification"),
+      });
     }
   }
 

@@ -47,6 +47,16 @@ import { supabase } from "@/lib/supabase";
 import { openPrintWindow, printWhenReady, writePrintDocument } from "@/lib/print-window";
 import { writeAnalysisRemark } from "@/lib/report-analysis";
 import { competencyBadge, reportGradeColor } from "@/lib/report-card-presentation";
+import {
+  buildSecondarySummaryMarkup,
+  isLowerSecondaryClass,
+  SECONDARY_SUMMARY_STYLES,
+  summaryAverage,
+  summaryBand,
+} from "@/lib/secondary-summary-report";
+import { QRCodeSVG } from "qrcode.react";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { searchReportList } from "@/lib/report-list";
 import {
   suggestClassTeacherRemark,
@@ -550,6 +560,16 @@ export default function ReportCardsPage() {
     [clearanceByStudent],
   );
 
+  // "Cleared" means a bill was paid. A pupil with no fee set has no bill, so
+  // their card says the balance is not recorded.
+  const printedFeeBalance = useCallback(
+    (studentId: string, balance: number): number | null => {
+      const clearance = clearanceByStudent.get(studentId);
+      return clearance && clearance.expected === 0 && clearance.paid === 0 ? null : balance;
+    },
+    [clearanceByStudent],
+  );
+
   const displayedReports = useMemo(() => {
     const eligible = hideWithFees ? reports.filter((r) => getStudentFeeBalance(r.studentId) === 0) : reports;
     return searchReportList(eligible, searchQuery);
@@ -573,6 +593,12 @@ export default function ReportCardsPage() {
   }, [reports]);
 
   const [reportLayout, setReportLayout] = useState<ReportLayoutId>("uganda_classic");
+  // S1–S4 reports are built from activity scores and the exam, whatever layout
+  // the school uses for its other classes.
+  useEffect(() => {
+    if (!selectedClassName) return;
+    setReportFormat(isLowerSecondaryClass(selectedClassName) || reportLayout === "ncdc_cbc" ? "cbc" : "numerical");
+  }, [selectedClassName, reportLayout]);
   // Whether the school runs a beginning-of-term test. Drives whether the printed
   // report has a BOT column at all.
   const [showBot, setShowBot] = useState(true);
@@ -945,7 +971,10 @@ export default function ReportCardsPage() {
         const u1ForSubj = rows.filter((row: any) => row.assessment_type === "u1");
         const u2ForSubj = rows.filter((row: any) => row.assessment_type === "u2");
         const calculation = calculateCBCSubject(rows);
-        const grade = calculation.grade;
+        const grade =
+          isLowerSecondaryClass(className) && calculation.totalMark !== null
+            ? summaryBand(calculation.totalMark).grade
+            : calculation.grade;
         const learningOutcomes: CBCSubjectEntry["learningOutcomes"] = [];
         const maxLen = Math.max(u1ForSubj.length, u2ForSubj.length);
         for (let i = 0; i < maxLen; i++) {
@@ -969,6 +998,7 @@ export default function ReportCardsPage() {
 
         return {
           ...calculation,
+          grade,
           name: subject.name,
           score: calculation.totalMark ?? 0,
           gradeColor:
@@ -988,6 +1018,17 @@ export default function ReportCardsPage() {
       });
 
       const summary = summarizeCBCSubjects(subjectsCBC);
+      // S1–S4 average the same way the printed table does, so remarks match it.
+      const printedAverage = isLowerSecondaryClass(className)
+        ? summaryAverage(
+            subjectsCBC.map((subject) => ({
+              name: subject.name,
+              a1: subject.u1Average ?? subject.averageIdentifier ?? null,
+              a2: subject.u2Average ?? null,
+              examPercent: subject.eotScore ?? null,
+            })),
+          )
+        : null;
 
       return {
         studentId: student.id,
@@ -1001,11 +1042,11 @@ export default function ReportCardsPage() {
         subjects: subjectsCBC as any,
         totalMarks: summary.totalMarkSum ?? 0,
         maxMarks: summary.recordedSubjects * 100,
-        average: summary.overallAverage ?? 0,
+        average: printedAverage ?? summary.overallAverage ?? 0,
         isComplete: summary.isComplete,
         recordedSubjects: summary.recordedSubjects,
         position: 0,
-        division: summary.averageGrade,
+        division: printedAverage != null ? summaryBand(printedAverage).grade : summary.averageGrade,
         classTeacherComment: "",
         hmComment: "",
         feeBalance: getStudentFeeBalance(student.id),
@@ -1783,7 +1824,11 @@ export default function ReportCardsPage() {
   // Batched per class so print-all pays one attendance query, not hundreds.
   const fetchUgandaBatch = async (
     classId: string,
-  ): Promise<{ byStudent: Map<string, { present: number; total: number }>; nextTermBegins: string | null }> => {
+  ): Promise<{
+    byStudent: Map<string, { present: number; total: number }>;
+    nextTermBegins: string | null;
+    termEnds?: string | null;
+  }> => {
     const empty = {
       byStudent: new Map<string, { present: number; total: number }>(),
       nextTermBegins: null as string | null,
@@ -1814,7 +1859,8 @@ export default function ReportCardsPage() {
       const nextTermBegins = following?.start_date
         ? new Date(`${following.start_date}T00:00:00`).toLocaleDateString("en-GB")
         : null;
-      if (!current?.start_date || !current?.end_date) return { byStudent: empty.byStudent, nextTermBegins };
+      const termEnds = current?.end_date ? new Date(`${current.end_date}T00:00:00`).toLocaleDateString("en-GB") : null;
+      if (!current?.start_date || !current?.end_date) return { byStudent: empty.byStudent, nextTermBegins, termEnds };
       const attRes = await withTimeout(
         sb
           .from("attendance")
@@ -1830,7 +1876,7 @@ export default function ReportCardsPage() {
         12000,
         null,
       );
-      if (!attRes) return { byStudent: empty.byStudent, nextTermBegins };
+      if (!attRes) return { byStudent: empty.byStudent, nextTermBegins, termEnds };
       const days = new Set(attRes.map((r) => r.date)).size;
       const byStudent = new Map<string, { present: number; total: number }>();
       for (const row of attRes) {
@@ -1839,7 +1885,7 @@ export default function ReportCardsPage() {
         entry.present += 1;
         byStudent.set(row.student_id, entry);
       }
-      return { byStudent, nextTermBegins };
+      return { byStudent, nextTermBegins, termEnds };
     } catch (err) {
       logger.warn("Uganda report context unavailable, printing with blanks:", err);
       return { byStudent: new Map(), nextTermBegins: null };
@@ -1894,7 +1940,7 @@ export default function ReportCardsPage() {
         behaviour: behaviour[report.studentId]
           ? Object.entries(behaviour[report.studentId]).map(([skill, rating]) => ({ skill, rating: rating as number }))
           : [],
-        feeBalance: report.feeBalance,
+        feeBalance: printedFeeBalance(report.studentId, report.feeBalance),
         nextTermBegins: ctx.nextTermBegins,
       });
     }
@@ -1968,7 +2014,7 @@ export default function ReportCardsPage() {
         rating: behaviour[report.studentId]?.[skill] ?? null,
       })),
       showBot,
-      feeBalance: report.feeBalance,
+      feeBalance: printedFeeBalance(report.studentId, report.feeBalance),
       nextTermBegins: ctx.nextTermBegins,
     });
   };
@@ -1999,6 +2045,79 @@ export default function ReportCardsPage() {
   const handlePrintUganda = async (report: StudentReport) => {
     const ctx = await fetchUgandaBatch(selectedClass);
     await openUgandaPrintWindow(`Progress Report - ${report.name}`, await buildUgandaBody(report, ctx));
+  };
+
+  const buildSummaryBody = (
+    report: StudentReport,
+    ctx: { nextTermBegins: string | null; termEnds?: string | null },
+  ) => {
+    const typed = comments[report.studentId] || { classTeacher: "", hm: "" };
+    return buildSecondarySummaryMarkup({
+      school: {
+        name: school?.name || "School Name",
+        phone: school?.phone || "",
+        email: school?.email || "",
+        logoUrl: school?.logo_url || "",
+      },
+      term: currentTerm,
+      year: academicYear,
+      student: {
+        name: report.name,
+        admissionNo: report.studentNumber,
+        className: report.className,
+        photoUrl: report.photoUrl || "",
+        // Promotion and result codes are not recorded yet, so they print blank.
+        status: "",
+        result: "",
+      },
+      subjects: report.subjects.map((subject) => {
+        const details = subject as typeof subject & Partial<CBCSubjectEntry>;
+        return {
+          name: subject.name,
+          a1: details.u1Average ?? details.averageIdentifier ?? null,
+          a2: details.u2Average ?? null,
+          examPercent: details.eotScore ?? null,
+          comment: subject.teacherRemark,
+          teacher: subject.teacherInitials,
+        };
+      }),
+      classTeacher: {
+        name: report.classTeacherName || classTeacherNameFor(selectedClass) || "",
+        comment:
+          typed.classTeacher.trim() ||
+          report.classTeacherComment.trim() ||
+          suggestClassTeacherRemark(remarkFactsFor(report)),
+        signatureUrl: (school as any)?.signature_class_teacher_url || "",
+      },
+      headTeacher: {
+        name: (school as any)?.principal_name || "",
+        comment: typed.hm.trim() || report.hmComment.trim() || suggestHeadTeacherRemark(remarkFactsFor(report)),
+        signatureUrl: (school as any)?.signature_headteacher_url || "",
+      },
+      termEnds: ctx.termEnds ?? null,
+      nextTermBegins: ctx.nextTermBegins,
+      qrSvg: renderToStaticMarkup(
+        createElement(QRCodeSVG, {
+          value: `${school?.name || ""} | ${report.studentNumber} | ${report.name} | Term ${currentTerm} ${academicYear}`,
+          size: 72,
+        }),
+      ),
+    });
+  };
+
+  const printSummaryReports = async (list: StudentReport[], existingWindow?: Window) => {
+    // Opened before any await, or the browser blocks it as a pop-up.
+    const printWindow = existingWindow || openPrintWindow();
+    if (!printWindow) {
+      toast.error("Your browser blocked the print window. Allow pop-ups for this site and try again.");
+      return;
+    }
+    const ctx = await fetchUgandaBatch(selectedClass);
+    const title = list.length === 1 ? `Summary Report - ${list[0].name}` : `Summary Reports - ${selectedClassName}`;
+    writePrintDocument(printWindow, title, list.map((report) => buildSummaryBody(report, ctx)).join(""), {
+      styles: SECONDARY_SUMMARY_STYLES,
+    });
+    void printWhenReady(printWindow);
   };
 
   const progressivePrintOptions = (
@@ -2044,7 +2163,7 @@ export default function ReportCardsPage() {
       showMinistryLine: true,
       showConduct: (school as any)?.show_conduct_in_report !== false,
       behaviour: behaviour[report.studentId] || {},
-      feeBalance: report.feeBalance,
+      feeBalance: printedFeeBalance(report.studentId, report.feeBalance),
       gradingNote,
       assessmentColumns: progressiveVisibleColumns,
     };
@@ -2058,6 +2177,10 @@ export default function ReportCardsPage() {
   };
 
   const handlePrintReport = (report: StudentReport) => {
+    if (reportFormat === "cbc" && isLowerSecondaryClass(report.className)) {
+      void printSummaryReports([report]);
+      return;
+    }
     if (reportFormat === "cbc") {
       handlePrintCBCReport(report);
       return;
@@ -2394,6 +2517,11 @@ export default function ReportCardsPage() {
   const prepareBulkPrint = async (printWindow: Window) => {
     if (displayedReports.length === 0) return;
 
+    if (reportFormat === "cbc" && isLowerSecondaryClass(selectedClassName)) {
+      await printSummaryReports(displayedReports, printWindow);
+      setPrintProgress({ current: displayedReports.length, total: displayedReports.length });
+      return;
+    }
     if (reportFormat === "cbc") {
       toast.info("Print individual reports using the print button per student");
       return;
@@ -2452,7 +2580,7 @@ export default function ReportCardsPage() {
 
   const handlePrintAll = async () => {
     if (displayedReports.length === 0 || printingAll) return;
-    if (reportFormat === "cbc") {
+    if (reportFormat === "cbc" && !isLowerSecondaryClass(selectedClassName)) {
       toast.info("Print individual reports using the print button per student");
       return;
     }

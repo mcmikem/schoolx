@@ -15,6 +15,7 @@ import { cacheAside } from "@/lib/cache";
 import { getLocalDateString, timeoutFallback, withTimeout } from "@/lib/hooks/utils";
 import { logger } from "@/lib/logger";
 import {
+  applicableParentFees,
   calculateFeeStats,
   findUnseenNotificationIds,
   nextDueDate,
@@ -198,6 +199,8 @@ function ParentDashboardContent() {
               .from("grades")
               .select("id, score, max_score, term, assessment_type, subjects(name)")
               .eq("student_id", scopedChild.id)
+              // Only marks the school has released.
+              .eq("status", "published")
               .limit(6),
             12000,
             timeoutFallback(),
@@ -253,10 +256,23 @@ function ParentDashboardContent() {
 
         if (cancelled) return;
 
+        const { data: billedStudent } = await withTimeout(
+          supabase
+            .from("students")
+            .select("class_id, boarding_status, takes_meals, is_new_admission, opening_balance")
+            .eq("id", scopedChild.id)
+            .maybeSingle(),
+          12000,
+          timeoutFallback(),
+        );
+
         const normalizedFeeStructure = pickPreferredSchemaRows({
           modernRows: normalizeFeeTermItems((modernFeeTermsRes.data || []) as never[]),
           modernError: modernFeeTermsRes.error,
-          legacyRows: legacyFeeTermsRes.data || [],
+          legacyRows: applicableParentFees(
+            legacyFeeTermsRes.data || [],
+            billedStudent || { class_id: scopedChild.class_id },
+          ),
           legacyError: legacyFeeTermsRes.error,
         });
 
@@ -702,9 +718,24 @@ function ParentDashboardContent() {
                     hint: "Every day this term",
                     icon: "fact_check",
                   },
-                  { href: "/parent-portal/homework", label: "Homework", hint: "What is due", icon: "assignment" },
-                  { href: "/parent-portal/timetable", label: "Timetable", hint: "The school day", icon: "schedule" },
-                  { href: "/parent-portal/events", label: "School calendar", hint: "Events and dates", icon: "event" },
+                  {
+                    href: "/parent-portal/homework",
+                    label: "Homework",
+                    hint: "What is due",
+                    icon: "assignment",
+                  },
+                  {
+                    href: "/parent-portal/timetable",
+                    label: "Timetable",
+                    hint: "The school day",
+                    icon: "schedule",
+                  },
+                  {
+                    href: "/parent-portal/events",
+                    label: "School calendar",
+                    hint: "Events and dates",
+                    icon: "event",
+                  },
                 ].map((item) => (
                   <Link
                     key={item.href}

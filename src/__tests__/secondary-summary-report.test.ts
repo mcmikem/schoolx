@@ -1,0 +1,57 @@
+import {
+  buildSecondarySummaryMarkup,
+  isLowerSecondaryClass,
+  scoreSubject,
+  summaryBand,
+  type SummarySubjectInput,
+} from "@/lib/secondary-summary-report";
+
+const subject = (
+  name: string,
+  a1: number | null,
+  a2: number | null,
+  examPercent: number | null,
+): SummarySubjectInput => ({
+  name,
+  a1,
+  a2,
+  examPercent,
+});
+
+describe("lower secondary summary report", () => {
+  it.each([
+    [1, 1.2, 35, 7, 28, 35, "D"],
+    [3, null, 20, 20, 16, 36, "D"],
+    [1.4, null, null, 9, null, 9, "E"],
+    [null, null, 52.5, null, 42, 42, "C"],
+    [2.5, null, 50, 17, 40, 57, "C"],
+  ])("scores activities %s/%s and exam %s%%", (a1, a2, examPercent, formative, exam, total, grade) => {
+    const scored = scoreSubject(subject("x", a1, a2, examPercent));
+    expect(scored).toEqual({ formative, exam, total });
+    expect(summaryBand(scored.total as number).grade).toBe(grade);
+  });
+
+  it("applies to S1 to S4 only", () => {
+    expect(["S1", "S.4 East", "Senior 2"].every(isLowerSecondaryClass)).toBe(true);
+    expect(["S5", "S6 Arts", "P.1", "S10", ""].some(isLowerSecondaryClass)).toBe(false);
+  });
+
+  it("leaves out untaken subjects and escapes names", () => {
+    const html = buildSecondarySummaryMarkup({
+      school: { name: "Test School", phone: "", email: "", logoUrl: "" },
+      term: 3,
+      year: "2026",
+      student: { name: "<b>Pupil</b>", admissionNo: "1", className: "S1 East", photoUrl: "", status: "", result: "" },
+      subjects: [subject("English", 3, 3, 100), subject("Latin", null, null, null)],
+      classTeacher: { name: "A", comment: "", signatureUrl: "" },
+      headTeacher: { name: "B", comment: "", signatureUrl: "" },
+      termEnds: null,
+      nextTermBegins: null,
+      qrSvg: "",
+    });
+    expect(html).toContain("English");
+    expect(html).not.toContain("Latin");
+    expect(html).not.toContain("<b>Pupil</b>");
+    expect(html).toContain('<td class="n">100</td><td class="n">A</td>');
+  });
+});

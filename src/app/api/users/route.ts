@@ -162,7 +162,7 @@ export async function POST(request: NextRequest) {
       email: email || null,
     });
 
-    return apiSuccess({ userId: account.userId }, "User added successfully");
+    return apiSuccess({ userId: account.profileId }, "User added successfully");
   } catch (error) {
     if (error instanceof Error) {
       if (error.message === "This phone number already exists") {

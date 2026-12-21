@@ -2854,3 +2854,14 @@ body:has([aria-modal="true"]) [data-owl-float] {
     display: none !important;
   }
 }
+
+/* A page with its own bottom action bar (Save draft / Submit) keeps the Owly
+   button above it instead of underneath the last action. */
+body:has([data-sticky-actions]) [data-owly-launcher] {
+  bottom: calc(var(--mobile-nav-clearance, 0px) + 150px);
+}
+@media (min-width: 768px) {
+  body:has([data-sticky-actions]) [data-owly-launcher] {
+    bottom: 84px;
+  }
+}

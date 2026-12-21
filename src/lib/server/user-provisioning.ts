@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { normalizeAuthPhone, sanitizeString } from "@/lib/validation";
 import { supabaseClientOptions } from "@/lib/api-utils";
+import { logger } from "@/lib/logger";
 import { passwordMeetsPolicy, PASSWORD_POLICY_MESSAGE } from "@/lib/password-policy";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -98,23 +99,38 @@ export async function createManagedUserAccount({
     throw authError || new Error("Failed to create auth user");
   }
 
-  const { error: userError } = await supabaseAdmin.from("users").insert({
-    auth_id: authData.user.id,
-    school_id: schoolId,
-    full_name: sanitizedName,
-    phone: sanitizedPhone,
-    email,
-    role,
-    is_active: isActive,
-  });
+  const { data: profile, error: userError } = await supabaseAdmin
+    .from("users")
+    .insert({
+      auth_id: authData.user.id,
+      school_id: schoolId,
+      full_name: sanitizedName,
+      phone: sanitizedPhone,
+      email,
+      role,
+      is_active: isActive,
+    })
+    .select("id")
+    .single();
 
-  if (userError) {
+  if (userError || !profile) {
     await supabaseAdmin.auth.admin.deleteUser(authData.user.id);
-    throw userError;
+    throw userError || new Error("Failed to create user profile");
   }
 
+  // Fee and marks permissions read user_roles, not users.role. A database
+  // trigger (20261220000000) does this too; writing it here covers a database
+  // that has not had that migration yet.
+  const { error: roleError } = await supabaseAdmin
+    .from("user_roles")
+    .upsert({ user_id: profile.id, role, is_primary: true }, { onConflict: "user_id,role" });
+  if (roleError) logger.warn("Could not record the new account's role", roleError);
+
   return {
+    /** The login (auth.users) id. */
     userId: authData.user.id,
+    /** The staff/profile (public.users) id, which classes and subjects point to. */
+    profileId: profile.id as string,
     phone: sanitizedPhone,
     authEmail,
   };

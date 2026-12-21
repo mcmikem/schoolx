@@ -39,6 +39,7 @@ import {
 import { COMPETENCY_SCHEME, CompetencyValue, calculateSubjectTotal, getCompetencyLabel } from "@/lib/grading";
 import { GRADING_TRACKS, resolveTrackForClass, resolveUseBot } from "@/lib/grading-tracks";
 import { useClasses, useStaff, useSubjects } from "@/lib/hooks";
+import { subjectsForClass } from "@/lib/subject-level";
 import { useAssessmentSittings } from "@/lib/hooks/assessment-sittings";
 import { timeoutFallback, withTimeout } from "@/lib/hooks/utils";
 import { lazyWithIdlePrefetch } from "@/lib/lazy-prefetch";
@@ -378,11 +379,16 @@ export default function GradesPage() {
       project: { label: "Project", explain: `Project assessment · /${getAssessmentMaximum("project")}` },
     };
     for (const column of GRADING_TRACKS[track].columns) {
-      for (const key of column.keys)
+      for (const key of column.keys) {
+        // A track column that covers several assessment types must not give
+        // them all one name: two identical "Identifiers /3" columns cannot be
+        // told apart.
+        if (column.keys.length > 1 && column.label !== "MID" && labels[key]) continue;
         labels[key] = {
           label: column.label === "MID" ? key.toUpperCase() : column.label,
           explain: column.explain,
         };
+      }
     }
     return labels;
   }, [track, assessmentMaximums]);
@@ -412,7 +418,7 @@ export default function GradesPage() {
     ? []
     : teacherScoped
       ? subjects.filter((s) => teacherSubjects.some((ts) => ts.class_id === selectedClass && ts.subject_id === s.id))
-      : subjects;
+      : subjectsForClass(subjects, classes.find((c) => c.id === selectedClass)?.name);
 
   const rememberedMarksScope = useRef("");
   const marksContextKey = `skoolmate:marks-context:${user?.id}:${school?.id}`;
@@ -3362,6 +3368,7 @@ export default function GradesPage() {
         {/* Sticky Action Bar */}
         <div
           data-page-action-bar=""
+          data-sticky-actions
           className="fixed bottom-[calc(84px+env(safe-area-inset-bottom,0px))] left-1/2 z-40 flex w-[calc(100%-24px)] max-w-2xl -translate-x-1/2 items-center justify-between gap-2 rounded-2xl border border-[var(--border)]/50 bg-[var(--surface)] px-3 py-3 shadow-2xl sm:w-auto sm:gap-4 sm:px-6 sm:py-4 sm:rounded-full md:bottom-0 md:left-0 md:w-full md:max-w-none md:translate-x-0 md:justify-end md:rounded-none md:border-x-0 md:border-b-0 md:border-t md:bg-[var(--bg)]/95 md:px-6 md:py-2 md:shadow-none"
         >
           {/*

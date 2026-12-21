@@ -50,6 +50,8 @@ export default function ParentAcademicsPage() {
           .from("grades")
           .select("id, score, max_score, term, assessment_type, subjects(name)")
           .eq("student_id", child.id)
+          // Only marks the school has released.
+          .eq("status", "published")
           .order("created_at", { ascending: false })
           .limit(500),
         12000,
@@ -110,7 +112,9 @@ export default function ParentAcademicsPage() {
           </Card>
           <Card>
             <CardBody className="text-center bg-[var(--portal-surface-tint)]">
-              <p className="text-4xl font-black text-[var(--on-surface)]">{filtered.length}</p>
+              <p className="text-4xl font-black text-[var(--on-surface)]">
+                {new Set(filtered.map((grade) => grade.subject_name)).size}
+              </p>
               <p className="text-xs font-bold uppercase tracking-widest text-[var(--on-surface-variant)] mt-1">
                 Subjects Recorded
               </p>

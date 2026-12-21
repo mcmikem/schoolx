@@ -968,7 +968,8 @@ export default function StudentDetailPanel({
                         </p>
                       </div>
                     ) : (
-                      <select aria-label="Class"
+                      <select
+                        aria-label="Class"
                         id="student-class-id"
                         name="class_id"
                         value={cId}
@@ -1077,7 +1078,7 @@ export default function StudentDetailPanel({
 
                 <FormSection
                   title="Parent contact"
-                  description="Keep this short and accurate so SMS and fee reminders reach the right person."
+                  description="A parent or guardian name and phone are required, so SMS and fee reminders reach the right person."
                 >
                   <div style={{ marginBottom: 16 }}>
                     <label
@@ -1092,7 +1093,7 @@ export default function StudentDetailPanel({
                         display: "block",
                       }}
                     >
-                      Parent Name
+                      Parent Name (required)
                     </label>
                     <input
                       id="parent-name"
@@ -1120,7 +1121,7 @@ export default function StudentDetailPanel({
                           display: "block",
                         }}
                       >
-                        Parent Phone
+                        Parent Phone (required)
                       </label>
                       <input
                         id="parent-phone"

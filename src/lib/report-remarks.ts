@@ -67,11 +67,7 @@ export function suggestClassTeacherRemark(facts: RemarkFacts): string {
 
   const { attendancePresent, attendanceTotal, average, subjects } = facts;
 
-  if (
-    typeof attendancePresent === "number" &&
-    typeof attendanceTotal === "number" &&
-    attendanceTotal > 0
-  ) {
+  if (typeof attendancePresent === "number" && typeof attendanceTotal === "number" && attendanceTotal > 0) {
     parts.push(
       `${who} has recorded ${attendancePresent} out of ${attendanceTotal} days this term, showing ${attendancePhrase(
         attendancePresent,
@@ -121,11 +117,7 @@ export function suggestHeadTeacherRemark(facts: RemarkFacts): string {
   const { attendancePresent, attendanceTotal, average, division, position } = facts;
   const parts: string[] = [];
 
-  if (
-    typeof attendancePresent === "number" &&
-    typeof attendanceTotal === "number" &&
-    attendanceTotal > 0
-  ) {
+  if (typeof attendancePresent === "number" && typeof attendanceTotal === "number" && attendanceTotal > 0) {
     parts.push(`${who} attended ${attendancePresent} of ${attendanceTotal} days.`);
   }
 
@@ -133,13 +125,17 @@ export function suggestHeadTeacherRemark(facts: RemarkFacts): string {
     const target = average >= 70 ? "met" : average >= 60 ? "nearly met" : "has not yet met";
     parts.push(
       `${who} ${target} the expectation for this class, averaging ${Math.round(average)}%${
-        division ? ` in ${division}` : ""
+        division && division !== "Not applicable"
+          ? /^[A-G]\*?$/.test(division)
+            ? ` with grade ${division}`
+            : ` in ${division}`
+          : ""
       }.`,
     );
   }
 
   if (parts.length > 0 && typeof position === "number") {
-    if (position <= 10) {
+    if (position <= 10 && (average == null || average >= 50)) {
       parts.push("Keep up the good work.");
     } else {
       parts.push("Continued effort at home will make a real difference.");
@@ -166,9 +162,12 @@ export function suggestCompetencyClassTeacherRemark(facts: CompetencyRemarkFacts
   const developing = facts.learningAreas.filter((area) => competencyBand(area.level) === "developing");
   const emerging = facts.learningAreas.filter((area) => competencyBand(area.level) === "emerging");
   const parts: string[] = [];
-  if (secure.length) parts.push(`${who} is demonstrating secure competency in ${listSubjects(secure.map((area) => area.name))}.`);
-  if (developing.length) parts.push(`Continue guided practice in ${listSubjects(developing.map((area) => area.name))}.`);
-  if (emerging.length) parts.push(`${listSubjects(emerging.map((area) => area.name))} will benefit from regular, supported practice.`);
+  if (secure.length)
+    parts.push(`${who} is demonstrating secure competency in ${listSubjects(secure.map((area) => area.name))}.`);
+  if (developing.length)
+    parts.push(`Continue guided practice in ${listSubjects(developing.map((area) => area.name))}.`);
+  if (emerging.length)
+    parts.push(`${listSubjects(emerging.map((area) => area.name))} will benefit from regular, supported practice.`);
   const observation = facts.learningAreas.find((area) => area.observation?.trim())?.observation?.trim();
   if (observation) parts.push(observation);
   return parts.join(" ") || `${who} needs more competency observations recorded for a useful progress comment.`;
@@ -180,7 +179,8 @@ export function suggestCompetencyHeadTeacherRemark(facts: CompetencyRemarkFacts)
   const rated = facts.learningAreas.filter((area) => competencyBand(area.level) !== null);
   const emerging = facts.learningAreas.filter((area) => competencyBand(area.level) === "emerging");
   if (rated.length === 0) return `${who} needs more recorded observations before progress can be assessed.`;
-  if (emerging.length) return `We will continue supporting ${who} to build confidence in ${listSubjects(emerging.map((area) => area.name))}.`;
+  if (emerging.length)
+    return `We will continue supporting ${who} to build confidence in ${listSubjects(emerging.map((area) => area.name))}.`;
   return `${who} is making progress across the recorded learning areas. Keep encouraging regular participation and practice.`;
 }
 

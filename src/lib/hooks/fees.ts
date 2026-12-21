@@ -927,7 +927,11 @@ export function useFeeStructure(schoolId?: string) {
       else reviveQuery.eq("term", normalizedFee.term);
       if (normalizedFee.class_id) reviveQuery.eq("class_id", normalizedFee.class_id);
       else reviveQuery.is("class_id", null);
-      revived = await withTimeout(reviveQuery.select().single(), 15000, timeoutFallback<FeeStructure>());
+      revived = (await withTimeout(
+        reviveQuery.select("*, classes (name)").maybeSingle(),
+        15000,
+        timeoutFallback<FeeStructure>(),
+      )) as PostgrestSingleResponse<FeeStructure>;
     } catch {
       // A revive failure is not fatal — fall through to the insert, which
       // surfaces the real error if the row is genuinely still live.
@@ -948,7 +952,7 @@ export function useFeeStructure(schoolId?: string) {
               class_id: normalizedFee.class_id || null,
               due_date: normalizedFee.due_date || null,
             })
-            .select()
+            .select("*, classes (name)")
             .single(),
           15000,
           timeoutFallback<FeeStructure>(),
@@ -1796,6 +1800,11 @@ export function usePaymentParentNames(schoolId?: string): Record<string, string[
 export function translateFeePaymentError(error: unknown): Error {
   const code = (error as { code?: string } | null)?.code;
   const message = (error as { message?: string } | null)?.message ?? "";
+  if (code === "42501") {
+    return new Error(
+      "Your account is not allowed to record payments, so nothing was saved. Ask the head teacher to check your role.",
+    );
+  }
   if (code === "23505" && message.includes("fee_payments")) {
     if (message.includes("reference")) {
       return new Error(

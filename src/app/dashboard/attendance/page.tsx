@@ -147,6 +147,8 @@ export default function AttendancePage() {
   // True once the teacher has marked anything this session that has not been
   // saved. A refresh triggered by returning to the tab must not clobber it.
   const dirtyRef = useRef(false);
+  // Set when the user picks a class, so the register is scrolled to once.
+  const scrollToRegisterRef = useRef(false);
   const [selectedClass, setSelectedClass] = useState<string | null>(() => {
     // URL param wins (deep links), otherwise resume the teacher's last class
     // so the daily flow opens ready-to-mark with zero dropdown hunting.
@@ -358,6 +360,12 @@ export default function AttendancePage() {
   // School-wide data for the "who has marked today" panel (not gated on a selected class)
   const { data: allStudents } = useOfflineStudents(school?.id ? school.id : undefined);
   const { data: allAttendance } = useOfflineAttendance(school?.id ? school.id : undefined, date);
+
+  useEffect(() => {
+    if (!selectedClass || loading || !scrollToRegisterRef.current) return;
+    scrollToRegisterRef.current = false;
+    document.getElementById("attendance-register")?.scrollIntoView({ block: "start" });
+  }, [selectedClass, loading]);
 
   const attendanceDraftKey = `skoolmate:draft:attendance:${user?.id}:${school?.id}:${selectedClass}:${date}`;
   const loadedDraftScope = useRef("");
@@ -1319,7 +1327,10 @@ export default function AttendancePage() {
             <TodaysMarkingPanel
               classes={todaysMarking}
               dateLabel={date}
-              onOpen={(classId) => setSelectedClass(classId)}
+              onOpen={(classId) => {
+                scrollToRegisterRef.current = true;
+                setSelectedClass(classId);
+              }}
             />
           )}
 
@@ -1394,16 +1405,21 @@ export default function AttendancePage() {
                     )}
                   </div>
                 ) : (
-                  <select aria-label="Select class"
+                  <select
+                    aria-label="Select class"
                     value={selectedClass || ""}
-                    onChange={(e) => setSelectedClass(e.target.value || null)}
+                    onChange={(e) => {
+                      scrollToRegisterRef.current = true;
+                      setSelectedClass(e.target.value || null);
+                    }}
                     className="input h-10 text-sm font-medium"
                   >
                     <option value="">Select a class</option>
                     {filteredClasses.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
-                        {c.stream ? ` ${c.stream}` : ""} · {c.level}
+                        {c.stream ? ` ${c.stream}` : ""}
+                        {c.level && c.level !== c.name ? ` · ${c.level}` : ""}
                       </option>
                     ))}
                   </select>
@@ -1411,10 +1427,14 @@ export default function AttendancePage() {
               </div>
               <div className="flex items-end gap-2">
                 <div className="w-full">
-                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--t3)]" htmlFor="date">
+                  <label
+                    className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--t3)]"
+                    htmlFor="date"
+                  >
                     Date
                   </label>
-                  <input id="date"
+                  <input
+                    id="date"
                     type="date"
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
@@ -1526,6 +1546,7 @@ export default function AttendancePage() {
             )}
           </div>
 
+          <div id="attendance-register" className="scroll-mt-24" />
           {!selectedClass ? (
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] py-5">
               <p className="text-sm text-[var(--t3)]">
@@ -1693,7 +1714,8 @@ export default function AttendancePage() {
                 <div className="flex items-center gap-3">
                   <h2 className="text-sm font-bold text-[var(--t1)]">Register</h2>
                   <span className="text-xs font-medium text-[var(--t3)]">
-                    {effectivePresentCount} present (incl. unmarked) · {absentCount} absent · {lateCount} late · {excusedCount} excused
+                    {effectivePresentCount} present (incl. unmarked) · {absentCount} absent · {lateCount} late ·{" "}
+                    {excusedCount} excused
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">

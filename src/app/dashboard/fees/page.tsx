@@ -311,7 +311,10 @@ export default function FinanceHubPage() {
       }
       toast.success(decision === "approve" ? "Payment recorded" : "Claim rejected");
       setPendingClaims((prev) => prev.filter((c) => c.id !== claimId));
-      if (decision === "approve") void refetchPayments();
+      if (decision === "approve") {
+        void refetchPayments();
+        void refetchCompletePayments();
+      }
     } catch {
       toast.error("Network problem. Please try again.");
     } finally {
@@ -1264,7 +1267,11 @@ export default function FinanceHubPage() {
         } catch {}
         return next;
       });
-      if (!isDemo && !offlinePayment) void refetchPayments();
+      // The totals and balances come from the complete ledger, not the page list.
+      if (!isDemo && !offlinePayment) {
+        void refetchPayments();
+        void refetchCompletePayments();
+      }
       setShowPaymentModal(false);
       setNewPayment({
         student_id: "",
@@ -2175,6 +2182,16 @@ export default function FinanceHubPage() {
                   if (t.id === "balances" || t.id === "payments" || t.id === "structure") {
                     setTab("balances");
                     setBalanceSubTab(t.id);
+                    // The list sits below the summary, so bring it into view or
+                    // the tab looks like it did nothing.
+                    if (t.id !== "balances") {
+                      for (const wait of [60, 600]) {
+                        setTimeout(
+                          () => document.getElementById("fee-tab-content")?.scrollIntoView({ block: "start" }),
+                          wait,
+                        );
+                      }
+                    }
                   } else {
                     setTab(t.id as FinanceTab);
                   }
@@ -2229,7 +2246,8 @@ export default function FinanceHubPage() {
                   />
                 </div>
                 <div className="flex gap-3 w-full lg:w-auto overflow-x-auto no-scrollbar">
-                  <select aria-label="Class"
+                  <select
+                    aria-label="Class"
                     value={selectedClass}
                     onChange={(e) => setSelectedClass(e.target.value)}
                     className="bg-surface-container-lowest border-none rounded-xl py-3 px-4 text-sm font-bold text-primary cursor-pointer min-w-[140px] min-h-[44px]"
@@ -2242,7 +2260,8 @@ export default function FinanceHubPage() {
                       </option>
                     ))}
                   </select>
-                  <select aria-label="Status"
+                  <select
+                    aria-label="Status"
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
                     className="bg-surface-container-lowest border-none rounded-xl py-3 px-4 text-sm font-bold text-primary cursor-pointer min-w-[150px] min-h-[44px]"
@@ -2318,6 +2337,7 @@ export default function FinanceHubPage() {
               </div>
             )}
 
+            <div id="fee-tab-content" className="scroll-mt-24" />
             {balanceSubTab === "balances" &&
               (filteredBalances.length === 0 ? (
                 <EmptyState

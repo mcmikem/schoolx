@@ -401,7 +401,7 @@ export default function PaymentModal({
                 </p>
               )}
             </section>
-            <div className="sticky bottom-0 z-10 flex gap-3 border-t border-[var(--border)] bg-[var(--surface)] py-3">
+            <div className="sticky -bottom-6 z-10 -mx-6 flex gap-3 border-t border-[var(--border)] bg-[var(--surface)] px-6 py-3">
               <button
                 type="button"
                 onClick={handleClose}
@@ -489,10 +489,14 @@ export default function PaymentModal({
             </div>
             {newPayment.payment_method === "in_kind" && (
               <div>
-                <label className="block text-xs font-bold uppercase tracking-[0.12em] text-[var(--t3)] mb-2" htmlFor="description-of-goods-services">
+                <label
+                  className="block text-xs font-bold uppercase tracking-[0.12em] text-[var(--t3)] mb-2"
+                  htmlFor="description-of-goods-services"
+                >
                   Description of Goods/Services
                 </label>
-                <textarea id="description-of-goods-services"
+                <textarea
+                  id="description-of-goods-services"
                   value={newPayment.notes}
                   onChange={(e) => onPaymentChange({ notes: e.target.value })}
                   className="w-full bg-[var(--surface)] border border-[var(--border)] rounded-xl py-3.5 px-4 text-sm min-h-20 resize-y text-[var(--t1)]"
@@ -623,7 +627,7 @@ export default function PaymentModal({
                 />
               </div>
             </div>
-            <div className="sticky bottom-0 z-10 flex gap-3 border-t border-[var(--border)] bg-[var(--surface)] py-3">
+            <div className="sticky -bottom-6 z-10 -mx-6 flex gap-3 border-t border-[var(--border)] bg-[var(--surface)] px-6 py-3">
               <button
                 type="button"
                 onClick={handleBack}

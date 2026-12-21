@@ -30,7 +30,7 @@ export function useParentPortal() {
 }
 
 export function ParentPortalProvider({ children }: { children: React.ReactNode }) {
-  const { user, isDemo: authIsDemo } = useAuth();
+  const { user, isDemo: authIsDemo, authInitialized } = useAuth();
   // Demo detection can lag behind the demo storage being written (the demo
   // login lands on /parent-portal before the auth context has read it). Treat
   // the presence of demo storage as demo too, so a parent is never shown an
@@ -66,7 +66,6 @@ export function ParentPortalProvider({ children }: { children: React.ReactNode }
     }
     const parentId = user?.id;
     if (!parentId) {
-      setLoading(false);
       return;
     }
     const { data } = await withTimeout(
@@ -143,11 +142,19 @@ export function ParentPortalProvider({ children }: { children: React.ReactNode }
     setLoading(false);
   }, [user?.id, user?.phone, user?.school_id, isDemo]);
 
+  // On a page reload the signed-in parent arrives after this provider mounts.
+  // Waiting for them (and only then marking the load done) stops the portal
+  // saying "we cannot see your child" to a parent whose child is linked.
   useEffect(() => {
+    if (!isDemo && !user?.id) {
+      if (authInitialized) setLoading(false);
+      return;
+    }
     if (hasLoadedRef.current) return;
     hasLoadedRef.current = true;
+    setLoading(true);
     refreshChildren();
-  }, [refreshChildren]);
+  }, [refreshChildren, isDemo, user?.id, authInitialized]);
 
   useEffect(() => {
     setSelectedChildState((current) => resolveSelectedChild(list, current?.id ?? requestedId));

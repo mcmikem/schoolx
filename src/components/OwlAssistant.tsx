@@ -666,6 +666,7 @@ ${request.detail}`
         data-owl-float=""
         aria-hidden={!fabVisible && !open && !attention}
         tabIndex={!fabVisible && !open && !attention ? -1 : undefined}
+        data-owly-launcher
         className={`fixed z-[9990] focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[var(--green)] bottom-[calc(var(--mobile-nav-clearance)+10px)] right-4 sm:bottom-6 sm:right-6 transition-all duration-200 ${
           fabVisible || open || attention ? "opacity-100 translate-y-0" : "opacity-0 translate-y-3 pointer-events-none"
         }`}
