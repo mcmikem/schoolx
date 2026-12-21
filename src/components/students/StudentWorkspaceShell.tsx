@@ -16,6 +16,8 @@ interface StudentWorkspaceShellProps {
   likelyDropoutCount: number;
   activeTab: StudentWorkspaceTab;
   onTabChange: (tab: StudentWorkspaceTab) => void;
+  /** Tabs this person has no use for, e.g. transfers and promotion for a class teacher. */
+  hiddenTabs?: StudentWorkspaceTab[];
 }
 
 const WORKFLOW_TABS: Array<{
@@ -40,6 +42,7 @@ export default function StudentWorkspaceShell({
   likelyDropoutCount,
   activeTab,
   onTabChange,
+  hiddenTabs = [],
 }: StudentWorkspaceShellProps) {
   const tabsScrollerRef = useRef<HTMLDivElement | null>(null);
   const [showTabsOverflowHint, setShowTabsOverflowHint] = useState(false);
@@ -98,7 +101,7 @@ export default function StudentWorkspaceShell({
         className="flex overflow-x-auto no-scrollbar border-b border-[var(--border)]"
         aria-label="Student workflow tabs"
       >
-        {WORKFLOW_TABS.map((tab) => {
+        {WORKFLOW_TABS.filter((tab) => !hiddenTabs.includes(tab.id)).map((tab) => {
           const isActive = activeTab === tab.id;
           const count = workflowCounts[tab.id];
           return (

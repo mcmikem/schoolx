@@ -48,11 +48,14 @@ export function scoreSubject(subject: SummarySubjectInput) {
     ? Math.round((activities.reduce((sum, v) => sum + v, 0) / activities.length / 3) * 20)
     : null;
   const exam = subject.examPercent === null ? null : Math.round(subject.examPercent * 0.8);
-  const total = formative === null && exam === null ? null : (formative ?? 0) + (exam ?? 0);
+  // No exam yet means the subject is unfinished, not failed: a total built from
+  // the activity score alone (out of 20) would print as an E and drag the
+  // average down.
+  const total = exam === null ? null : (formative ?? 0) + exam;
   return { formative, exam, total };
 }
 
-/** Mean subject total as printed: untaken subjects (no marks at all) are left out. */
+/** Mean subject total as printed: untaken and not-yet-marked subjects are left out. */
 export function summaryAverage(subjects: SummarySubjectInput[]): number | null {
   const totals = subjects.map((subject) => scoreSubject(subject).total).filter((t): t is number => t !== null);
   return totals.length ? Math.round(totals.reduce((sum, t) => sum + t, 0) / totals.length) : null;
@@ -72,15 +75,19 @@ const SILHOUETTE = `<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="1
 
 export function buildSecondarySummaryMarkup(input: SummaryReportInput): string {
   const { school, student } = input;
-  // A subject with no marks at all is one the learner does not take.
+  // A subject with no marks at all is one the learner does not take. One with
+  // activity marks but no exam is still listed, shown as pending.
   const rows = input.subjects
     .map((subject) => ({ subject, ...scoreSubject(subject) }))
-    .filter((row) => row.total !== null);
+    .filter((row) => row.total !== null || row.formative !== null);
   const average = summaryAverage(input.subjects);
 
   const body = rows
     .map(({ subject, formative, exam, total }) => {
-      const band = summaryBand(total as number);
+      if (total === null) {
+        return `<tr><td>${esc(subject.name)}</td><td class="n">${shown(subject.a1)}</td><td class="n${subject.a2 === null ? " blank" : ""}">${subject.a2 === null ? "" : shown(subject.a2)}</td><td class="n">${shown(formative)}</td><td class="n">-</td><td class="n">-</td><td class="n">-</td><td>Exam mark pending</td><td>${esc(subject.teacher || "")}</td></tr>`;
+      }
+      const band = summaryBand(total);
       return `<tr><td>${esc(subject.name)}</td><td class="n">${shown(subject.a1)}</td><td class="n${subject.a2 === null ? " blank" : ""}">${subject.a2 === null ? "" : shown(subject.a2)}</td><td class="n">${shown(formative)}</td><td class="n">${shown(exam)}</td><td class="n">${total}</td><td class="n">${band.grade}</td><td>${esc(subject.comment || `${band.descriptor} Performance`)}</td><td>${esc(subject.teacher || "")}</td></tr>`;
     })
     .join("");

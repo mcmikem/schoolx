@@ -455,7 +455,7 @@ export const KNOWLEDGE: OwlyEntry[] = [
       "The status shows where the marks are: Still Writing, Sent to Boss, Boss Approved, Ready for Parents.",
       "**Quick Fill**, **Copy Prev Term** and **Import** help you enter many marks faster.",
       "**Marks Completion** shows which classes still need marks.",
-      "When the marks are final, tap **Close for Edits (Lock)**.",
+      "When the marks are final, tap **Close for edits**.",
     ],
     tip: "After marks are approved, do not tap **Save Grades** again. That can send them back to draft. Use the workflow buttons.",
   },

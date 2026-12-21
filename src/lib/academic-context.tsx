@@ -48,6 +48,8 @@ interface AcademicContextType {
   currentTerm: 1 | 2 | 3;
   currentTermStartDate?: string;
   currentTermEndDate?: string;
+  /** Set while today falls between terms: when the last one ended and the next begins. */
+  termBreak?: { lastTermEnd: string | null; nextTermStart: string | null } | null;
   passingMark?: number;
   gradeLabels?: Array<{ label: string; min: number; max: number }>;
   lockedTerms: string[];
@@ -65,6 +67,7 @@ export function AcademicProvider({ children }: { children: ReactNode }) {
   const [currentTerm, setCurrentTermState] = useState<1 | 2 | 3>(getStoredCurrentTerm);
   const [currentTermStartDate, setCurrentTermStartDate] = useState<string | undefined>();
   const [currentTermEndDate, setCurrentTermEndDate] = useState<string | undefined>();
+  const [termBreak, setTermBreak] = useState<{ lastTermEnd: string | null; nextTermStart: string | null } | null>(null);
   const [passingMark, setPassingMark] = useState<number | undefined>();
   const [gradeLabels, setGradeLabels] = useState<Array<{ label: string; min: number; max: number }> | undefined>();
   const [lockedTerms, setLockedTerms] = useState<string[]>([]);
@@ -109,6 +112,17 @@ export function AcademicProvider({ children }: { children: ReactNode }) {
       // Exact date range match
       if (allTerms?.length) {
         matchedTerm = allTerms.find((t) => t.start_date <= todayStr && t.end_date >= todayStr);
+      }
+
+      if (matchedTerm || !allTerms?.length) {
+        setTermBreak(null);
+      } else {
+        const ended = allTerms.map((t) => t.end_date).filter((d): d is string => !!d && d < todayStr);
+        const upcoming = allTerms.map((t) => t.start_date).filter((d): d is string => !!d && d > todayStr);
+        setTermBreak({
+          lastTermEnd: ended.length ? ended.sort().slice(-1)[0] : null,
+          nextTermStart: upcoming.length ? upcoming.sort()[0] : null,
+        });
       }
 
       // Fallback: Uganda calendar date ranges
@@ -227,6 +241,7 @@ export function AcademicProvider({ children }: { children: ReactNode }) {
         currentTerm,
         currentTermStartDate,
         currentTermEndDate,
+        termBreak,
         passingMark,
         gradeLabels,
         lockedTerms,

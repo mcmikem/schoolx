@@ -813,11 +813,11 @@ export default function StudentHubPage() {
                 {dropouts.atRiskCount} at risk
               </span>
             )}
-            {isConstrainedNetwork && (
+            {isConstrainedNetwork && canBulkAdmin && (
               <span className="dashboard-pill bg-[var(--amber-soft)] text-[var(--amber-ink)]">Data saver mode</span>
             )}
             <div className="ml-auto flex flex-wrap items-center gap-2">
-              {canOpen("/dashboard/students/id-cards") && (
+              {canBulkAdmin && canOpen("/dashboard/students/id-cards") && (
                 <Link
                   href="/dashboard/students/id-cards"
                   className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)]/70 px-3 py-1.5 text-[12px] font-bold text-[var(--t2)] no-underline hover:text-[var(--secondary)] hover:border-[var(--secondary)] transition-colors"
@@ -835,7 +835,7 @@ export default function StudentHubPage() {
                   Individual Reports
                 </Link>
               )}
-              {canOpen("/dashboard/report-cards") && (
+              {canBulkAdmin && canOpen("/dashboard/report-cards") && (
                 <Link
                   href="/dashboard/report-cards"
                   className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)]/70 px-3 py-1.5 text-[12px] font-bold text-[var(--t2)] no-underline hover:text-[var(--secondary)] hover:border-[var(--secondary)] transition-colors"
@@ -908,6 +908,7 @@ export default function StudentHubPage() {
           likelyDropoutCount={dropouts.likelyDropoutCount}
           activeTab={activeTab}
           onTabChange={handleTabChange}
+          hiddenTabs={canBulkAdmin ? [] : ["transfers", "promotion"]}
         />
 
         <TabPanel activeTab={activeTab} tabId="registry">

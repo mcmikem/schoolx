@@ -521,6 +521,11 @@ export default function GradesPage() {
   /** The people who hand work on rather than do it. */
   const isReviewer = ["headmaster", "school_admin", "admin", "dean_of_studies"].includes(user?.role || "");
 
+  // The staff list can be empty for a teacher, so their own name comes from
+  // the session rather than showing "Unknown" beside their own work.
+  const nameOfRecorder = (id: string | null | undefined) =>
+    staff.find((s) => s.id === id)?.full_name || (id && id === user?.id ? user?.full_name : null) || "Another teacher";
+
   const submittedSheets = useMemo<SubmittedSheet[]>(() => {
     const bySheet = new Map<string, SubmittedSheet>();
     for (const grade of (existingGrades ?? []) as Array<Record<string, any>>) {
@@ -543,7 +548,7 @@ export default function GradesPage() {
             subjects.find((s) => s.id === subjectId)?.name ||
             "Subject",
           status,
-          teacherName: staff.find((s) => s.id === grade.recorded_by)?.full_name || "Unknown",
+          teacherName: nameOfRecorder(grade.recorded_by),
           markedCount: 1,
         });
       } else {
@@ -782,8 +787,7 @@ export default function GradesPage() {
             legacyExamMaxScores[`${g.student_id}_eot`] = Number(g.max_score);
           }
           if (g.recorded_by) {
-            const staffMember = staff.find((s) => s.id === g.recorded_by);
-            newMarksBy[g.recorded_by] = { name: staffMember?.full_name || "Unknown", type: "eot" };
+            newMarksBy[g.recorded_by] = { name: nameOfRecorder(g.recorded_by), type: "eot" };
           }
           return;
         }
@@ -793,9 +797,8 @@ export default function GradesPage() {
           maxScoresMap[markKey] = Number(g.max_score);
         }
         if (g.recorded_by) {
-          const staffMember = staff.find((s) => s.id === g.recorded_by);
           newMarksBy[g.recorded_by] = {
-            name: staffMember?.full_name || "Unknown",
+            name: nameOfRecorder(g.recorded_by),
             type: g.assessment_type,
           };
         }
@@ -2286,14 +2289,17 @@ export default function GradesPage() {
               </div>
             )}
             {isLowerSecondaryClass && (
-              <div
+              <details
                 role="note"
                 className="rounded-xl border border-[var(--border)] bg-[var(--surface-container)] px-3 py-2 text-xs text-[var(--t2)]"
               >
-                S1–S4 evidence is entered separately: AOI and Identifier are out of 3 (1 below, 2 approaching/achieving,
-                3 exceeding); U1/U2, projects and CA use their shown maximums. These evidence marks do not change the
-                term total unless the school&apos;s grading recipe includes them.
-              </div>
+                <summary className="cursor-pointer font-semibold">How S1–S4 marks are entered</summary>
+                <p className="mt-1">
+                  S1–S4 evidence is entered separately: AOI and Identifier are out of 3 (1 below, 2
+                  approaching/achieving, 3 exceeding); U1/U2, projects and CA use their shown maximums. These evidence
+                  marks do not change the term total unless the school&apos;s grading recipe includes them.
+                </p>
+              </details>
             )}
             {isUpperSecondaryClass && (
               <div
@@ -2478,12 +2484,12 @@ export default function GradesPage() {
               ) : null
             ) : (
               <Button
-                variant="danger"
+                variant="secondary"
                 onClick={handleLockCA}
                 disabled={saving || !selectedClass || !selectedSubject}
                 icon={<MaterialIcon icon="lock" className="text-lg" />}
               >
-                Close for Edits (Lock)
+                Close for edits
               </Button>
             )}
           </div>

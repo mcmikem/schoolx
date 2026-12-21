@@ -32,7 +32,7 @@ const CASES: Array<{ role: string; file: string; h1: H1Source }> = [
   },
   { role: "dean_of_studies", file: "src/app/dashboard/dashboards/DeanDashboard.tsx", h1: "hero" },
   { role: "bursar", file: "src/app/dashboard/dashboards/BursarDashboard.tsx", h1: "hero" },
-  { role: "teacher", file: "src/app/dashboard/dashboards/TeacherDashboard.tsx", h1: "hero" },
+  { role: "teacher", file: "src/app/dashboard/dashboards/TeacherDashboard.tsx", h1: "own" },
   { role: "secretary", file: "src/app/dashboard/DashboardRouter.tsx", h1: "roleheader" },
   { role: "dorm_master", file: "src/app/dashboard/DashboardRouter.tsx", h1: "roleheader" },
   { role: "marketer", file: "src/app/dashboard/dashboards/MarketerDashboard.tsx", h1: "own" },

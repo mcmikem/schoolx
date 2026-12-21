@@ -2,6 +2,7 @@
 import { PageErrorBoundary } from "@/components/PageErrorBoundary";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useAuth } from "@/lib/auth-context";
+import { isClassScopedRole } from "@/lib/roles";
 import { useClasses, useSubjects, useTimetableManager, useStaff } from "@/lib/hooks";
 import { useToast } from "@/components/Toast";
 import { EmptyState } from "@/components/EmptyState";
@@ -760,6 +761,8 @@ export default function TimetablePage() {
     setShowEntryModal(true);
   };
 
+  const myLessons = allClassTimetables.filter((entry) => entry.teacher_id === user?.id);
+
   const dayTabs = DAYS.map((day) => ({ id: day.value.toString(), label: day.full }));
   const mainTabs = [
     { id: "timetable", label: "Class Timetable" },
@@ -870,16 +873,31 @@ export default function TimetablePage() {
           }
         />
 
-        <StatStrip
-          columns={5}
-          items={[
-            { label: "Periods", value: effectiveSlots.filter((slot) => slot.is_lesson !== false).length, tone: "info" },
-            { label: "Classes", value: classes.length },
-            { label: "Subjects", value: subjects.length },
-            { label: "Staff", value: teachers.length, tone: "warning" },
-            { label: "Lessons", value: timetable.length, hint: selectedClass?.name || "selected class" },
-          ]}
-        />
+        {isClassScopedRole(user?.role) ? (
+          <StatStrip
+            columns={3}
+            items={[
+              { label: "My lessons a week", value: myLessons.length, tone: "info" },
+              { label: "Today", value: myLessons.filter((t) => t.day_of_week === new Date().getDay()).length },
+              { label: "My classes", value: new Set(myLessons.map((t) => t.class_id)).size },
+            ]}
+          />
+        ) : (
+          <StatStrip
+            columns={5}
+            items={[
+              {
+                label: "Periods",
+                value: effectiveSlots.filter((slot) => slot.is_lesson !== false).length,
+                tone: "info",
+              },
+              { label: "Classes", value: classes.length },
+              { label: "Subjects", value: subjects.length },
+              { label: "Staff", value: teachers.length, tone: "warning" },
+              { label: "Lessons", value: timetable.length, hint: selectedClass?.name || "selected class" },
+            ]}
+          />
+        )}
 
         {slots.length > 0 && (slots[slots.length - 1]?.end_time ?? "") < "15:00" && canAutoGenerate && (
           <div className="rounded-2xl border border-[var(--amber-soft)] bg-[var(--amber-soft)] px-4 py-3 text-sm text-[var(--amber-ink)]">
@@ -961,16 +979,14 @@ export default function TimetablePage() {
                       nothing. Splitting it by cause turns it into two jobs
                       they can work through in order. */}
                   <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Filter clashes by cause">
-                    {(
-                      [
-                        { value: "all" as const, label: `All (${globalClashes.length})` },
-                        {
-                          value: "teacher" as const,
-                          label: `Teacher (${clashBreakdown.byType.teacher})`,
-                        },
-                        { value: "room" as const, label: `Room (${clashBreakdown.byType.room})` },
-                      ]
-                    ).map((option) => (
+                    {[
+                      { value: "all" as const, label: `All (${globalClashes.length})` },
+                      {
+                        value: "teacher" as const,
+                        label: `Teacher (${clashBreakdown.byType.teacher})`,
+                      },
+                      { value: "room" as const, label: `Room (${clashBreakdown.byType.room})` },
+                    ].map((option) => (
                       <button
                         key={option.value}
                         type="button"
@@ -1336,7 +1352,9 @@ export default function TimetablePage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold uppercase tracking-wider text-[var(--t3)]" htmlFor="subject">Subject</label>
+                  <label className="text-xs font-semibold uppercase tracking-wider text-[var(--t3)]" htmlFor="subject">
+                    Subject
+                  </label>
                   <select id="subject" name="subject_id" required className="input">
                     <option value="">Choose subject...</option>
                     {subjects.map((s) => (
@@ -1348,7 +1366,9 @@ export default function TimetablePage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold uppercase tracking-wider text-[var(--t3)]" htmlFor="teacher">Teacher</label>
+                  <label className="text-xs font-semibold uppercase tracking-wider text-[var(--t3)]" htmlFor="teacher">
+                    Teacher
+                  </label>
                   <select id="teacher" name="teacher_id" required onChange={handleTeacherChange} className="input">
                     <option value="">Select teacher...</option>
                     {teachers.map((t) => (
@@ -1360,10 +1380,14 @@ export default function TimetablePage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold uppercase tracking-wider text-[var(--t3)]" htmlFor="room-optional">
+                  <label
+                    className="text-xs font-semibold uppercase tracking-wider text-[var(--t3)]"
+                    htmlFor="room-optional"
+                  >
                     Room (optional)
                   </label>
-                  <input id="room-optional"
+                  <input
+                    id="room-optional"
                     name="room"
                     value={roomValue}
                     onChange={(e) => {

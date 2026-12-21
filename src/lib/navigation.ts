@@ -474,19 +474,11 @@ export const navigationByRole: Record<NavigationRole, readonly NavGroup[]> = dee
       ],
     },
     {
-      label: "My Roster",
+      label: "My Class",
       icon: "groups",
       defaultOpen: true,
       items: [
         { href: "/dashboard/students", label: "My Students", icon: "group" },
-        { href: "/dashboard/classes", label: "My Classes", icon: "school" },
-      ],
-    },
-    {
-      label: "Take Attendance",
-      icon: "how_to_reg",
-      defaultOpen: true,
-      items: [
         {
           href: "/dashboard/attendance",
           label: "Class Attendance",
@@ -500,48 +492,28 @@ export const navigationByRole: Record<NavigationRole, readonly NavGroup[]> = dee
       ],
     },
     {
-      label: "Enter Marks",
+      label: "Marks & Reports",
       icon: "grade",
       defaultOpen: true,
       items: [
-        {
-          href: "/dashboard/grades",
-          label: "Record Grades",
-          icon: "grade",
-        },
+        { href: "/dashboard/grades", label: "Enter Marks", icon: "grade" },
+        { href: "/dashboard/report-cards", label: "Report Cards", icon: "description" },
         { href: "/dashboard/reports", label: "Class Reports", icon: "analytics" },
         { href: "/dashboard/exams", label: "Exams", icon: "fact_check" },
       ],
     },
     {
-      label: "Class Tests",
+      label: "Class Work",
       icon: "assignment",
       defaultOpen: true,
       items: [
         { href: "/dashboard/homework", label: "Class Tests", icon: "assignment" },
+        {
+          href: "/dashboard/homework-submissions",
+          label: "Homework Submissions",
+          icon: "assignment_turned_in",
+        },
         { href: "/dashboard/exam-lab", label: "Past Paper Practice", icon: "auto_stories" },
-      ],
-    },
-    {
-      label: "Planning",
-      icon: "menu_book",
-      defaultOpen: false,
-      items: [
-        {
-          href: "/dashboard/syllabus",
-          label: "Syllabus",
-          icon: "track_changes",
-        },
-        {
-          href: "/dashboard/scheme-of-work",
-          label: "Scheme of Work",
-          icon: "list_alt",
-        },
-        {
-          href: "/dashboard/lesson-plans",
-          label: "Lesson Plans",
-          icon: "menu_book",
-        },
       ],
     },
     {
@@ -556,22 +528,17 @@ export const navigationByRole: Record<NavigationRole, readonly NavGroup[]> = dee
       ],
     },
     {
-      label: "Homework Submissions",
-      icon: "assignment_turned_in",
-      defaultOpen: true,
-      items: [{ href: "/dashboard/homework-submissions", label: "Submissions", icon: "assignment_turned_in" }],
-    },
-    {
-      label: "Substitutions",
-      icon: "swap_vert",
-      defaultOpen: true,
-      items: [{ href: "/dashboard/substitutions", label: "Substitutions", icon: "swap_vert" }],
-    },
-    {
-      label: "Report Cards",
-      icon: "description",
-      defaultOpen: true,
-      items: [{ href: "/dashboard/report-cards", label: "Report Cards", icon: "description" }],
+      // Used now and then, so tucked away.
+      label: "More",
+      icon: "more_horiz",
+      defaultOpen: false,
+      items: [
+        { href: "/dashboard/classes", label: "My Classes", icon: "school" },
+        { href: "/dashboard/syllabus", label: "Syllabus", icon: "track_changes" },
+        { href: "/dashboard/scheme-of-work", label: "Scheme of Work", icon: "list_alt" },
+        { href: "/dashboard/lesson-plans", label: "Lesson Plans", icon: "menu_book" },
+        { href: "/dashboard/substitutions", label: "Substitutions", icon: "swap_vert" },
+      ],
     },
   ],
   admin: [

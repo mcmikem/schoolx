@@ -20,6 +20,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { StaleDataNotice } from "@/components/dashboard/StaleDataNotice";
 import { TableSkeleton } from "@/components/ui/Skeleton";
 import { logAuditEventWithOfflineSupport } from "@/lib/audit";
+import { useAcademic } from "@/lib/academic-context";
 import { useAuth } from "@/lib/auth-context";
 import { useClasses } from "@/lib/hooks";
 import { useUrlSyncedFilters } from "@/lib/hooks/useUrlSyncedFilters";
@@ -133,6 +134,9 @@ function formatLongDate(iso: string): string {
   });
 }
 
+const formatBreakDate = (iso: string) =>
+  new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
 export default function AttendancePage() {
   const { school, user, isDemo } = useAuth();
   const canNotifyParents = user?.role ? canAccess(user.role as UserRole, "messages") : false;
@@ -163,6 +167,7 @@ export default function AttendancePage() {
     }
     return null;
   });
+  const { termBreak } = useAcademic();
   const [date, setDate] = useState(
     () =>
       urlFilters.get("date") ||
@@ -1546,6 +1551,26 @@ export default function AttendancePage() {
             )}
           </div>
 
+          {termBreak &&
+            date > (termBreak.lastTermEnd ?? "") &&
+            (!termBreak.nextTermStart || date < termBreak.nextTermStart) && (
+              <div
+                role="status"
+                className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+              >
+                <MaterialIcon icon="event_busy" />
+                <span className="flex-1">
+                  School is on break
+                  {termBreak.lastTermEnd ? ` (term ended ${formatBreakDate(termBreak.lastTermEnd)})` : ""}. Registers
+                  are for school days.
+                </span>
+                {termBreak.lastTermEnd && (
+                  <Button variant="secondary" size="sm" onClick={() => setDate(termBreak.lastTermEnd as string)}>
+                    Go to {formatBreakDate(termBreak.lastTermEnd)}
+                  </Button>
+                )}
+              </div>
+            )}
           <div id="attendance-register" className="scroll-mt-24" />
           {!selectedClass ? (
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] py-5">
@@ -1655,10 +1680,8 @@ export default function AttendancePage() {
                     Excused. Save when the register is complete.
                   </p>
                   <p className="mt-1 lg:hidden">On a phone, swipe left for Present or right for Absent.</p>
-                  <div className="mt-2 flex gap-3">
+                  <div className="mt-2">
                     <OwlyTrigger guideId="attendance" label="How do I mark attendance?" />
-                    <VideoLessonButton lesson="attendance" />
-                    <VideoLessonButton lesson="qrAttendance" label="Watch QR scan" />
                   </div>
                 </div>
               )}
@@ -2002,16 +2025,9 @@ export default function AttendancePage() {
                   <span className="flex flex-col items-center leading-tight">
                     <span>Save</span>
                     <span className="text-xs font-medium opacity-80">
-                      {markedCount} marked · {unmarkedCount} unmarked (will be present) · {absentCount} absent
-                      {lateCount > 0 ? ` · ${lateCount} late` : ""}
-                      {excusedCount > 0 ? ` · ${excusedCount} excused` : ""}
-                    </span>
-                    <span className="text-[11px] font-semibold opacity-90">
                       {!isOnline
                         ? "Offline · saves on this phone, syncs when signal returns"
-                        : unmarkedCount > 0
-                          ? `${unmarkedCount} not yet marked — these save as Present`
-                          : "Whole class marked"}
+                        : `${markedCount} marked${absentCount > 0 ? ` · ${absentCount} absent` : ""}${lateCount > 0 ? ` · ${lateCount} late` : ""}${excusedCount > 0 ? ` · ${excusedCount} excused` : ""}${unmarkedCount > 0 ? ` · ${unmarkedCount} unmarked save as Present` : ""}`}
                     </span>
                   </span>
                 </Button>

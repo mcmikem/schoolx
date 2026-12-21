@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import SchoolCalendar from "@/components/dashboard/SchoolCalendar";
-import SchoolHero from "@/components/dashboard/SchoolHero";
 import TaskManager from "@/components/dashboard/TaskManager";
 import UpcomingEvents from "@/components/dashboard/UpcomingEvents";
 import { EmptyState } from "@/components/EmptyState";
@@ -51,7 +50,8 @@ export function TeacherDashboardContent() {
   const router = useRouter();
   const { school, user, isDemo } = useAuth();
   const isOnline = useOnlineStatus();
-  const { academicYear, currentTerm } = useAcademic();
+  const { academicYear, currentTerm, termBreak } = useAcademic();
+  const onBreak = Boolean(termBreak);
   // The whole roster, not `useStudents`' first 100 rows: per-class counts off a
   // capped page stop rising at 100 and start reporting healthy classes as empty.
   const { students, ready: rosterReady } = useAllStudents(school?.id);
@@ -64,6 +64,10 @@ export function TeacherDashboardContent() {
   // rows to this teacher's classes. null = still checking (or check failed).
   const [markedClassIds, setMarkedClassIds] = useState<Set<string> | null>(null);
   const [todaySlots, setTodaySlots] = useState<TodaySlot[] | null>(null);
+  // Marks this teacher has typed but not yet sent on, one entry per class and subject.
+  const [draftSheets, setDraftSheets] = useState<
+    Array<{ classId: string; className: string; subjectName: string; count: number }>
+  >([]);
   const [reminderClock, setReminderClock] = useState(() => new Date());
   const [lessonReminder, setLessonReminder] = useState<StoredLessonReminder | null>(null);
   const [classSearch, setClassSearch] = useState("");
@@ -122,6 +126,56 @@ export function TeacherDashboardContent() {
       cancelled = true;
     };
   }, [dataLoading, user?.id, isDemo]);
+
+  useEffect(() => {
+    if (dataLoading || !user?.id || isDemo || !isOnline) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const rows = await withTimeout(
+          supabase
+            .from("grades")
+            .select("class_id, subject_id, classes(name), subjects(name)")
+            .eq("term", currentTerm)
+            .eq("academic_year", academicYear)
+            .eq("status", "draft")
+            .eq("recorded_by", user.id)
+            .limit(2000)
+            .then((r) => {
+              if (r.error) throw r.error;
+              return (r.data || []) as unknown as Array<{
+                class_id: string;
+                subject_id: string;
+                classes?: { name?: string | null } | null;
+                subjects?: { name?: string | null } | null;
+              }>;
+            }),
+          15000,
+          null,
+        );
+        if (cancelled || rows == null) return;
+        const sheets = new Map<string, { classId: string; className: string; subjectName: string; count: number }>();
+        for (const row of rows) {
+          const key = `${row.class_id}:${row.subject_id}`;
+          const sheet = sheets.get(key);
+          if (sheet) sheet.count += 1;
+          else
+            sheets.set(key, {
+              classId: row.class_id,
+              className: row.classes?.name || "Class",
+              subjectName: row.subjects?.name || "Subject",
+              count: 1,
+            });
+        }
+        setDraftSheets([...sheets.values()]);
+      } catch {
+        // No reminder is better than a wrong one.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [dataLoading, user?.id, isDemo, isOnline, currentTerm, academicYear]);
 
   useEffect(() => {
     if (dataLoading || !user?.id) return;
@@ -311,7 +365,7 @@ export function TeacherDashboardContent() {
   // The first class that has pupils and no register today.
   const pendingClass = myClasses.find((cls) => studentCount(cls.id) > 0 && !markedClassIds?.has(cls.id));
   const showAttendanceButton =
-    !weekend && registerClasses.length > 0 && !allClassesMarked && isIncluded("/dashboard/attendance");
+    !weekend && !onBreak && registerClasses.length > 0 && !allClassesMarked && isIncluded("/dashboard/attendance");
   const matchingClasses = myClasses.filter((cls) =>
     classLabel(cls).toLowerCase().includes(classSearch.trim().toLowerCase()),
   );
@@ -344,8 +398,18 @@ export function TeacherDashboardContent() {
         cta: "Setup",
       });
     }
+    for (const sheet of draftSheets) {
+      items.push({
+        id: `draft-${sheet.classId}-${sheet.subjectName}`,
+        label: `${sheet.subjectName} · ${sheet.className}: ${sheet.count} mark${sheet.count === 1 ? "" : "s"} saved as draft, not yet sent to the head teacher`,
+        icon: "grade",
+        priority: "attention" as const,
+        href: `/dashboard/grades?class=${sheet.classId}`,
+        cta: "Review and send",
+      });
+    }
     return items;
-  }, [classesWithNoStudents, needsSetup, user?.role]);
+  }, [classesWithNoStudents, needsSetup, user?.role, draftSheets]);
 
   if ((!school?.id || dataLoading) && !loadingTimedOut) {
     return (
@@ -366,17 +430,12 @@ export function TeacherDashboardContent() {
   if (!dataLoading && isClassScopedRole(user?.role) && myClasses.length === 0) {
     return (
       <div className="content overflow-x-hidden">
-        <SchoolHero
-          school={school}
-          greeting={greeting}
-          userName={user?.full_name?.split(" ")[0] || ""}
-          dateLabel={todayLabel}
-          bottomCenter={
-            <div className="text-xs text-[var(--t2)]">
-              Term {currentTerm} · {academicYear}
-            </div>
-          }
-        />
+        <h1 className="text-xl font-bold text-[var(--t1)] font-['Sora']">
+          {greeting}, {user?.full_name?.split(" ")[0] || ""}
+        </h1>
+        <div className="text-xs text-[var(--t2)]">
+          Term {currentTerm} · {academicYear}
+        </div>
         <EmptyState
           icon="school"
           title="No classes assigned yet"
@@ -391,13 +450,10 @@ export function TeacherDashboardContent() {
   }
 
   return (
-    <div className="content !gap-4 overflow-x-hidden">
-      <SchoolHero
-        school={school}
-        greeting={greeting}
-        userName={user?.full_name?.split(" ")[0] || ""}
-        subtitle={`${todayLabel} · Term ${currentTerm}, ${academicYear}`}
-      />
+    <div className="content !gap-4 overflow-x-hidden pb-28">
+      <h1 className="text-xl font-bold text-[var(--t1)] font-['Sora']">
+        {greeting}, {user?.full_name?.split(" ")[0] || ""}
+      </h1>
 
       {isClassScopedRole(user?.role) && needsSetup && myClasses.length > 0 && (
         <div
@@ -426,13 +482,19 @@ export function TeacherDashboardContent() {
         </div>
       ) : (
         <p className="text-sm text-[var(--t3)]">
-          {weekend
-            ? "Weekend · no register due today."
-            : allClassesMarked
-              ? `All registers are done for today${stats?.presentToday > 0 ? ` · ${stats.presentToday} present` : ""}.`
-              : registerClasses.length === 0
-                ? "No class has a pupil list yet, so there is no register to take."
-                : ""}
+          {onBreak
+            ? `School is on break${
+                termBreak?.nextTermStart
+                  ? ` · next term begins ${new Date(`${termBreak.nextTermStart}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`
+                  : ""
+              }. No register due.`
+            : weekend
+              ? "Weekend · no register due today."
+              : allClassesMarked
+                ? `All registers are done for today${stats?.presentToday > 0 ? ` · ${stats.presentToday} present` : ""}.`
+                : registerClasses.length === 0
+                  ? "No class has a pupil list yet, so there is no register to take."
+                  : ""}
         </p>
       )}
 
@@ -541,15 +603,22 @@ export function TeacherDashboardContent() {
             </div>
           </div>
 
-          <section
-            aria-labelledby="waiting-title"
-            className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4"
-          >
-            <h2 id="waiting-title" className="text-sm font-bold text-[var(--t1)]">
-              Waiting on you{tasks.length > 0 ? ` (${tasks.length})` : ""}
-            </h2>
-            <TaskManager tasks={tasks} emptyMessage="All caught up! No pending tasks." variant="list" highlightFirst />
-          </section>
+          {tasks.length > 0 ? (
+            <section
+              aria-labelledby="waiting-title"
+              className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4"
+            >
+              <h2 id="waiting-title" className="text-sm font-bold text-[var(--t1)]">
+                Waiting on you ({tasks.length})
+              </h2>
+              <TaskManager tasks={tasks} emptyMessage="" variant="list" highlightFirst />
+            </section>
+          ) : (
+            <p className="flex items-center gap-2 px-1 text-sm text-[var(--t3)]">
+              <MaterialIcon icon="check_circle" style={{ fontSize: 18 }} />
+              All caught up. Nothing is waiting on you.
+            </p>
+          )}
         </div>
 
         <div className="min-w-0 space-y-5">

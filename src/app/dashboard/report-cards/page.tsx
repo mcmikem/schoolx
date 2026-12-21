@@ -417,6 +417,19 @@ export default function ReportCardsPage() {
   const [printingAll, setPrintingAll] = useState(false);
   const [printProgress, setPrintProgress] = useState<{ current: number; total: number } | null>(null);
   const [hasMissingMarks, setHasMissingMarks] = useState(false);
+  // Report cards print published marks only. A school that never publishes can
+  // switch this on; the choice is remembered on this device.
+  const [includeUnpublished, setIncludeUnpublishedState] = useState(
+    () => typeof window !== "undefined" && window.localStorage.getItem("report_include_unpublished") === "1",
+  );
+  const includeUnpublishedRef = useRef(includeUnpublished);
+  const heldBackRef = useRef(0);
+  const [heldBackMarks, setHeldBackMarks] = useState(0);
+  const setIncludeUnpublished = (value: boolean) => {
+    includeUnpublishedRef.current = value;
+    setIncludeUnpublishedState(value);
+    window.localStorage.setItem("report_include_unpublished", value ? "1" : "0");
+  };
   const [generatingAll, setGeneratingAll] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [generationProgress, setGenerationProgress] = useState<{
@@ -443,6 +456,15 @@ export default function ReportCardsPage() {
       setUrlStudentIds(studentsParam.split(",").filter(Boolean));
     }
   }, [classes]);
+
+  // A class teacher has one class: open on it instead of asking them to pick.
+  const autoPickedClass = useRef(false);
+  useEffect(() => {
+    if (autoPickedClass.current || selectedClass || classes.length !== 1) return;
+    if (new URLSearchParams(window.location.search).get("class")) return;
+    autoPickedClass.current = true;
+    setSelectedClass(classes[0].id);
+  }, [classes, selectedClass]);
 
   const filteredStudents = useMemo(() => {
     if (!selectedClass) return [];
@@ -659,6 +681,18 @@ export default function ReportCardsPage() {
   // empty — see isTimeoutResult). Cached rows lack the joined subjects, so
   // subject names are hydrated from the already-loaded subjects list.
   const fetchReportGrades = async (
+    classId: string,
+    assessmentTypes: string[],
+  ): Promise<{ rows: any[]; offline: boolean }> => {
+    const result = await fetchReportGradesRaw(classId, assessmentTypes);
+    if (includeUnpublishedRef.current) return result;
+    // A mark still being typed or awaiting approval must not reach a printed card.
+    const rows = result.rows.filter((row) => row.status === "published");
+    heldBackRef.current += result.rows.length - rows.length;
+    return { ...result, rows };
+  };
+
+  const fetchReportGradesRaw = async (
     classId: string,
     assessmentTypes: string[],
   ): Promise<{ rows: any[]; offline: boolean }> => {
@@ -1219,6 +1253,7 @@ export default function ReportCardsPage() {
     }
 
     setGenerating(true);
+    heldBackRef.current = 0;
     try {
       const {
         reports: reportList,
@@ -1240,6 +1275,7 @@ export default function ReportCardsPage() {
       }
 
       setHasMissingMarks(missingMarks);
+      setHeldBackMarks(heldBackRef.current);
       setReports(reportList);
       setComments(mergeWithSavedRemarks(initialComments));
       setGenerated(true);
@@ -1278,6 +1314,7 @@ export default function ReportCardsPage() {
     }
 
     setGeneratingAll(true);
+    heldBackRef.current = 0;
     setOfflinePreview(false);
     setGenerationProgress({
       current: 0,
@@ -1360,6 +1397,7 @@ export default function ReportCardsPage() {
       const hasMissing = allReports.some((r) => r.subjects.some((s: any) => s.isMissing));
 
       setHasMissingMarks(hasMissing);
+      setHeldBackMarks(heldBackRef.current);
       setReports(allReports);
       setComments(mergeWithSavedRemarks(initialComments));
       setGenerated(true);
@@ -2715,7 +2753,7 @@ export default function ReportCardsPage() {
           this page open.
         </span>
       )}
-      {classes.length > 0 && (
+      {classes.length > 1 && user?.role !== "teacher" && (
         <Button
           variant="ghost"
           onClick={() => setConfirmGenerateAll(true)}
@@ -2733,7 +2771,11 @@ export default function ReportCardsPage() {
         className="bg-indigo-600 shadow-indigo-600/20"
       >
         <MaterialIcon icon="bolt" style={{ fontSize: "18px" }} />
-        {selectedClass ? "Generate selected class" : "Select a class to generate"}
+        {selectedClass
+          ? classes.length === 1
+            ? `Generate ${selectedClassName} report cards`
+            : "Generate selected class"
+          : "Select a class to generate"}
       </Button>
       <VideoLessonButton lesson="comments" label="Watch how comments are written" />
       <VideoLessonButton lesson="reportCards" label="Watch how to print" />
@@ -3110,6 +3152,33 @@ export default function ReportCardsPage() {
               </div>
             </CardBody>
           </Card>
+        )}
+
+        {generated && (heldBackMarks > 0 || includeUnpublished) && (
+          <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-5 flex items-center gap-3">
+            <MaterialIcon icon="lock_clock" className="text-amber-600" />
+            <div className="flex-1">
+              <div className="font-semibold text-amber-800">
+                {includeUnpublished
+                  ? "These cards include marks that are not published yet"
+                  : `${heldBackMarks} mark${heldBackMarks === 1 ? " is" : "s are"} not published, so ${heldBackMarks === 1 ? "it is" : "they are"} left off these cards`}
+              </div>
+              <div className="text-sm text-amber-700">
+                {includeUnpublished
+                  ? "Drafts and marks awaiting approval are being printed. Publish marks on the Grades page, then turn this off."
+                  : "Marks appear here once the head teacher publishes them on the Grades page. A school that does not use publishing can include every recorded mark instead."}
+              </div>
+            </div>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setIncludeUnpublished(!includeUnpublished);
+                if (selectedClass) void handleGenerate();
+              }}
+            >
+              {includeUnpublished ? "Published only" : "Include them"}
+            </Button>
+          </div>
         )}
 
         {generated && hasMissingMarks && (
