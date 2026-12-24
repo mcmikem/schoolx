@@ -52,7 +52,7 @@ export function SchoolReadinessGuide({ items, title = "School Readiness" }: Scho
             {item.status !== "ok" && (
               <Link
                 href={item.link}
-                className="shrink-0 rounded-lg bg-[var(--t1)] px-3 py-1.5 text-xs font-bold text-white hover:opacity-90"
+                className="shrink-0 rounded-lg bg-[var(--t1)] px-3 py-1.5 text-xs font-bold text-[var(--surface)] hover:opacity-90"
               >
                 Fix
               </Link>
@@ -92,7 +92,7 @@ export function TeacherQuickGuide() {
             href={action.href}
             className="rounded-xl bg-[var(--surface)] border border-[var(--border)] p-3 hover:bg-[var(--primary-50)] transition-colors text-center"
           >
-            <div className="w-6 h-6 rounded-full bg-[var(--t1)] text-white text-xs font-bold flex items-center justify-center mx-auto mb-1">
+            <div className="w-6 h-6 rounded-full bg-[var(--t1)] text-[var(--surface)] text-xs font-bold flex items-center justify-center mx-auto mb-1">
               {action.step}
             </div>
             <span className="material-symbols-outlined text-[var(--t1)] text-xl">{action.icon}</span>

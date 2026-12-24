@@ -4,7 +4,7 @@ import { safeSessionStorage } from "../../lib/safe-storage";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { useAcademic } from "@/lib/academic-context";
-import { canAccess, type UserRole, type RolePermissions, getRoleLabel } from "@/lib/roles";
+import { canAccess, type UserRole, type RolePermissions } from "@/lib/roles";
 import { useToast } from "@/components/Toast";
 import { useStudents, useClasses, useFeePayments, useFeeStructure } from "@/lib/hooks";
 import {
@@ -39,6 +39,7 @@ const roleBasedRoutes: Record<string, keyof RolePermissions> = deepFreeze({
   "/dashboard/store": "assets",
   "/dashboard/store/inventory": "assets",
   "/dashboard/analytics": "analytics",
+  "/dashboard/inspection-report": "boardReport",
   "/dashboard/export": "export",
   "/dashboard/board-report": "boardReport",
   "/dashboard/auto-sms": "autoSMS",
@@ -247,16 +248,7 @@ export function useAccessControl() {
       const baseAllowed = isRouteAllowed(role, pathname);
       const allowed = role ? resolveRouteAccess(role, pathname, baseAllowed, overrides) : baseAllowed;
       if (user.role && !allowed) {
-        const lastDenied = safeSessionStorage.getItem("lastDeniedPath");
-        if (lastDenied !== pathname) {
-          safeSessionStorage.setItem("lastDeniedPath", pathname);
-          const userRoleLabel = getRoleLabel(user.role as UserRole);
-          const pageName = routeKey.split("/").pop()?.replace(/-/g, " ") || "this page";
-          const capitalizedPage = pageName.charAt(0).toUpperCase() + pageName.slice(1);
-          toast?.error(
-            `${capitalizedPage} requires higher permissions. Your role (${userRoleLabel}) does not have access.`,
-          );
-        }
+        // The no-access page says why; a toast on top repeated it.
         router.replace(
           `/dashboard/no-access?reason=permission&from=${encodeURIComponent(pathname)}&required=${permission}`,
         );
@@ -283,11 +275,6 @@ export function useAccessControl() {
     const schoolBillingMode = (school?.billing_mode as string) || "full_suite";
     if (schoolBillingMode === "full_suite") {
       if (moduleKey && !isModuleInFeatureStage(featureStage, moduleKey)) {
-        const lastDenied = safeSessionStorage.getItem("lastDeniedPath");
-        if (lastDenied !== pathname) {
-          safeSessionStorage.setItem("lastDeniedPath", pathname);
-          toast?.error("Upgrade your package to access this module");
-        }
         router.replace(`/dashboard/no-access?reason=feature&from=${encodeURIComponent(pathname)}&module=${moduleKey}`);
         return;
       }
@@ -297,11 +284,6 @@ export function useAccessControl() {
     // Modular mode: use the fetched entitlement context.
     const moduleAllowed = canAccessPath(pathname);
     if (moduleKey && !moduleAllowed) {
-      const lastDenied = safeSessionStorage.getItem("lastDeniedPath");
-      if (lastDenied !== pathname) {
-        safeSessionStorage.setItem("lastDeniedPath", pathname);
-        toast?.error("Upgrade your package to access this module");
-      }
       router.replace(`/dashboard/no-access?reason=feature&from=${encodeURIComponent(pathname)}&module=${moduleKey}`);
       return;
     }

@@ -195,8 +195,11 @@ export default function UserManager({
             <div className="p-6 space-y-4">
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
-                  <label className="text-sm font-medium text-[var(--on-surface)] mb-2 block" htmlFor="full-name">Full Name</label>
-                  <input id="full-name"
+                  <label className="text-sm font-medium text-[var(--on-surface)] mb-2 block" htmlFor="full-name">
+                    Full Name
+                  </label>
+                  <input
+                    id="full-name"
                     type="text"
                     value={newUser.full_name}
                     onChange={(e) => setNewUser({ ...newUser, full_name: e.target.value })}
@@ -205,8 +208,11 @@ export default function UserManager({
                   />
                 </div>
                 <div>
-                  <label className="text-sm font-medium text-[var(--on-surface)] mb-2 block" htmlFor="phone-number">Phone Number</label>
-                  <input id="phone-number"
+                  <label className="text-sm font-medium text-[var(--on-surface)] mb-2 block" htmlFor="phone-number">
+                    Phone Number
+                  </label>
+                  <input
+                    id="phone-number"
                     type="tel"
                     inputMode="tel"
                     placeholder="0700000000"
@@ -217,8 +223,11 @@ export default function UserManager({
                   />
                 </div>
                 <div>
-                  <label className="text-sm font-medium text-[var(--on-surface)] mb-2 block" htmlFor="role">Role</label>
-                  <select id="role"
+                  <label className="text-sm font-medium text-[var(--on-surface)] mb-2 block" htmlFor="role">
+                    Role
+                  </label>
+                  <select
+                    id="role"
                     value={newUser.role}
                     onChange={(e) =>
                       setNewUser({
@@ -252,15 +261,18 @@ export default function UserManager({
                   )}
                 </div>
                 <div>
-                  <label className="text-sm font-medium text-[var(--on-surface)] mb-2 block" htmlFor="password">Password</label>
-                  <input id="password"
+                  <label className="text-sm font-medium text-[var(--on-surface)] mb-2 block" htmlFor="password">
+                    Password
+                  </label>
+                  <input
+                    id="password"
                     type="password"
-                    placeholder="Min 6 characters"
+                    placeholder="8+ characters, a capital and a number"
                     value={newUser.password}
                     onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
                     className="w-full px-4 py-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--on-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/20 focus:border-[var(--primary)]"
                     required
-                    minLength={6}
+                    minLength={8}
                   />
                 </div>
                 <div className="flex gap-3 pt-4">

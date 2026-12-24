@@ -3,7 +3,8 @@ import { useState, useEffect } from "react";
 import { safeLocalStorage } from "@/lib/safe-storage";
 import { useAuth } from "@/lib/auth-context";
 import MaterialIcon from "@/components/MaterialIcon";
-import { canOpenSettingsPage } from "@/lib/role-tab-access";
+import { isRouteAllowed } from "@/components/dashboard/AccessControlGuard";
+import type { UserRole } from "@/lib/roles";
 
 export default function TrialBanner() {
   const { school, isDemo, user } = useAuth();
@@ -39,13 +40,15 @@ export default function TrialBanner() {
   const isTester = school?.is_tester === true;
   const plan = String(school?.subscription_plan || "");
   const isPaidPlan = plan === "enterprise" || plan === "lifetime" || plan === "max" || plan === "premium";
+  // The school's bill is not a parent's or pupil's business.
+  if (user?.role === "parent" || user?.role === "student") return null;
   if (dismissed || isDemo || isTester || isPaidPlan || school?.subscription_status !== "trial") return null;
 
   return (
-    <div className="bg-[var(--secondary)] border-b border-[var(--secondary)] px-3 py-2">
-      <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3">
+    <div className="bg-[#0045ad] border-b border-[#0045ad] px-3 py-1 sm:py-2">
+      <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 sm:gap-3">
         <div className="flex items-center gap-2 flex-1 min-w-0">
-          <div className="w-7 h-7 bg-amber-400 rounded-lg flex items-center justify-center shrink-0">
+          <div className="hidden sm:flex w-7 h-7 bg-amber-400 rounded-lg items-center justify-center shrink-0">
             <MaterialIcon icon="school" className="text-white" style={{ fontSize: 16 }} />
           </div>
           <div className="min-w-0">
@@ -54,7 +57,7 @@ export default function TrialBanner() {
                 ? `${daysLeft} day${daysLeft > 1 ? "s" : ""} left in free trial`
                 : "Trial expired - Upgrade now!"}
             </div>
-            <div className="text-xs text-[var(--t3)] mt-0.5 hidden sm:block">
+            <div className="text-xs text-white/85 mt-0.5 hidden sm:block">
               Powered by{" "}
               <a
                 href="https://omuto.org/osx.php"
@@ -73,12 +76,12 @@ export default function TrialBanner() {
             href="https://essentials.omuto.org"
             target="_blank"
             rel="noopener noreferrer"
-            className="hidden sm:inline-flex items-center gap-1 text-xs font-medium text-[var(--t4)] hover:text-white px-2 py-1.5 rounded-lg bg-[var(--secondary)] hover:bg-[var(--secondary)] transition-colors"
+            className="hidden sm:inline-flex items-center gap-1 text-xs font-medium text-white/85 hover:text-white px-2 py-1.5 rounded-lg hover:bg-white/10 transition-colors"
           >
             <MaterialIcon icon="shopping_bag" style={{ fontSize: 14 }} />
             Shop Omuto Essentials
           </a>
-          {canOpenSettingsPage(user?.role) ? (
+          {isRouteAllowed(user?.role as UserRole | undefined, "/dashboard/billing") ? (
             <a
               href="/dashboard/billing"
               className="inline-flex items-center gap-1 text-xs font-bold text-[var(--t1)] px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-500 transition-all shadow-lg shadow-amber-500/20"
@@ -87,14 +90,14 @@ export default function TrialBanner() {
               Upgrade Now
             </a>
           ) : (
-            <span className="hidden sm:inline-flex items-center gap-1 text-xs font-medium text-amber-200 px-3 py-1.5 rounded-lg bg-[var(--secondary)]">
+            <span className="hidden sm:inline-flex items-center gap-1 text-xs font-medium text-amber-200 px-3 py-1.5 rounded-lg bg-white/10">
               Ask an administrator to upgrade
             </span>
           )}
           <button
             aria-label="Dismiss trial banner"
             onClick={handleDismiss}
-            className="tap-44 p-1 text-[var(--t3)] hover:text-[var(--t4)] transition-colors"
+            className="tap-44 p-1 text-white/80 hover:text-white transition-colors"
           >
             <MaterialIcon icon="close" style={{ fontSize: 16 }} />
           </button>

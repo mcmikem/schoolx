@@ -19,10 +19,9 @@ export default function NoAccessPage() {
   const { user } = useAuth();
   const params = useSearchParams();
   const reason = params.get("reason") || "permission";
-  const from = params.get("from") || "/dashboard";
-  const required = params.get("required") || "this section";
   const moduleName = params.get("module") || "feature";
-  const canReviewAccess = canOpenSettingsPage(user?.role);
+  const portal = user?.role === "parent" ? "/parent-portal" : user?.role === "student" ? "/student-portal" : null;
+  const canReviewAccess = !portal && canOpenSettingsPage(user?.role);
 
   const summary = useMemo(() => {
     if (reason === "feature") {
@@ -33,9 +32,9 @@ export default function NoAccessPage() {
     }
     return {
       title: "Access restricted",
-      message: `Your account does not currently have permission for ${required}.`,
+      message: "Your role does not include this page. Ask your head teacher if you need it.",
     };
-  }, [reason, required, moduleName]);
+  }, [reason, moduleName]);
 
   return (
     <div className="min-h-[calc(100vh-120px)] flex items-center justify-center px-4 py-8">
@@ -46,14 +45,13 @@ export default function NoAccessPage() {
 
         <h1 className="text-2xl font-bold text-[var(--t1)]">{summary.title}</h1>
         <p className="text-sm text-[var(--t2)] mt-2">{summary.message}</p>
-        <p className="text-xs text-[var(--t3)] mt-2 break-words">Requested page: {from}</p>
 
         <div className={`mt-6 grid grid-cols-1 gap-3 ${canReviewAccess ? "sm:grid-cols-2" : ""}`}>
           <Link
-            href="/dashboard"
+            href={portal ?? "/dashboard"}
             className="rounded-xl bg-[var(--primary)] text-white px-4 py-2.5 text-sm font-semibold text-center"
           >
-            Go to Dashboard Home
+            {portal ? "Go to my portal" : "Go to Dashboard Home"}
           </Link>
           {canReviewAccess && (
             <Link

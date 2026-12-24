@@ -3371,6 +3371,8 @@ export default function GradesPage() {
             Select a class and subject to open the marks register.
           </p>
         )}
+        {/* Room under the list so the fixed action bar never hides the last row. */}
+        <div aria-hidden="true" className="h-24 md:h-14" />
         {/* Sticky Action Bar */}
         <div
           data-page-action-bar=""

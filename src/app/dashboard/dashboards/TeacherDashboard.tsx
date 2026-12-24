@@ -514,7 +514,7 @@ export function TeacherDashboardContent() {
               </div>
               <Link
                 href="/dashboard/timetable"
-                className="min-h-11 flex items-center shrink-0 rounded-xl bg-[var(--t1)] px-3 py-2 text-xs font-bold text-white hover:opacity-90 transition-opacity"
+                className="min-h-11 flex items-center shrink-0 rounded-xl bg-[var(--t1)] px-3 py-2 text-xs font-bold text-[var(--surface)] hover:opacity-90 transition-opacity"
               >
                 Open timetable
               </Link>
@@ -592,7 +592,7 @@ export function TeacherDashboardContent() {
                         </p>
                       </div>
                       {isNow && (
-                        <span className="shrink-0 rounded-full bg-[var(--t1)] px-2 py-0.5 text-xs font-bold uppercase tracking-[0.1em] text-white">
+                        <span className="shrink-0 rounded-full bg-[var(--t1)] px-2 py-0.5 text-xs font-bold uppercase tracking-[0.1em] text-[var(--surface)]">
                           Now
                         </span>
                       )}

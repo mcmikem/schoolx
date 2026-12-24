@@ -49,7 +49,7 @@ export default function SkoolMateLogo({
       {showText && (
         <div className="flex flex-col">
           <span
-            className={cn(s.text, "font-bold leading-tight")}
+            className={cn(s.text, "font-bold leading-tight whitespace-nowrap max-sm:text-sm")}
             style={{
               color: variant === "white" ? "#ffffff" : variant === "dark" ? "var(--t1)" : "var(--t1)",
               fontFamily: "Montserrat, sans-serif",
@@ -59,7 +59,7 @@ export default function SkoolMateLogo({
             SKOOLMATE OS
           </span>
           {size !== "sm" && (
-            <span className="text-xs text-[var(--t3)] font-medium tracking-wider uppercase leading-tight">
+            <span className="hidden sm:block text-xs text-[var(--t3)] font-medium tracking-wider uppercase leading-tight">
               Your Digital School Partner
             </span>
           )}

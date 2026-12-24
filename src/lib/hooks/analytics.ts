@@ -561,7 +561,7 @@ export function useAnalytics(schoolId?: string) {
             .limit(2000),
           supabase
             .from("grades")
-            .select("student_id, score, class_id, students!inner(school_id), classes(name)")
+            .select("student_id, score, max_score, class_id, students!inner(school_id), classes(name)")
             .eq("students.school_id", schoolId),
           // Head counts over the whole roster (all statuses). The row query
           // above is active-only and stops at PostgREST's 1000-row ceiling, so
@@ -607,7 +607,7 @@ export function useAnalytics(schoolId?: string) {
         const gradesMap: Record<string, { sum: number; count: number }> = {};
         grades?.forEach((g: any) => {
           if (!gradesMap[g.student_id]) gradesMap[g.student_id] = { sum: 0, count: 0 };
-          gradesMap[g.student_id].sum += g.score;
+          gradesMap[g.student_id].sum += Math.min(100, (Number(g.score) / (Number(g.max_score) || 100)) * 100);
           gradesMap[g.student_id].count++;
         });
         const atRiskStudents = students
@@ -640,7 +640,7 @@ export function useAnalytics(schoolId?: string) {
           allGradeAvgs.length > 0 ? Math.round(allGradeAvgs.reduce((s, v) => s + v, 0) / allGradeAvgs.length) : 0;
 
         // Compute health score as weighted average of fee collection rate and attendance rate
-        const feeRate = totalExpected > 0 ? (totalCollected / totalExpected) * 100 : 0;
+        const feeRate = totalExpected > 0 ? Math.min(100, (totalCollected / totalExpected) * 100) : 0;
         const healthScore = Math.round(realAvgAttendance * 0.5 + feeRate * 0.3 + realAvgGrade * 0.2);
 
         // Compute weekly attendance trends from the last 4 weeks

@@ -13,7 +13,9 @@ import { useToast } from "@/components/Toast";
 import PersonInitials from "@/components/ui/PersonInitials";
 import { PageHeader } from "@/components/ui/PageHeader";
 
+const NOT_SET = "Salary not set";
 const GRADES = [
+  NOT_SET,
   "Scale 1 – UGX 400k",
   "Scale 2 – UGX 600k",
   "Scale 3 – UGX 800k",
@@ -100,7 +102,7 @@ export default function PayrollPage() {
         .eq("school_id", school.id)
         .not("role", "in", '("student","parent")'),
       supabase.from("staff").select("id, bank_account").eq("school_id", school.id),
-    ]).then(([usersRes, staffRes]) => {
+    ]).then(async ([usersRes, staffRes]) => {
       const bankAccounts = new Map<string, string | null>(
         ((staffRes.data || []) as { id: string; bank_account: string | null }[]).map((row) => [
           row.id,
@@ -114,8 +116,21 @@ export default function PayrollPage() {
       setStaff(rows);
       const init: Record<string, { grade: string; customGross: number; deductions: number }> = {};
       rows.forEach((s: PayrollStaff) => {
-        init[s.id] = { grade: ROLE_TO_GRADE[s.role] || GRADES[1], customGross: 0, deductions: 0 };
+        init[s.id] = { grade: NOT_SET, customGross: 0, deductions: 0 };
       });
+      // Carry forward the gross pay last run for each person. Nothing is
+      // assumed for someone who has never been paid here.
+      const { data: previous } = await supabase
+        .from("payroll_history")
+        .select("staff_id, gross_pay")
+        .eq("school_id", school.id)
+        .order("created_at", { ascending: false });
+      for (const row of (previous || []) as { staff_id: string; gross_pay: number }[]) {
+        const entry = init[row.staff_id];
+        if (entry && entry.grade === NOT_SET && row.gross_pay > 0) {
+          init[row.staff_id] = { ...entry, grade: "Custom", customGross: Number(row.gross_pay) };
+        }
+      }
       setPayroll(init);
       setLoading(false);
     });
@@ -136,16 +151,17 @@ export default function PayrollPage() {
     setPayroll((prev) => {
       const next = { ...prev };
       staff.forEach((s) => {
-        const grade = ROLE_TO_GRADE[s.role] || GRADES[1];
-        next[s.id] = { ...next[s.id], grade, customGross: 0 };
+        // Only fill the gaps: a salary already set is never overwritten.
+        if (next[s.id]?.grade && next[s.id].grade !== NOT_SET) return;
+        next[s.id] = { ...next[s.id], grade: ROLE_TO_GRADE[s.role] || GRADES[2], customGross: 0 };
       });
       return next;
     });
-    toast.success("Salary grades auto-assigned by role");
+    toast.success("Suggested scales filled in. Check each one before running payroll.");
   };
 
   const calculateStaffPay = (staffId: string) => {
-    const config = payroll[staffId] || { grade: GRADES[1], customGross: 0, deductions: 0 };
+    const config = payroll[staffId] || { grade: NOT_SET, customGross: 0, deductions: 0 };
     const gross = config.grade === "Custom" ? config.customGross : GRADE_VALUES[config.grade] || 0;
     const taxes = calculateUgandaPayrollTaxes(gross);
     const net = taxes.netPay - config.deductions;
@@ -166,16 +182,18 @@ export default function PayrollPage() {
     { gross: 0, nssf: 0, paye: 0, other: 0, net: 0 },
   );
 
+  const payable = staff.filter((s) => calculateStaffPay(s.id).gross > 0);
+
   const handleRunPayroll = async () => {
     setConfirmOpen(false);
     setProcessing(true);
-    setProgress({ open: true, total: staff.length, processed: 0, totalGross: 0, totalTax: 0, totalNet: 0 });
+    setProgress({ open: true, total: payable.length, processed: 0, totalGross: 0, totalTax: 0, totalNet: 0 });
     let processed = 0;
     let totalGross = 0;
     let totalTax = 0;
     let totalNet = 0;
     try {
-      for (const s of staff) {
+      for (const s of payable) {
         const pay = calculateStaffPay(s.id);
         const record = {
           school_id: school?.id,
@@ -242,11 +260,11 @@ export default function PayrollPage() {
                 className="flex items-center gap-2 px-5 py-3 bg-indigo-600 text-white rounded-2xl font-bold shadow-lg shadow-indigo-600/20 hover:scale-105 transition-all disabled:opacity-40 disabled:scale-100"
               >
                 <MaterialIcon icon="auto_awesome" />
-                Calculate All
+                Suggest scales
               </button>
               <button
                 onClick={() => setConfirmOpen(true)}
-                disabled={staff.length === 0 || processing}
+                disabled={payable.length === 0 || processing}
                 className="flex items-center gap-2 px-6 py-3 bg-emerald-600 text-white rounded-2xl font-bold shadow-lg shadow-emerald-600/20 hover:scale-105 transition-all disabled:opacity-40 disabled:scale-100"
               >
                 {processing ? (
@@ -439,7 +457,7 @@ export default function PayrollPage() {
                   staff
                     .filter((s) => !searchQuery || s.full_name?.toLowerCase().includes(searchQuery.toLowerCase()))
                     .map((member) => {
-                      const config = payroll[member.id] || { grade: GRADES[1], customGross: 0, deductions: 0 };
+                      const config = payroll[member.id] || { grade: NOT_SET, customGross: 0, deductions: 0 };
                       const pay = calculateStaffPay(member.id);
 
                       return (
@@ -457,7 +475,8 @@ export default function PayrollPage() {
                           </td>
                           <td className="px-6 py-4 text-right">
                             <div className="flex flex-col items-end gap-1">
-                              <select aria-label="Payroll grade"
+                              <select
+                                aria-label="Payroll grade"
                                 value={config.grade}
                                 onChange={(e) =>
                                   setPayroll((prev) => ({
@@ -474,7 +493,8 @@ export default function PayrollPage() {
                                 ))}
                               </select>
                               {config.grade === "Custom" ? (
-                                <input aria-label="Custom gross amount"
+                                <input
+                                  aria-label="Custom gross amount"
                                   type="number"
                                   inputMode="numeric"
                                   value={config.customGross || ""}
@@ -530,7 +550,7 @@ export default function PayrollPage() {
                 )}
               </tbody>
               {!loading && staff.length > 0 && (
-                <tfoot className="bg-[var(--secondary)] text-white">
+                <tfoot className="bg-slate-900 text-white">
                   <tr>
                     <td className="px-6 py-4 text-xs font-black uppercase tracking-wider">School Totals</td>
                     <td className="px-6 py-4 text-right font-black text-xs text-blue-300">
@@ -542,7 +562,7 @@ export default function PayrollPage() {
                     <td className="px-6 py-4 text-center font-black text-xs text-rose-400">
                       {totals.paye.toLocaleString()}
                     </td>
-                    <td className="px-6 py-4 text-xs font-black text-[var(--t3)] text-center">
+                    <td className="px-6 py-4 text-xs font-black text-slate-300 text-center">
                       {totals.other.toLocaleString()}
                     </td>
                     <td className="px-6 py-4 text-right font-black text-xs text-emerald-400">

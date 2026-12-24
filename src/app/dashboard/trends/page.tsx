@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { formatCompactCurrency } from "@/lib/currency";
 import { useAcademic } from "@/lib/academic-context";
-import { useAllStudents, useFeePayments } from "@/lib/hooks";
+import { useAllStudents } from "@/lib/hooks";
 import { useToast } from "@/components/Toast";
 import { supabase } from "@/lib/supabase";
 import dynamic from "next/dynamic";
@@ -29,9 +29,8 @@ import { Select } from "@/components/ui/index";
 interface TrendData {
   term: string;
   students: number;
-  attendance: number;
+  attendance: number | null;
   collected: number;
-  expected: number;
 }
 
 export default function TrendAnalyticsPage() {
@@ -41,13 +40,11 @@ export default function TrendAnalyticsPage() {
   // Counting rows caps the trend at `useStudents`' first page (and at
   // PostgREST's 1000-row ceiling); the roster hook pages the whole school.
   const { students } = useAllStudents(school?.id);
-  const { payments } = useFeePayments(school?.id, 1, 50, true);
   const [historicalData, setHistoricalData] = useState<TrendData[]>([]);
   const [loading, setLoading] = useState(true);
   const [academicYears, setAcademicYears] = useState<string[]>([]);
   const [selectedYear, setSelectedYear] = useState(academicYear);
   const studentsCount = students.length;
-  const paymentsTotal = payments.reduce((s, p) => s + Number(p.amount_paid || 0), 0);
 
   const fetchAcademicYears = useCallback(async () => {
     if (!school?.id) return;
@@ -74,105 +71,62 @@ export default function TrendAnalyticsPage() {
     setLoading(true);
     try {
       const terms = await supabase
-        .from("terms")
-        .select("id, term_number, academic_years(year)")
+        .from("academic_terms")
+        .select("term_number, academic_year, start_date")
         .eq("school_id", school.id)
-        .order("term_number", { ascending: true });
+        .order("start_date", { ascending: true });
 
       if (terms.error) throw new Error(terms.error.message);
 
+      // Every figure comes from records dated in the term or the holiday that
+      // follows it. Terms not yet started are left out; no records, no figure.
+      const today = new Date().toLocaleDateString("en-CA");
       const data: TrendData[] = [];
 
-      if (terms.data) {
-        for (const term of terms.data) {
-          const termYear = (term as { academic_years?: { year: string }[] })?.academic_years?.[0]?.year || academicYear;
+      const started = (terms.data || []).filter((t) => t.start_date && t.start_date <= today);
+      const severalYears = new Set(started.map((t) => t.academic_year)).size > 1;
 
-          // Head count of the whole roster (all statuses) — the same number the
-          // dashboards headline, so this chart cannot drift from them.
-          const termStudents = await supabase
-            .from("students")
-            .select("id", { count: "exact", head: true })
-            .eq("school_id", school.id);
+      for (const [index, term] of started.entries()) {
+        const nextStart = started[index + 1]?.start_date || "9999-12-31";
 
-          if (termStudents.error) throw new Error(termStudents.error.message);
+        const registers = () =>
+          supabase
+            .from("attendance")
+            .select("id, students!inner(school_id)", { count: "exact", head: true })
+            .eq("students.school_id", school.id)
+            .gte("date", term.start_date)
+            .lt("date", nextStart);
+        const [marked, attended, payments] = await Promise.all([
+          registers(),
+          registers().in("status", ["present", "late"]),
+          supabase
+            .from("fee_payments")
+            .select("amount_paid, students!inner(school_id)")
+            .eq("students.school_id", school.id)
+            .is("deleted_at", null)
+            .gte("payment_date", term.start_date)
+            .lt("payment_date", nextStart),
+        ]);
+        const failed = marked.error || attended.error || payments.error;
+        if (failed) throw new Error(failed.message);
 
-          const termPayments = await supabase.from("fee_payments").select("amount_paid").eq("school_id", school.id);
-
-          if (termPayments.error) throw new Error(termPayments.error.message);
-
-          const feeStructure = await supabase.from("fee_structure").select("amount").eq("school_id", school.id);
-
-          if (feeStructure.error) throw new Error(feeStructure.error.message);
-
-          const totalExpected = (feeStructure.data || []).reduce((sum, f) => sum + Number(f.amount || 0), 0);
-          const totalCollected = (termPayments.data || []).reduce((sum, p) => sum + Number(p.amount_paid || 0), 0);
-
-          data.push({
-            term: `Term ${term.term_number}`,
-            students: termStudents.count || 0,
-            attendance: 85,
-            collected: totalCollected,
-            expected: totalExpected,
-          });
-        }
-      }
-
-      if (data.length === 0) {
-        data.push(
-          {
-            term: "Term 1",
-            students: studentsCount,
-            attendance: 88,
-            collected: paymentsTotal,
-            expected: 1000000,
-          },
-          {
-            term: "Term 2",
-            students: studentsCount,
-            attendance: 85,
-            collected: 850000,
-            expected: 1000000,
-          },
-          {
-            term: "Term 3",
-            students: studentsCount,
-            attendance: 82,
-            collected: 750000,
-            expected: 1000000,
-          },
-        );
+        data.push({
+          term: severalYears ? `T${term.term_number} ${term.academic_year}` : `Term ${term.term_number}`,
+          students: studentsCount,
+          attendance: marked.count ? Math.round(((attended.count || 0) / marked.count) * 100) : null,
+          collected: (payments.data || []).reduce((sum, p) => sum + Number(p.amount_paid || 0), 0),
+        });
       }
 
       setHistoricalData(data);
     } catch (err) {
       logger.error("Error:", err);
-      setHistoricalData([
-        {
-          term: "Term 1",
-          students: studentsCount,
-          attendance: 88,
-          collected: 800000,
-          expected: 1000000,
-        },
-        {
-          term: "Term 2",
-          students: studentsCount,
-          attendance: 85,
-          collected: 850000,
-          expected: 1000000,
-        },
-        {
-          term: "Term 3",
-          students: studentsCount,
-          attendance: 82,
-          collected: 750000,
-          expected: 1000000,
-        },
-      ]);
+      setHistoricalData([]);
+      toast.error("Failed to load trend data");
     } finally {
       setLoading(false);
     }
-  }, [school?.id, academicYear, studentsCount, paymentsTotal]);
+  }, [school?.id, studentsCount, toast]);
 
   useEffect(() => {
     if (school?.id) {
@@ -185,38 +139,23 @@ export default function TrendAnalyticsPage() {
     if (historicalData.length === 0) return null;
 
     const totalStudents = historicalData.reduce((s, d) => s + d.students, 0) / historicalData.length;
-    const avgAttendance = historicalData.reduce((s, d) => s + d.attendance, 0) / historicalData.length;
+    const recorded = historicalData.flatMap((d) => (d.attendance === null ? [] : [d.attendance]));
+    const avgAttendance = recorded.length ? recorded.reduce((s, v) => s + v, 0) / recorded.length : null;
     const totalCollected = historicalData.reduce((s, d) => s + d.collected, 0);
-    const totalExpected = historicalData.reduce((s, d) => s + d.expected, 0);
-    const collectionRate = totalExpected > 0 ? Math.round((totalCollected / totalExpected) * 100) : 0;
 
-    const studentTrend =
-      historicalData.length > 1
-        ? (
-            ((historicalData[historicalData.length - 1].students - historicalData[0].students) /
-              historicalData[0].students) *
-            100
-          ).toFixed(1)
-        : "0";
-
-    const attendanceTrend =
-      historicalData.length > 1
-        ? (historicalData[historicalData.length - 1].attendance - historicalData[0].attendance).toFixed(1)
-        : "0";
-
-    const collectionTrend =
-      historicalData.length > 1
-        ? (
-            ((historicalData[historicalData.length - 1].collected - historicalData[0].collected) /
-              historicalData[0].collected) *
-            100
-          ).toFixed(1)
-        : "0";
+    // A change is only shown when there are two real figures to compare.
+    const change = (first: number, last: number) =>
+      historicalData.length > 1 && first > 0 ? (((last - first) / first) * 100).toFixed(1) : null;
+    const first = historicalData[0];
+    const last = historicalData[historicalData.length - 1];
+    const studentTrend = change(first.students, last.students);
+    const collectionTrend = change(first.collected, last.collected);
+    const attendanceTrend = recorded.length > 1 ? (recorded[recorded.length - 1] - recorded[0]).toFixed(1) : null;
 
     return {
       totalStudents,
       avgAttendance,
-      collectionRate,
+      totalCollected,
       studentTrend,
       attendanceTrend,
       collectionTrend,
@@ -257,29 +196,39 @@ export default function TrendAnalyticsPage() {
               <Card className="p-4 text-center">
                 <div className="text-2xl font-bold text-[var(--t1)]">{Math.round(stats.totalStudents)}</div>
                 <div className="text-sm text-[var(--t3)] mt-1">Avg Students</div>
-                <div
-                  className={`text-xs mt-1 ${Number(stats.studentTrend) >= 0 ? "text-[var(--green)]" : "text-[var(--red)]"}`}
-                >
-                  {Number(stats.studentTrend) >= 0 ? "↑" : "↓"} {stats.studentTrend}%
-                </div>
+                {stats.studentTrend !== null && (
+                  <div
+                    className={`text-xs mt-1 ${Number(stats.studentTrend) >= 0 ? "text-[var(--green)]" : "text-[var(--red)]"}`}
+                  >
+                    {Number(stats.studentTrend) >= 0 ? "↑" : "↓"} {stats.studentTrend}%
+                  </div>
+                )}
               </Card>
               <Card className="p-4 text-center">
-                <div className="text-2xl font-bold text-[var(--t1)]">{stats.avgAttendance.toFixed(1)}%</div>
+                <div className="text-2xl font-bold text-[var(--t1)]">
+                  {stats.avgAttendance === null ? "No data" : `${stats.avgAttendance.toFixed(1)}%`}
+                </div>
                 <div className="text-sm text-[var(--t3)] mt-1">Avg Attendance</div>
-                <div
-                  className={`text-xs mt-1 ${Number(stats.attendanceTrend) >= 0 ? "text-[var(--green)]" : "text-[var(--red)]"}`}
-                >
-                  {Number(stats.attendanceTrend) >= 0 ? "↑" : "↓"} {stats.attendanceTrend}%
-                </div>
+                {stats.attendanceTrend !== null && (
+                  <div
+                    className={`text-xs mt-1 ${Number(stats.attendanceTrend) >= 0 ? "text-[var(--green)]" : "text-[var(--red)]"}`}
+                  >
+                    {Number(stats.attendanceTrend) >= 0 ? "↑" : "↓"} {stats.attendanceTrend}%
+                  </div>
+                )}
               </Card>
               <Card className="p-4 text-center">
-                <div className="text-2xl font-bold text-[var(--t1)]">{stats.collectionRate}%</div>
-                <div className="text-sm text-[var(--t3)] mt-1">Collection Rate</div>
-                <div
-                  className={`text-xs mt-1 ${Number(stats.collectionTrend) >= 0 ? "text-[var(--green)]" : "text-[var(--red)]"}`}
-                >
-                  {Number(stats.collectionTrend) >= 0 ? "↑" : "↓"} {stats.collectionTrend}%
+                <div className="text-2xl font-bold text-[var(--t1)]">
+                  {formatCompactCurrency(stats.totalCollected, true)}
                 </div>
+                <div className="text-sm text-[var(--t3)] mt-1">Collected, all terms</div>
+                {stats.collectionTrend !== null && (
+                  <div
+                    className={`text-xs mt-1 ${Number(stats.collectionTrend) >= 0 ? "text-[var(--green)]" : "text-[var(--red)]"}`}
+                  >
+                    {Number(stats.collectionTrend) >= 0 ? "↑" : "↓"} {stats.collectionTrend}%
+                  </div>
+                )}
               </Card>
               <Card className="p-4 text-center">
                 <div className="text-2xl font-bold text-[var(--green)]">
@@ -321,7 +270,6 @@ export default function TrendAnalyticsPage() {
                       <YAxis stroke="var(--t3)" />
                       <Tooltip formatter={(value) => formatCompactCurrency(Number(value), true)} />
                       <Bar dataKey="collected" fill="var(--green)" name="Collected" />
-                      <Bar dataKey="expected" fill="var(--surface-container)" name="Expected" />
                     </BarChart>
                   </div>
                 </CardBody>
@@ -335,7 +283,7 @@ export default function TrendAnalyticsPage() {
                   <LineChart width={700} height={240} data={historicalData}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                     <XAxis dataKey="term" stroke="var(--t3)" />
-                    <YAxis domain={[60, 100]} stroke="var(--t3)" />
+                    <YAxis domain={[0, 100]} stroke="var(--t3)" />
                     <Tooltip />
                     <Line
                       type="monotone"

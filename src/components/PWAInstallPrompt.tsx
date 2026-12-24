@@ -67,7 +67,7 @@ export const PWAInstallPrompt = memo(function PWAInstallPrompt() {
             <div className="mt-3 flex gap-2">
               <button
                 onClick={handleInstall}
-                className="flex-1 rounded-xl bg-[var(--t1)] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0f2240] transition-colors"
+                className="flex-1 rounded-xl bg-[var(--t1)] px-4 py-2 text-xs font-semibold text-[var(--surface)] hover:opacity-90 transition-colors"
               >
                 Install
               </button>

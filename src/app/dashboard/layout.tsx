@@ -244,6 +244,8 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     };
   }, [authInitialized, loading, user, isDemo, router]);
 
+  const isNoAccessPage = !!pathname?.startsWith("/dashboard/no-access");
+
   // Role-based redirect — parents and super_admin should not see dashboard.
   useEffect(() => {
     if (hasRedirectedRef.current) return;
@@ -564,7 +566,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
           <OfflineModeBanner />
           <StorageWarning />
           {breadcrumbItems.length > 1 && (
-            <div className="dashboard-breadcrumbs px-4 sm:px-6 py-2 border-b border-[var(--border)] bg-[var(--surface)]">
+            <div className="dashboard-breadcrumbs hidden sm:block px-4 sm:px-6 py-2 border-b border-[var(--border)] bg-[var(--surface)]">
               <Breadcrumbs items={breadcrumbItems} />
             </div>
           )}
@@ -584,7 +586,9 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.18, ease: "easeOut" }}
               >
-                {children}
+                {/* Parents and students are being redirected to their portal;
+                    rendering the staff page first flashed it and its errors. */}
+                {!isDemo && (user?.role === "parent" || user?.role === "student") && !isNoAccessPage ? null : children}
               </motion.div>
             </Suspense>
           </PageErrorBoundary>

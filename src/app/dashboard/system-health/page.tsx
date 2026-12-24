@@ -88,7 +88,7 @@ export default function SystemHealthPage() {
 
       if (healthRes.status === "fulfilled") {
         setHealthStatus("ok");
-        setHealthDetail(JSON.stringify(healthRes.value, null, 2));
+        setHealthDetail("The app can reach your school records.");
       } else {
         setHealthStatus("error");
         setHealthDetail(healthRes.reason instanceof Error ? healthRes.reason.message : "Health check failed");
@@ -174,9 +174,8 @@ export default function SystemHealthPage() {
     setCheckingHealth(true);
     try {
       const res = await fetch("/api/health/");
-      const data = await res.json();
       setHealthStatus(res.ok ? "ok" : "error");
-      setHealthDetail(JSON.stringify(data, null, 2));
+      setHealthDetail(res.ok ? "The app can reach your school records." : "The health check failed. Contact support.");
       toast.success("Health check complete");
     } catch (e) {
       setHealthStatus("error");
@@ -278,7 +277,7 @@ export default function SystemHealthPage() {
               <Card>
                 <CardBody>
                   <div className="flex items-center justify-between mb-1">
-                    <h3 className="text-sm font-semibold text-[var(--t1)]">Supabase Connection</h3>
+                    <h3 className="text-sm font-semibold text-[var(--t1)]">Database connection</h3>
                     <span
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${statusBadgeClass(healthStatus)}`}
                     >
@@ -288,11 +287,7 @@ export default function SystemHealthPage() {
                       {healthStatus === "ok" ? "Connected" : healthStatus === "error" ? "Error" : "Idle"}
                     </span>
                   </div>
-                  {healthDetail && (
-                    <pre className="mt-2 text-xs text-[var(--t3)] bg-[var(--surface-container)] p-3 rounded-xl overflow-x-auto max-h-32">
-                      {healthDetail}
-                    </pre>
-                  )}
+                  {healthDetail && <p className="mt-2 text-xs text-[var(--t3)]">{healthDetail}</p>}
                 </CardBody>
               </Card>
 

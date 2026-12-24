@@ -73,7 +73,7 @@ export default function BudgetPage() {
         15000,
         { data: null, error: null } as any,
       );
-      const feeAmount = feeData?.[0]?.amount ? Number(feeData[0].amount) : 50000;
+      const feeAmount = Number(feeData?.[0]?.amount || 0);
       setFeePerTerm(feeAmount);
 
       const { data: budgetData } = await withTimeout(
@@ -336,7 +336,9 @@ export default function BudgetPage() {
                           <div className="text-sm font-medium text-[var(--t1)]">{cat.label}</div>
                           {cat.auto && (
                             <div className="text-xs text-[var(--t3)]">
-                              {studentCount} students × UGX {feePerTerm.toLocaleString()}
+                              {feePerTerm > 0
+                                ? `${studentCount} students × UGX ${feePerTerm.toLocaleString()}`
+                                : "No fees set yet. Add them under Fees."}
                             </div>
                           )}
                         </div>

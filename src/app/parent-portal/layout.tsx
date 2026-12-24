@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { ChildRequired } from "@/components/parent-portal/ChildRequired";
 import { ParentPortalProvider } from "@/components/parent-portal/ParentPortalProvider";
 import { AcademicProvider } from "@/lib/academic-context";
 import { APP_NAME } from "@/lib/app-name";
@@ -30,7 +31,9 @@ export default function ParentPortalLayout({ children }: { children: React.React
       */}
       <AcademicProvider>
         <NotificationsProvider>
-          <ParentPortalProvider>{children}</ParentPortalProvider>
+          <ParentPortalProvider>
+            <ChildRequired>{children}</ChildRequired>
+          </ParentPortalProvider>
         </NotificationsProvider>
       </AcademicProvider>
     </Suspense>

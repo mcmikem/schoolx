@@ -688,8 +688,8 @@ function DirectoryTab({
       toast.error("Please enter a valid phone number");
       return;
     }
-    if (!newStaff.password || newStaff.password.length < 6) {
-      toast.error("Password must be at least 6 characters");
+    if (!passwordMeetsPolicy(newStaff.password)) {
+      toast.error(PASSWORD_POLICY_MESSAGE);
       return;
     }
     if (newStaff.role === "teacher") {
@@ -1900,7 +1900,9 @@ function DirectoryTab({
                   </div>
 
                   <div>
-                    <label className="text-sm font-medium text-[var(--t1)] mb-2 block">Teaches</label>
+                    <label className="text-sm font-medium text-[var(--t1)] mb-2 block">
+                      Teaches{newStaff.role === "teacher" ? " (required: a class and its subjects)" : ""}
+                    </label>
                     <TeachingAssignmentsEditor
                       classes={classes}
                       subjects={subjects}
@@ -1933,12 +1935,12 @@ function DirectoryTab({
                 <input
                   id="password"
                   type="password"
-                  placeholder="Min 6 characters"
+                  placeholder="8+ characters, a capital and a number"
                   value={newStaff.password}
                   onChange={(e) => setNewStaff({ ...newStaff, password: e.target.value })}
                   className="input"
                   required
-                  minLength={6}
+                  minLength={8}
                 />
               </div>
 

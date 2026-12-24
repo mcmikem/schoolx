@@ -328,7 +328,7 @@ function HeadmasterDashboardContent() {
             <Link
               href="/dashboard/students?action=add"
               title="Add your first student"
-              className="rounded-xl bg-[var(--t1)] px-5 py-2.5 text-xs font-bold text-white hover:opacity-90"
+              className="rounded-xl bg-[var(--t1)] px-5 py-2.5 text-xs font-bold text-[var(--surface)] hover:opacity-90"
             >
               Add first student
             </Link>

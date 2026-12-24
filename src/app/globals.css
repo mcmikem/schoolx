@@ -1,4 +1,8 @@
 @import "tailwindcss";
+/* Tailwind 4 does not read the config on its own. Without this line none of
+   the brand and surface colours (bg-primary-800, bg-surface-container, ...)
+   existed, and white-text buttons were invisible. */
+@config "../../tailwind.config.js";
 
 /*
  * DESIGN TOKENS — canonical palette documentation
@@ -2864,4 +2868,10 @@ body:has([data-sticky-actions]) [data-owly-launcher] {
   body:has([data-sticky-actions]) [data-owly-launcher] {
     bottom: 84px;
   }
+}
+
+/* The brand scale inverts in dark mode (800 is pale), so filled brand buttons
+   need dark text there. */
+[data-theme="dark"] :is(.bg-primary-700, .bg-primary-800, .bg-primary-900, .bg-primary, .bg-secondary) {
+  color: var(--on-primary);
 }
