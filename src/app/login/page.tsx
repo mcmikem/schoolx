@@ -427,8 +427,8 @@ export default function LoginPage() {
 
   return (
     <PageErrorBoundary>
-      <div className="min-h-screen bg-[#f0f5fc] flex items-center justify-center px-4 py-10">
-        <div className="w-full max-w-md rounded-3xl border border-white/60 bg-white/90 p-8 shadow-[0_24px_48px_rgba(15,23,42,0.08)] backdrop-blur-xl">
+      <div className="min-h-screen bg-[var(--bg)] flex items-center justify-center px-4 py-10">
+        <div className="w-full max-w-md rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-8 shadow-[0_24px_48px_rgba(15,23,42,0.08)] backdrop-blur-xl">
           {!authInitialized && (
             <div className="mb-4 flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-container-low)] p-3 text-xs text-[var(--t2)]">
               <div className="h-4 w-4 animate-spin rounded-full border-2 border-[var(--primary)] border-t-transparent" />
