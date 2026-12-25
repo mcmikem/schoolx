@@ -18,6 +18,7 @@ import { VideoLessonButton } from "@/components/onboarding/VideoLesson";
 import { PageErrorBoundary } from "@/components/PageErrorBoundary";
 import { useToast } from "@/components/Toast";
 import { Button } from "@/components/ui/index";
+import CollapsibleSection from "@/components/ui/CollapsibleSection";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StaleDataNotice } from "@/components/dashboard/StaleDataNotice";
 import { useAcademic } from "@/lib/academic-context";
@@ -2112,13 +2113,16 @@ export default function FinanceHubPage() {
               { label: "Collected", value: partition.totalPaid, tone: "text-[var(--green)]" },
               { label: "Outstanding", value: partition.totalBalance, tone: "text-[var(--red)]" },
             ].map((cell, i) => (
-              <div key={cell.label} className="px-4 sm:px-5 py-4">
+              <div
+                key={cell.label}
+                className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 py-2.5 sm:block sm:px-5 sm:py-4"
+              >
                 <div className="text-xs font-black uppercase tracking-[0.2em] text-[var(--t3)]">{cell.label}</div>
-                <div className={`mt-1.5 text-xl sm:text-2xl font-extrabold tabular-nums leading-none ${cell.tone}`}>
+                <div className={`text-lg sm:mt-1.5 sm:text-2xl font-extrabold tabular-nums leading-none ${cell.tone}`}>
                   {feeBalancesLoading ? "Loading…" : formatCurrency(cell.value)}
                 </div>
                 {i === 0 && partition.billed < partition.roster && (
-                  <div className="mt-1.5 text-xs text-[var(--t3)] tabular-nums">
+                  <div className="w-full mt-1 sm:mt-1.5 text-xs text-[var(--t3)] tabular-nums">
                     {partition.billed} of {partition.roster} pupils billed
                   </div>
                 )}
@@ -2214,21 +2218,6 @@ export default function FinanceHubPage() {
 
         {tab === "balances" && (
           <>
-            <FeeStats
-              stats={partition}
-              paymentsCount={completePayments.length}
-              loading={feeBalancesLoading}
-              onFilter={(status) =>
-                setStatusFilter(
-                  status === "unpaid" || status === "paid" || status === "partial" || status === "unbilled"
-                    ? status
-                    : "all",
-                )
-              }
-              activeFilter={statusFilter === "written_off" ? "all" : statusFilter}
-              onSetFees={() => setShowFeeModal(true)}
-            />
-
             <div className="dashboard-toolbar mb-6">
               <div className="flex flex-col lg:flex-row gap-4 items-center">
                 <div className="relative w-full lg:flex-1">
@@ -2245,7 +2234,7 @@ export default function FinanceHubPage() {
                     className="w-full bg-surface-container-lowest border-none rounded-xl py-3 pl-12 pr-4 text-base font-medium focus:ring-2 focus:ring-primary/20 transition-all min-h-[44px]"
                   />
                 </div>
-                <div className="flex gap-3 w-full lg:w-auto overflow-x-auto no-scrollbar">
+                <div className="flex flex-wrap gap-3 w-full lg:w-auto">
                   <select
                     aria-label="Class"
                     value={selectedClass}
@@ -2287,7 +2276,7 @@ export default function FinanceHubPage() {
                 </div>
               </div>
             </div>
-            {(searchTerm || selectedClass !== "all" || statusFilter !== "all") && (
+            {(searchTerm || selectedClass !== "all" || statusFilter !== "all" || bandFilter) && (
               <div className="flex flex-wrap items-center gap-2 mb-4">
                 {searchTerm && (
                   <span className="inline-flex items-center gap-1.5 pl-3 pr-1 py-1 rounded-full bg-[var(--primary-50)] border border-[var(--primary-200)] text-xs font-medium text-[var(--primary-700)]">
@@ -2337,6 +2326,97 @@ export default function FinanceHubPage() {
               </div>
             )}
 
+            {/*
+              Charts and bands sit behind one tap. Open by default they pushed
+              the list of who owes money more than a screen down on a phone.
+            */}
+            {balanceSubTab === "balances" && (
+              <CollapsibleSection
+                title="Breakdown"
+                badge={partition.unbilled > 0 ? `${partition.unbilled} without fees` : null}
+                defaultOpen={false}
+                storageKey={`fees-breakdown-${school?.id}`}
+                className="mb-4"
+              >
+                <FeeStats
+                  stats={partition}
+                  paymentsCount={completePayments.length}
+                  loading={feeBalancesLoading}
+                  onFilter={(status) =>
+                    setStatusFilter(
+                      status === "unpaid" || status === "paid" || status === "partial" || status === "unbilled"
+                        ? status
+                        : "all",
+                    )
+                  }
+                  activeFilter={statusFilter === "written_off" ? "all" : statusFilter}
+                  onSetFees={() => setShowFeeModal(true)}
+                />
+                {filteredBalances.length > 0 && (
+                  <>
+                    {/*
+                    Arrears distribution. Doubles as the follow-up control: tap a
+                    band to narrow the list to it. Sorted by value so the bands
+                    read as a descending scale rather than an arbitrary order.
+                  */}
+                    <div className="mt-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+                      <div className="flex items-center justify-between gap-3 mb-2.5">
+                        <span className="text-xs font-black uppercase tracking-[0.16em] text-[var(--t3)]">
+                          Who owes what
+                        </span>
+                        {bandFilter && (
+                          <button
+                            type="button"
+                            onClick={() => setBandFilter(null)}
+                            className="text-xs font-bold text-[var(--primary)] hover:underline"
+                          >
+                            Clear band
+                          </button>
+                        )}
+                      </div>
+                      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+                        {[...triageBands]
+                          .sort((a, b) => b.min - a.min)
+                          .map((band) => {
+                            const active = bandFilter === band.id;
+                            const empty = band.count === 0;
+                            return (
+                              <button
+                                key={band.id}
+                                type="button"
+                                disabled={empty}
+                                onClick={() => setBandFilter(active ? null : band.id)}
+                                aria-pressed={active}
+                                className={`relative overflow-hidden rounded-xl border px-3 py-2.5 min-h-[72px] text-left transition-colors disabled:opacity-40 ${
+                                  active
+                                    ? "border-[var(--primary)] bg-[var(--primary)]/[0.06]"
+                                    : "border-[var(--border)] hover:bg-[var(--surface-container-low)]"
+                                }`}
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className="absolute inset-x-0 bottom-0 h-1 bg-[var(--red)]"
+                                  style={{ width: `${band.widthPct}%` }}
+                                />
+                                <span className="block text-xs font-bold uppercase tracking-wider text-[var(--t3)]">
+                                  {band.label}
+                                </span>
+                                <span className="mt-1 block text-lg font-extrabold tabular-nums leading-none text-[var(--t1)]">
+                                  {band.count}
+                                </span>
+                                <span className="mt-0.5 block text-xs tabular-nums text-[var(--t3)]">
+                                  {formatCurrency(band.total)}
+                                </span>
+                              </button>
+                            );
+                          })}
+                      </div>
+                    </div>
+                  </>
+                )}
+              </CollapsibleSection>
+            )}
+
             <div id="fee-tab-content" className="scroll-mt-24" />
             {balanceSubTab === "balances" &&
               (filteredBalances.length === 0 ? (
@@ -2354,91 +2434,34 @@ export default function FinanceHubPage() {
                     for the CURRENT filter — not the whole school, which the
                     hero above already covers.
                   */}
-                  <div className="sticky top-0 z-10 -mx-1 px-1 py-2 bg-[var(--bg)]/95">
-                    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 shadow-sm text-sm">
-                      <span className="text-[var(--t3)] text-xs font-black uppercase tracking-[0.16em]">
-                        {filteredBalances.length === studentBalances.length ? "Showing" : "Filtered to"}
-                      </span>
-                      <span className="text-[var(--t2)]">
-                        Expected{" "}
-                        <strong className="tabular-nums text-[var(--t1)]">
-                          {formatCurrency(filteredTotals.expected)}
-                        </strong>
-                      </span>
-                      <span className="text-[var(--t2)]">
-                        Collected{" "}
-                        <strong className="tabular-nums text-[var(--green)]">
-                          {formatCurrency(filteredTotals.paid)}
-                        </strong>
-                      </span>
-                      <span className="font-bold tabular-nums text-[var(--red)]">
-                        Balance {formatCurrency(filteredTotals.balance)}
-                      </span>
-                      <span className="ml-auto text-xs font-semibold text-[var(--t3)] tabular-nums">
-                        {filteredBalances.length} of {studentBalances.length} pupils · {filteredCollectionPct}%
-                        collected
-                      </span>
+                  {(searchTerm || selectedClass !== "all" || statusFilter !== "all" || bandFilter) && (
+                    <div className="sticky top-0 z-10 -mx-1 px-1 py-2 bg-[var(--bg)]/95">
+                      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 shadow-sm text-sm">
+                        <span className="text-[var(--t3)] text-xs font-black uppercase tracking-[0.16em]">
+                          Filtered to
+                        </span>
+                        <span className="text-[var(--t2)]">
+                          Expected{" "}
+                          <strong className="tabular-nums text-[var(--t1)]">
+                            {formatCurrency(filteredTotals.expected)}
+                          </strong>
+                        </span>
+                        <span className="text-[var(--t2)]">
+                          Collected{" "}
+                          <strong className="tabular-nums text-[var(--green)]">
+                            {formatCurrency(filteredTotals.paid)}
+                          </strong>
+                        </span>
+                        <span className="font-bold tabular-nums text-[var(--red)]">
+                          Balance {formatCurrency(filteredTotals.balance)}
+                        </span>
+                        <span className="ml-auto text-xs font-semibold text-[var(--t3)] tabular-nums">
+                          {filteredBalances.length} of {studentBalances.length} pupils · {filteredCollectionPct}%
+                          collected
+                        </span>
+                      </div>
                     </div>
-                  </div>
-
-                  {/*
-                    Arrears distribution. Doubles as the follow-up control: tap a
-                    band to narrow the list to it. Sorted by value so the bands
-                    read as a descending scale rather than an arbitrary order.
-                  */}
-                  <div className="mt-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
-                    <div className="flex items-center justify-between gap-3 mb-2.5">
-                      <span className="text-xs font-black uppercase tracking-[0.16em] text-[var(--t3)]">
-                        Who owes what
-                      </span>
-                      {bandFilter && (
-                        <button
-                          type="button"
-                          onClick={() => setBandFilter(null)}
-                          className="text-xs font-bold text-[var(--primary)] hover:underline"
-                        >
-                          Clear band
-                        </button>
-                      )}
-                    </div>
-                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-                      {[...triageBands]
-                        .sort((a, b) => b.min - a.min)
-                        .map((band) => {
-                          const active = bandFilter === band.id;
-                          const empty = band.count === 0;
-                          return (
-                            <button
-                              key={band.id}
-                              type="button"
-                              disabled={empty}
-                              onClick={() => setBandFilter(active ? null : band.id)}
-                              aria-pressed={active}
-                              className={`relative overflow-hidden rounded-xl border px-3 py-2.5 min-h-[72px] text-left transition-colors disabled:opacity-40 ${
-                                active
-                                  ? "border-[var(--primary)] bg-[var(--primary)]/[0.06]"
-                                  : "border-[var(--border)] hover:bg-[var(--surface-container-low)]"
-                              }`}
-                            >
-                              <span
-                                aria-hidden="true"
-                                className="absolute inset-x-0 bottom-0 h-1 bg-[var(--red)]"
-                                style={{ width: `${band.widthPct}%` }}
-                              />
-                              <span className="block text-xs font-bold uppercase tracking-wider text-[var(--t3)]">
-                                {band.label}
-                              </span>
-                              <span className="mt-1 block text-lg font-extrabold tabular-nums leading-none text-[var(--t1)]">
-                                {band.count}
-                              </span>
-                              <span className="mt-0.5 block text-xs tabular-nums text-[var(--t3)]">
-                                {formatCurrency(band.total)}
-                              </span>
-                            </button>
-                          );
-                        })}
-                    </div>
-                  </div>
+                  )}
 
                   <FeeTable
                     balances={filteredBalances}

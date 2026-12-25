@@ -352,6 +352,13 @@ function BursarDashboardContent() {
         }
       />
 
+      {/* The hero hides its buttons on phones, which left the bursar's main job
+          with no button at all on the screen most of them use. */}
+      <Link href="/dashboard/fees" className="btn-pill btn-primary min-h-12 w-full justify-center sm:hidden">
+        <MaterialIcon icon="add" className="text-lg" />
+        Record payment
+      </Link>
+
       <section
         aria-label="Collections"
         className="overflow-hidden rounded-3xl bg-[var(--bot-navy)] text-white shadow-sm"
