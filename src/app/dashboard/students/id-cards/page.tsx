@@ -11,6 +11,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { useSearchParams } from "next/navigation";
 import { DEMO_STUDENTS } from "@/lib/demo-data";
 import { logger } from "@/lib/logger";
+import { matchesStudent, withStudentSearch } from "@/lib/students/name-search";
 
 export default function IDCardGenerator() {
   const { school: authSchool, isDemo, refreshSchoolFromAPI } = useAuth();
@@ -53,7 +54,7 @@ export default function IDCardGenerator() {
   }, [studentId, loadSingleStudent]);
 
   const handlePrint = () => {
-    const printWindow = window.open("", "_blank", "width=800,height=600,noopener,noreferrer");
+    const printWindow = window.open("", "_blank", "width=800,height=600");
     if (!printWindow) {
       logger.warn("Popup blocked");
       return;
@@ -88,36 +89,49 @@ export default function IDCardGenerator() {
     }, 500);
   };
 
-  const searchStudents = async () => {
-    if (search.length < 3) return;
-    setLoading(true);
-    setSearched(true);
-    if (isDemo) {
-      const filtered = DEMO_STUDENTS.filter(
-        (s) =>
-          s.first_name.toLowerCase().includes(search.toLowerCase()) ||
-          s.last_name.toLowerCase().includes(search.toLowerCase()),
-      );
-      setSearchResults(filtered.map((s) => ({ ...s, classes: { name: "P.5", stream: "North" } })));
+  const [searchError, setSearchError] = useState(false);
+
+  // Search as the person types. A reply for an older spelling is ignored.
+  useEffect(() => {
+    const term = search.trim();
+    let stale = false;
+    setSearched(false);
+    setSearchError(false);
+    if (term.length < 2) {
+      setSearchResults([]);
       setLoading(false);
       return;
     }
-    const { data, error } = await supabase
-      .from("students")
-      .select("*, classes(name, stream)")
-      .or(`first_name.ilike.%${search}%,last_name.ilike.%${search}%,student_number.ilike.%${search}%`)
-      .limit(20);
-
-    if (data) setSearchResults(data);
-    setLoading(false);
-  };
+    const timer = setTimeout(async () => {
+      if (isDemo) {
+        const found = DEMO_STUDENTS.filter((s) => matchesStudent(s, term));
+        setSearchResults(found.map((s) => ({ ...s, classes: { name: "P.5", stream: "North" } })));
+        setSearched(true);
+        return;
+      }
+      if (!authSchool?.id) return;
+      setLoading(true);
+      const { data, error } = await withStudentSearch(
+        supabase.from("students").select("*, classes(name, stream)").eq("school_id", authSchool.id),
+        term,
+      ).limit(20);
+      if (stale) return;
+      if (error) logger.error("ID card search failed", error);
+      setSearchResults(data || []);
+      setSearchError(Boolean(error));
+      setSearched(true);
+      setLoading(false);
+    }, 300);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [search, isDemo, authSchool?.id]);
 
   const addStudent = (student: any) => {
     if (students.find((s) => s.id === student.id)) return;
     setStudents((prev) => [...prev, student]);
-    setSearchResults([]);
     setSearch("");
-    setSearched(false);
   };
 
   const removeStudent = (id: string) => {
@@ -150,7 +164,6 @@ export default function IDCardGenerator() {
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && searchStudents()}
                   placeholder="Search by name or ID..."
                   className="w-full pl-10 pr-4 py-3 bg-[var(--surface-container-low)] border border-[var(--border)] rounded-xl text-sm focus:ring-2 focus:ring-primary-100 transition-all outline-none"
                 />
@@ -186,7 +199,9 @@ export default function IDCardGenerator() {
               )}
 
               {searched && searchResults.length === 0 && !loading && (
-                <p className="text-xs text-[var(--t3)] text-center py-2 mb-4">No students found.</p>
+                <p className="text-xs text-[var(--t3)] text-center py-2 mb-4">
+                  {searchError ? "Search failed. Check the connection and try again." : "No students found."}
+                </p>
               )}
 
               {/* Selected students */}

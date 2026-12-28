@@ -10,6 +10,7 @@ import { searchWords } from "@/lib/students/registry-query";
 import { canAccessAny, type UserRole, type RolePermissions } from "@/lib/roles";
 import { roleBasedRoutes } from "@/components/dashboard/AccessControlGuard";
 import { canOpenSettingsPage } from "@/lib/role-tab-access";
+import { withStudentSearch } from "@/lib/students/name-search";
 
 const RECENT_SEARCHES_KEY = "skoolmate_recent_searches";
 const MAX_RECENT_SEARCHES = 8;
@@ -259,12 +260,13 @@ export default function GlobalSearch({ trigger }: GlobalSearchProps) {
       const searchTerm = `%${safeQuery}%`;
       const [studentsRes, staffRes, paymentsRes, messagesRes] = await Promise.all([
         can("students")
-          ? supabase
-              .from("students")
-              .select("id, first_name, last_name, student_number, class_id")
-              .eq("school_id", schoolId)
-              .or(`first_name.ilike.${searchTerm},last_name.ilike.${searchTerm},student_number.ilike.${searchTerm}`)
-              .limit(5)
+          ? withStudentSearch(
+              supabase
+                .from("students")
+                .select("id, first_name, last_name, student_number, class_id")
+                .eq("school_id", schoolId),
+              safeQuery,
+            ).limit(5)
           : Promise.resolve(null),
         can("staff")
           ? supabase

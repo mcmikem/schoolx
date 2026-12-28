@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/index";
 import { EmptyState, ErrorState } from "@/components/EmptyState";
 import { TableSkeleton } from "@/components/ui/Skeleton";
 import { logger } from "@/lib/logger";
+import { matchesStudent } from "@/lib/students/name-search";
 
 export default function AttendanceHistoryPage() {
   const { school, user } = useAuth();
@@ -92,16 +93,7 @@ export default function AttendanceHistoryPage() {
 
       let filtered = recordsData;
       if (search.trim()) {
-        const q = search.toLowerCase();
-        filtered = filtered.filter(
-          (r: any) =>
-            r.first_name?.toLowerCase().includes(q) ||
-            r.last_name?.toLowerCase().includes(q) ||
-            r.student_number?.toLowerCase().includes(q) ||
-            r.students?.first_name?.toLowerCase().includes(q) ||
-            r.students?.last_name?.toLowerCase().includes(q) ||
-            r.students?.student_number?.toLowerCase().includes(q),
-        );
+        filtered = filtered.filter((r: any) => matchesStudent(r, search) || matchesStudent(r.students ?? {}, search));
       }
 
       setRecords(filtered);

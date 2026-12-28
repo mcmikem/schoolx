@@ -11,6 +11,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { withTimeout } from "@/lib/hooks/utils";
 import { format } from "date-fns";
 import { baseSmsVars, renderSmsTemplate, unresolvedSmsTokens, type SmsTemplateVars } from "@/lib/sms-template";
+import { withStudentSearch } from "@/lib/students/name-search";
 
 type MessageTemplate = {
   id: string;
@@ -327,13 +328,13 @@ export default function SMSCenterPage() {
     }
     const timer = setTimeout(async () => {
       const data = await withTimeout(
-        supabase
-          .from("students")
-          .select("id, first_name, last_name, student_number, class_id")
-          .eq("school_id", school.id)
-          .or(
-            `first_name.ilike.%${studentQuery}%,last_name.ilike.%${studentQuery}%,student_number.ilike.%${studentQuery}%`,
-          )
+        withStudentSearch(
+          supabase
+            .from("students")
+            .select("id, first_name, last_name, student_number, class_id")
+            .eq("school_id", school.id),
+          studentQuery,
+        )
           .limit(10)
           .then((r) => r.data),
         5000,
@@ -376,7 +377,9 @@ export default function SMSCenterPage() {
       toast.error(
         `This message still contains ${unresolvedVars
           .map((v) => `{${v}}`)
-          .join(", ")} — parents would receive those literal braces. Pick a segment that provides the value or edit the text.`,
+          .join(
+            ", ",
+          )} — parents would receive those literal braces. Pick a segment that provides the value or edit the text.`,
       );
       return;
     }
@@ -520,7 +523,8 @@ export default function SMSCenterPage() {
                 {segment === "class" && (
                   <div>
                     <p className="text-xs font-black uppercase tracking-widest text-[var(--t3)] mb-2">Select Class</p>
-                    <select aria-label="Select class"
+                    <select
+                      aria-label="Select class"
                       value={selectedClass}
                       onChange={(e) => setSelectedClass(e.target.value)}
                       className="w-full px-4 py-3 bg-[var(--surface-container-low)] border border-[var(--border)] rounded-2xl outline-none font-bold text-[var(--t1)] text-sm"
@@ -653,9 +657,7 @@ export default function SMSCenterPage() {
                     role="alert"
                     className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-xs text-amber-900"
                   >
-                    <p className="font-bold">
-                      Not filled in: {unresolvedVars.map((v) => `{${v}}`).join(", ")}
-                    </p>
+                    <p className="font-bold">Not filled in: {unresolvedVars.map((v) => `{${v}}`).join(", ")}</p>
                     <p className="mt-1 leading-snug">
                       {unresolvedVars.includes("student_name")
                         ? "Only the “Specific Student” segment knows a pupil's name. Switch segment, or remove the token — sending as-is bills you for a message full of braces."

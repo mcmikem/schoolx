@@ -11,6 +11,7 @@ import { cardClassName } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { getErrorMessage } from "@/lib/validation";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { withStudentSearch } from "@/lib/students/name-search";
 
 type HealthRecord = {
   id: string;
@@ -88,12 +89,10 @@ export default function HealthPage() {
   const searchStudents = async (q: string) => {
     setStudentSearch(q);
     if (q.length < 2 || !school?.id) return;
-    const { data } = await supabase
-      .from("students")
-      .select("id, first_name, last_name")
-      .eq("school_id", school.id)
-      .or(`first_name.ilike.%${q}%,last_name.ilike.%${q}%`)
-      .limit(8);
+    const { data } = await withStudentSearch(
+      supabase.from("students").select("id, first_name, last_name").eq("school_id", school.id),
+      q,
+    ).limit(8);
     setStudents(data || []);
   };
 
@@ -271,7 +270,6 @@ export default function HealthPage() {
 
         {/* Records Table */}
 
-
         <div className={cardClassName + " overflow-hidden"}>
           <div className="p-5 border-b border-[var(--border)] bg-[var(--surface-container-low)]">
             <p className="text-xs font-black uppercase tracking-widest text-[var(--t3)]">Sick Bay Records</p>
@@ -404,20 +402,28 @@ export default function HealthPage() {
               <div className="space-y-5">
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="text-xs font-black uppercase tracking-widest text-[var(--t3)] block mb-2" htmlFor="condition">
+                    <label
+                      className="text-xs font-black uppercase tracking-widest text-[var(--t3)] block mb-2"
+                      htmlFor="condition"
+                    >
                       Condition
                     </label>
-                    <input id="condition"
+                    <input
+                      id="condition"
                       value={editForm.condition}
                       onChange={(e) => setEditForm({ ...editForm, condition: e.target.value })}
                       className="w-full px-4 py-3 bg-[var(--surface-container-low)] border border-[var(--border)] rounded-2xl text-sm font-bold outline-none"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-black uppercase tracking-widest text-[var(--t3)] block mb-2" htmlFor="severity">
+                    <label
+                      className="text-xs font-black uppercase tracking-widest text-[var(--t3)] block mb-2"
+                      htmlFor="severity"
+                    >
                       Severity
                     </label>
-                    <select id="severity"
+                    <select
+                      id="severity"
                       value={editForm.severity}
                       onChange={(e) => setEditForm({ ...editForm, severity: e.target.value as any })}
                       className="w-full px-4 py-3 bg-[var(--surface-container-low)] border border-[var(--border)] rounded-2xl text-sm font-bold outline-none"
@@ -429,10 +435,14 @@ export default function HealthPage() {
                   </div>
                 </div>
                 <div>
-                  <label className="text-xs font-black uppercase tracking-widest text-[var(--t3)] block mb-2" htmlFor="status">
+                  <label
+                    className="text-xs font-black uppercase tracking-widest text-[var(--t3)] block mb-2"
+                    htmlFor="status"
+                  >
                     Status
                   </label>
-                  <select id="status"
+                  <select
+                    id="status"
                     value={editForm.status}
                     onChange={(e) => setEditForm({ ...editForm, status: e.target.value as any })}
                     className="w-full px-4 py-3 bg-[var(--surface-container-low)] border border-[var(--border)] rounded-2xl text-sm font-bold outline-none"
@@ -443,10 +453,14 @@ export default function HealthPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="text-xs font-black uppercase tracking-widest text-[var(--t3)] block mb-2" htmlFor="treatment">
+                  <label
+                    className="text-xs font-black uppercase tracking-widest text-[var(--t3)] block mb-2"
+                    htmlFor="treatment"
+                  >
                     Treatment
                   </label>
-                  <textarea id="treatment"
+                  <textarea
+                    id="treatment"
                     value={editForm.treatment}
                     onChange={(e) => setEditForm({ ...editForm, treatment: e.target.value })}
                     rows={2}
@@ -501,10 +515,14 @@ export default function HealthPage() {
 
                 <div className="space-y-5">
                   <div className="relative">
-                    <label className="text-xs font-black uppercase tracking-widest text-[var(--t3)] block mb-2" htmlFor="student">
+                    <label
+                      className="text-xs font-black uppercase tracking-widest text-[var(--t3)] block mb-2"
+                      htmlFor="student"
+                    >
                       Student
                     </label>
-                    <input id="student"
+                    <input
+                      id="student"
                       value={studentSearch}
                       onChange={(e) => searchStudents(e.target.value)}
                       placeholder="Search student name..."
@@ -531,10 +549,14 @@ export default function HealthPage() {
 
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <label className="text-xs font-black uppercase tracking-widest text-[var(--t3)] block mb-2" htmlFor="condition-2">
+                      <label
+                        className="text-xs font-black uppercase tracking-widest text-[var(--t3)] block mb-2"
+                        htmlFor="condition-2"
+                      >
                         Condition
                       </label>
-                      <input id="condition-2"
+                      <input
+                        id="condition-2"
                         value={form.condition}
                         onChange={(e) => setForm({ ...form, condition: e.target.value })}
                         placeholder="e.g. Malaria"
@@ -542,10 +564,14 @@ export default function HealthPage() {
                       />
                     </div>
                     <div>
-                      <label className="text-xs font-black uppercase tracking-widest text-[var(--t3)] block mb-2" htmlFor="severity-2">
+                      <label
+                        className="text-xs font-black uppercase tracking-widest text-[var(--t3)] block mb-2"
+                        htmlFor="severity-2"
+                      >
                         Severity
                       </label>
-                      <select id="severity-2"
+                      <select
+                        id="severity-2"
                         value={form.severity}
                         onChange={(e) => setForm({ ...form, severity: e.target.value as any })}
                         className="w-full px-4 py-3 bg-[var(--surface-container-low)] border border-[var(--border)] rounded-2xl text-sm font-bold outline-none"
@@ -558,10 +584,14 @@ export default function HealthPage() {
                   </div>
 
                   <div>
-                    <label className="text-xs font-black uppercase tracking-widest text-[var(--t3)] block mb-2" htmlFor="treatment-given">
+                    <label
+                      className="text-xs font-black uppercase tracking-widest text-[var(--t3)] block mb-2"
+                      htmlFor="treatment-given"
+                    >
                       Treatment Given
                     </label>
-                    <textarea id="treatment-given"
+                    <textarea
+                      id="treatment-given"
                       value={form.treatment}
                       onChange={(e) => setForm({ ...form, treatment: e.target.value })}
                       rows={2}

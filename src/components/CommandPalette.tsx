@@ -6,6 +6,7 @@ import { Command } from "cmdk";
 import { useAuth } from "@/lib/auth-context";
 import { supabase } from "@/lib/supabase";
 import MaterialIcon from "@/components/MaterialIcon";
+import { withStudentSearch } from "@/lib/students/name-search";
 
 interface PaletteItem {
   id: string;
@@ -100,12 +101,13 @@ export default function CommandPalette() {
         setStudents([]);
         return;
       }
-      const { data } = await supabase
-        .from("students")
-        .select("id, first_name, last_name, student_number, classes(name)")
-        .eq("school_id", school.id)
-        .or(`first_name.ilike.%${q}%,last_name.ilike.%${q}%,student_number.ilike.%${q}%`)
-        .limit(8);
+      const { data } = await withStudentSearch(
+        supabase
+          .from("students")
+          .select("id, first_name, last_name, student_number, classes(name)")
+          .eq("school_id", school.id),
+        q,
+      ).limit(8);
       setStudents(
         (data || []).map((s: any) => ({
           id: `stu-${s.id}`,
@@ -159,7 +161,8 @@ export default function CommandPalette() {
                 {students.map((s) => (
                   <Command.Item
                     key={s.id}
-                    value={s.label}
+                    value={`${s.label} ${s.id}`}
+                    keywords={[query]}
                     onSelect={() => {
                       router.push(s.href);
                       setOpen(false);

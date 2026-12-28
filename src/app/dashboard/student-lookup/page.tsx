@@ -10,6 +10,7 @@ import { RollCallPhoto } from "@/components/attendance/RollCallPhoto";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
 import { Button } from "@/components/ui/index";
+import { matchesStudent, withStudentSearch } from "@/lib/students/name-search";
 
 export default function StudentLookupPage() {
   const { school, isDemo } = useAuth();
@@ -31,16 +32,7 @@ export default function StudentLookupPage() {
       }
 
       if (isDemo) {
-        const normalizedQuery = q.trim().toLowerCase();
-        const demoResults = DEMO_STUDENTS.filter((student) => {
-          const fullName = `${student.first_name} ${student.last_name}`.toLowerCase();
-          return (
-            fullName.includes(normalizedQuery) ||
-            student.first_name.toLowerCase().includes(normalizedQuery) ||
-            student.last_name.toLowerCase().includes(normalizedQuery) ||
-            student.student_number.toLowerCase().includes(normalizedQuery)
-          );
-        })
+        const demoResults = DEMO_STUDENTS.filter((student) => matchesStudent(student, q))
           .slice(0, 20)
           .map((student) => ({
             id: student.id,
@@ -61,14 +53,15 @@ export default function StudentLookupPage() {
       }
 
       setLoading(true);
-      const { data, error } = await supabase
-        .from("students")
-        .select(
-          "id, first_name, last_name, student_number, gender, photo_url, classes(name), parent_phone, parent_name, opening_balance",
-        )
-        .eq("school_id", school.id)
-        .or(`first_name.ilike.%${q}%,last_name.ilike.%${q}%,student_number.ilike.%${q}%`)
-        .limit(20);
+      const { data, error } = await withStudentSearch(
+        supabase
+          .from("students")
+          .select(
+            "id, first_name, last_name, student_number, gender, photo_url, classes(name), parent_phone, parent_name, opening_balance",
+          )
+          .eq("school_id", school.id),
+        q,
+      ).limit(20);
       if (error) {
         toast.error("Search failed");
         setStudents([]);

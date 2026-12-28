@@ -1438,7 +1438,7 @@ function DirectoryTab({
   };
 
   const printStaffIDCard = (member: StaffMember) => {
-    const printWindow = window.open("", "_blank", "width=420,height=320,noopener,noreferrer");
+    const printWindow = window.open("", "_blank", "width=420,height=320");
 
     if (!printWindow) {
       toast.error("Unable to open print window. Please allow pop-ups and try again.");

@@ -14,6 +14,7 @@ import { DEMO_STUDENTS } from "@/lib/demo-data";
 import { logger } from "@/lib/logger";
 import { Button } from "@/components/ui/index";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { matchesStudent, withStudentSearch } from "@/lib/students/name-search";
 
 export default function AdmissionPackagePage() {
   const { school, isDemo } = useAuth();
@@ -103,22 +104,19 @@ export default function AdmissionPackagePage() {
         return;
       }
       if (isDemo) {
-        const filtered = DEMO_STUDENTS.filter(
-          (s) =>
-            `${s.first_name} ${s.last_name}`.toLowerCase().includes(term.toLowerCase()) ||
-            (s.student_number || "").toLowerCase().includes(term.toLowerCase()),
-        );
+        const filtered = DEMO_STUDENTS.filter((s) => matchesStudent(s, term));
         setSearchResults(filtered.slice(0, 5));
         return;
       }
       if (!school?.id) return;
       setSearchLoading(true);
-      const { data, error } = await supabase
-        .from("students")
-        .select("id, first_name, last_name, student_number, classes(name, stream)")
-        .eq("school_id", school.id)
-        .or(`first_name.ilike.%${term}%,last_name.ilike.%${term}%,student_number.ilike.%${term}%`)
-        .limit(5);
+      const { data, error } = await withStudentSearch(
+        supabase
+          .from("students")
+          .select("id, first_name, last_name, student_number, classes(name, stream)")
+          .eq("school_id", school.id),
+        term,
+      ).limit(5);
       if (error) {
         logger.error("Admission search failed", error);
         setSearchResults([]);
@@ -277,10 +275,14 @@ export default function AdmissionPackagePage() {
                 <h3 className="font-bold text-[var(--t1)] mb-3 uppercase tracking-widest text-xs">Customise Letter</h3>
                 <div className="space-y-3">
                   <div>
-                    <label className="text-xs font-bold uppercase text-[var(--t3)] mb-1 block" htmlFor="admission-fee-ugx">
+                    <label
+                      className="text-xs font-bold uppercase text-[var(--t3)] mb-1 block"
+                      htmlFor="admission-fee-ugx"
+                    >
                       Admission Fee (UGX)
                     </label>
-                    <input id="admission-fee-ugx"
+                    <input
+                      id="admission-fee-ugx"
                       type="text"
                       value={letterConfig.admissionFee}
                       onChange={(e) => setLetterConfig((p) => ({ ...p, admissionFee: e.target.value }))}
@@ -289,8 +291,11 @@ export default function AdmissionPackagePage() {
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-bold uppercase text-[var(--t3)] mb-1 block" htmlFor="term-start">Term Start</label>
-                    <input id="term-start"
+                    <label className="text-xs font-bold uppercase text-[var(--t3)] mb-1 block" htmlFor="term-start">
+                      Term Start
+                    </label>
+                    <input
+                      id="term-start"
                       type="text"
                       value={letterConfig.termStart}
                       onChange={(e) => setLetterConfig((p) => ({ ...p, termStart: e.target.value }))}
@@ -299,8 +304,11 @@ export default function AdmissionPackagePage() {
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-bold uppercase text-[var(--t3)] mb-1 block" htmlFor="requirements">Requirements</label>
-                    <textarea id="requirements"
+                    <label className="text-xs font-bold uppercase text-[var(--t3)] mb-1 block" htmlFor="requirements">
+                      Requirements
+                    </label>
+                    <textarea
+                      id="requirements"
                       value={letterConfig.requirements}
                       onChange={(e) => setLetterConfig((p) => ({ ...p, requirements: e.target.value }))}
                       className="input text-sm"
