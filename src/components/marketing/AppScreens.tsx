@@ -1,6 +1,8 @@
+"use client";
+
 /**
- * Phones for the landing page: a photographed hand holding the fees screen, a
- * parent's lock screen and a staff member's home screen.
+ * Phones for the landing page: a photographed hand holding four app screens you
+ * can swipe through, a parent's lock screen and a staff member's home screen.
  *
  * The screens are drawn so they stay sharp at any size. They show only things
  * the app does, for one made-up school: UGX 15,750,000 billed, 10,325,000
@@ -11,6 +13,7 @@
  */
 
 import Image from "next/image";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { MaterialIcon } from "@/components/marketing/MaterialIcon";
 
 /** An app icon at a size that scales with its phone. */
@@ -79,6 +82,37 @@ const tabs = [
   ["menu", "More"],
 ] as const;
 
+function AppHeader({ title, detail }: { title: string; detail: string }) {
+  return (
+    <div className="px-[6cqw] pb-[4cqw] pt-[2cqw]">
+      <p className="font-['Sora'] text-[8.5cqw] font-semibold leading-none">{title}</p>
+      <p className="mt-[1.5cqw] text-[4.4cqw] text-slate-500">{detail}</p>
+    </div>
+  );
+}
+
+function AppFooter({ action, icon, tab }: { action: string; icon: string; tab: string }) {
+  return (
+    <>
+      <div className="mx-[5cqw] mt-auto flex items-center justify-center gap-[2cqw] rounded-[1.5cqw] bg-[#005ce6] py-[3.8cqw] text-[4.8cqw] font-bold text-white">
+        <Glyph name={icon} size={5.5} />
+        {action}
+      </div>
+      <div className="mt-[3cqw] flex justify-around border-t border-slate-200 pb-[5cqw] pt-[2.5cqw]">
+        {tabs.map(([glyph, label]) => (
+          <span
+            key={label}
+            className={`flex flex-col items-center text-[3.4cqw] font-semibold ${label === tab ? "text-[#005ce6]" : "text-slate-400"}`}
+          >
+            <Glyph name={glyph} size={6.5} />
+            {label}
+          </span>
+        ))}
+      </div>
+    </>
+  );
+}
+
 function FeesApp() {
   return (
     <div className="flex h-full flex-col bg-white text-left text-slate-900">
@@ -115,39 +149,181 @@ function FeesApp() {
           <span className="text-[4.6cqw] font-bold tabular-nums text-[#b91c1c]">{amount}</span>
         </div>
       ))}
-      <div className="mx-[5cqw] mt-auto flex items-center justify-center gap-[2cqw] rounded-[1.5cqw] bg-[#005ce6] py-[3.8cqw] text-[4.8cqw] font-bold text-white">
-        <Glyph name="chat" size={5.5} />
-        Send SMS reminder
-      </div>
-      <div className="mt-[3cqw] flex justify-around border-t border-slate-200 pb-[5cqw] pt-[2.5cqw]">
-        {tabs.map(([icon, label]) => (
-          <span
-            key={label}
-            className={`flex flex-col items-center text-[3.4cqw] font-semibold ${label === "Fees" ? "text-[#005ce6]" : "text-slate-400"}`}
-          >
-            <Glyph name={icon} size={6.5} />
-            {label}
-          </span>
-        ))}
-      </div>
+      <AppFooter action="Send SMS reminder" icon="chat" tab="Fees" />
     </div>
   );
 }
 
+const register = [
+  ["Amina Nabirye", "Present"],
+  ["Brian Okello", "Present"],
+  ["Catherine Achan", "Absent"],
+  ["Daniel Mugisha", "Present"],
+  ["Winnie Ayebare", "Late"],
+] as const;
+
+// Inline colours: the dark theme dims red utility backgrounds until "Absent" is hard to see.
+const marks = { Present: "#0045ad", Absent: "#c62828", Late: "#b45309", Excused: "#475569" };
+
+function AttendanceApp() {
+  return (
+    <div className="flex h-full flex-col bg-white text-left text-slate-900">
+      <StatusBar time="8:02" />
+      <AppHeader title="Attendance" detail="P.7 · Green Hill School" />
+      {register.map(([name, mark]) => (
+        <div key={name} className="mx-[6cqw] border-t border-slate-200 py-[3cqw]">
+          <p className="text-[4.6cqw] font-semibold">{name}</p>
+          {/* Flex, not grid: the app stacks grid columns on narrow screens. */}
+          <div className="mt-[2cqw] flex border border-slate-200 text-center text-[3.6cqw]">
+            {(["Present", "Absent", "Late", "Excused"] as const).map((option) => (
+              <span
+                key={option}
+                className={`flex-1 py-[2cqw] ${option === mark ? "font-bold text-[#fff]" : "text-slate-600"}`}
+                style={option === mark ? { backgroundColor: marks[option] } : undefined}
+              >
+                {option}
+              </span>
+            ))}
+          </div>
+        </div>
+      ))}
+      <AppFooter action="Save register" icon="save" tab="Pupils" />
+    </div>
+  );
+}
+
+const subjects = [
+  ["English", "84", "D2"],
+  ["Mathematics", "76", "C3"],
+  ["Science", "91", "D1"],
+  ["Social Studies", "68", "C4"],
+] as const;
+
+function ReportApp() {
+  return (
+    <div className="flex h-full flex-col bg-white text-left text-slate-900">
+      <StatusBar time="16:20" />
+      <AppHeader title="Report card" detail="Amina Nabirye · P.7 · Term 3" />
+      <div className="mx-[6cqw] flex border-b border-slate-900 pb-[2cqw] text-[3.8cqw] font-bold text-slate-500">
+        <span className="flex-1">Subject</span>
+        <span className="w-[16cqw] text-right">Mark</span>
+        <span className="w-[16cqw] text-right">Grade</span>
+      </div>
+      {subjects.map(([subject, mark, grade]) => (
+        <div key={subject} className="mx-[6cqw] flex border-b border-slate-100 py-[4.5cqw] text-[4.8cqw]">
+          <span className="flex-1 font-semibold">{subject}</span>
+          <span className="w-[16cqw] text-right tabular-nums">{mark}</span>
+          <span className="w-[16cqw] text-right font-bold">{grade}</span>
+        </div>
+      ))}
+      <div className="mx-[6cqw] mt-[6cqw] grid grid-cols-2">
+        <span>
+          <span className="block text-[4.2cqw] text-slate-500">Aggregates</span>
+          <span className="block font-['Sora'] text-[13cqw] font-bold leading-tight">10</span>
+        </span>
+        <span>
+          <span className="block text-[4.2cqw] text-slate-500">Division</span>
+          <span className="block font-['Sora'] text-[13cqw] font-bold leading-tight text-[#005ce6]">1</span>
+        </span>
+      </div>
+      <AppFooter action="Print report card" icon="print" tab="Pupils" />
+    </div>
+  );
+}
+
+function MessagesApp() {
+  return (
+    <div className="flex h-full flex-col bg-white text-left text-slate-900">
+      <StatusBar time="9:30" />
+      <AppHeader title="Send SMS" detail="Fees reminder · Term 3" />
+      <div className="mx-[6cqw] flex items-baseline justify-between border-y border-slate-200 py-[4cqw]">
+        <span className="text-[4.6cqw]">Parents with a balance</span>
+        <span className="font-['Sora'] text-[9cqw] font-bold tabular-nums">35</span>
+      </div>
+      <p className="px-[6cqw] pb-[2cqw] pt-[5cqw] text-[4.2cqw] text-slate-500">Each parent gets their own figure</p>
+      {owing.slice(0, 3).map(([name, className, amount]) => (
+        <p key={name} className="mx-[6cqw] mb-[3cqw] border border-slate-200 p-[3.5cqw] text-[4.2cqw] leading-snug">
+          Green Hill School: fees reminder for {name.split(" ")[0]}, {className}. Balance UGX {amount}.
+        </p>
+      ))}
+      <AppFooter action="Send 35 messages" icon="chat" tab="More" />
+    </div>
+  );
+}
+
+const screens = [
+  { name: "Fees", label: "Fees: UGX 10,325,000 collected and 35 pupils still owing", App: FeesApp },
+  { name: "Attendance", label: "Attendance: the P.7 register marked on a phone", App: AttendanceApp },
+  { name: "Reports", label: "Report card: marks, grades, aggregates 10, division 1", App: ReportApp },
+  { name: "SMS", label: "SMS: a fees reminder to 35 parents, each with their own balance", App: MessagesApp },
+];
+
 /**
  * The photograph has a transparent screen, so the app sits behind it. The four
  * percentages are where that opening is inside the picture.
+ *
+ * The screens scroll sideways, so a finger swipes them with no script. They also
+ * move on by themselves until the visitor touches the phone or picks one.
  */
-export function HandPhone({ label, className = "" }: { label: string; className?: string }) {
+export function HandPhone({ className = "" }: { className?: string }) {
+  const track = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState(0);
+  const [auto, setAuto] = useState(true);
+
+  const show = useCallback((index: number) => {
+    const element = track.current;
+    element?.scrollTo?.({ left: index * element.clientWidth, behavior: "smooth" });
+    setActive(index);
+  }, []);
+
+  useEffect(() => {
+    if (!auto || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = setTimeout(() => show((active + 1) % screens.length), 4000);
+    return () => clearTimeout(timer);
+  }, [active, auto, show]);
+
   return (
-    <div role="img" aria-label={label} className={`aspect-[1344/1920] ${className}`}>
+    <div className={`aspect-[1344/1920] ${className}`}>
       <div
+        ref={track}
         data-device
-        className="absolute left-[31.8%] top-[9.3%] h-[58.4%] w-[37.4%] overflow-hidden rounded-[9%/4%] [container-type:inline-size]"
+        role="group"
+        aria-roledescription="carousel"
+        aria-label="App screens. Swipe to see more."
+        onPointerDown={() => setAuto(false)}
+        onWheel={() => setAuto(false)}
+        onClick={() => show((active + 1) % screens.length)}
+        onScroll={(event) => {
+          const { scrollLeft, clientWidth } = event.currentTarget;
+          if (!auto && clientWidth) setActive(Math.round(scrollLeft / clientWidth));
+        }}
+        className="absolute left-[31.8%] top-[9.3%] flex h-[58.4%] w-[37.4%] cursor-pointer snap-x snap-mandatory overflow-x-auto overscroll-x-contain rounded-[9%/4%] [container-type:inline-size] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        <FeesApp />
+        {screens.map(({ name, label, App }) => (
+          <div key={name} role="img" aria-label={label} className="h-full w-full shrink-0 snap-center">
+            <App />
+          </div>
+        ))}
       </div>
       <Image src="/landing/hand.webp" alt="" fill sizes="600px" unoptimized priority className="pointer-events-none" />
+      <div className="absolute left-[50.5%] top-[70.3%] z-10 flex -translate-x-1/2 rounded-sm bg-[#0b1220] px-1">
+        {screens.map(({ name }, index) => (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={active === index}
+            onClick={() => {
+              setAuto(false);
+              show(index);
+            }}
+            className={`min-h-0 whitespace-nowrap border-b-2 px-3 py-2 text-[13px] font-semibold ${
+              active === index ? "border-[#fff] text-[#fff]" : "border-transparent text-white/60 hover:text-[#fff]"
+            }`}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -243,7 +419,7 @@ export function HomeScreenPhone() {
         </span>
         <span className="h-[10cqw] w-[10cqw] rounded-full bg-[#f2b705]" />
       </div>
-      <div className="mt-[6cqw] grid grid-cols-4 gap-x-[2cqw] gap-y-[5cqw] px-[5cqw] text-center">
+      <div className="mt-[6cqw] flex flex-wrap gap-y-[5cqw] px-[5cqw] text-center [&>span]:w-1/4">
         <span className="text-[3.5cqw] font-bold">
           <Image
             src="/icons/icon-192x192.png"

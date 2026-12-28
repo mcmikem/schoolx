@@ -143,7 +143,7 @@ export default function HomePage() {
 
         {/* Hero */}
         <section className="bg-[#005ce6]">
-          <div className="relative mx-auto flex max-w-6xl flex-col overflow-hidden text-white lg:block lg:h-[680px]">
+          <div className="relative mx-auto flex max-w-6xl flex-col overflow-clip text-white lg:block lg:h-[680px]">
             <p
               className="pointer-events-none order-2 mt-6 select-none text-center font-['Sora'] text-[13.5vw] font-bold leading-none tracking-[-0.04em] text-white/[0.18] lg:absolute lg:inset-x-0 lg:top-6 lg:mt-0 lg:text-[min(12.5vw,160px)]"
               aria-hidden="true"
@@ -152,11 +152,8 @@ export default function HomePage() {
             </p>
 
             {/* The sleeve runs off the bottom edge of the panel, so the hand never floats. */}
-            <div className="relative z-10 order-3 -mt-[9vw] h-[440px] overflow-hidden sm:h-[560px] lg:absolute lg:inset-0 lg:mt-0 lg:h-auto">
-              <HandPhone
-                label="A hand holding a phone that shows UGX 10,325,000 collected and 35 pupils still owing"
-                className="absolute left-1/2 top-0 h-[600px] -translate-x-1/2 sm:h-[760px] lg:left-[53%] lg:top-[-4px] lg:h-[850px]"
-              />
+            <div className="relative z-10 order-3 -mt-[9vw] h-[490px] overflow-clip sm:h-[600px] lg:absolute lg:inset-0 lg:mt-0 lg:h-auto">
+              <HandPhone className="absolute left-1/2 top-0 h-[600px] -translate-x-1/2 sm:h-[760px] lg:left-[53%] lg:top-[-4px] lg:h-[850px]" />
             </div>
 
             <h1
