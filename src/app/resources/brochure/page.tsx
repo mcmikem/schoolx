@@ -144,10 +144,7 @@ export default function BrochurePage() {
             </div>
             <div className="card">
               <h4>Exams, Grades & Report Cards</h4>
-              <p>
-                CA and exam entry. Automated grade calculation. NCDC-compliant report cards. UNEB candidate
-                registration.
-              </p>
+              <p>CA and exam entry. Automated grade calculation. NCDC-compliant report cards. UNEB candidate lists.</p>
             </div>
             <div className="card">
               <h4>Fee Collection & Mobile Money</h4>
@@ -297,19 +294,13 @@ export default function BrochurePage() {
                 <td>✓</td>
               </tr>
               <tr>
-                <td>UNEB registration</td>
+                <td>UNEB candidate lists</td>
                 <td>✗</td>
                 <td className="featured">✗</td>
                 <td>✓</td>
               </tr>
               <tr>
                 <td>Full payroll</td>
-                <td>✗</td>
-                <td className="featured">✗</td>
-                <td>✓</td>
-              </tr>
-              <tr>
-                <td>AI insights & DNA analysis</td>
                 <td>✗</td>
                 <td className="featured">✗</td>
                 <td>✓</td>

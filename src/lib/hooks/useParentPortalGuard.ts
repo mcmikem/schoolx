@@ -5,12 +5,14 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { canUseModule, DEFAULT_FEATURE_STAGE, FeatureStage } from "@/lib/featureStages";
 import { hasAnyRole } from "@/lib/roles";
+import { planNeededFor } from "@/lib/billing/plan-access";
 
 export function useParentPortalGuard() {
   const { user, school, authInitialized, isDemo } = useAuth();
   const router = useRouter();
   const featureStage = (school?.feature_stage as FeatureStage) || DEFAULT_FEATURE_STAGE;
-  const parentPortalEnabled = isDemo || canUseModule(featureStage, "parent_portal");
+  const planBlocks = Boolean(planNeededFor(school, "/parent-portal"));
+  const parentPortalEnabled = isDemo || (canUseModule(featureStage, "parent_portal") && !planBlocks);
 
   /**
    * Does this person hold the parent hat?

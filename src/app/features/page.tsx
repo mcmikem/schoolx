@@ -51,8 +51,8 @@ const featureGroups = [
       "CA, mid-term & end-of-term exam entry",
       "Automated grade calculation",
       "NCDC-compliant report cards",
-      "UNEB candidate registration",
-      "MoES exports & board reports",
+      "UNEB candidate lists",
+      "Headcount sheets and board reports",
     ],
   },
   {

@@ -15,6 +15,7 @@ import { getNavigationForRoles } from "@/lib/navigation";
 import { type RoleRouteOverrides, resolveRouteAccess, useRoleRouteOverrides } from "@/lib/role-access-overrides";
 import { type UserRole } from "@/lib/roles";
 import { useSyncStatus } from "@/lib/useSyncStatus";
+import { planNeededFor } from "@/lib/billing/plan-access";
 
 const CollapsibleSidebar = dynamic(() => import("@/components/CollapsibleSidebar"), { loading: () => null });
 const ContactSupport = dynamic(() => import("@/components/ContactSupport"), { loading: () => null });
@@ -175,7 +176,9 @@ export default function SidebarShell({ onNavigate }: { onNavigate?: () => void }
     billingMode,
     entitledModules,
     hidden,
-  );
+  )
+    .map((group) => ({ ...group, items: group.items.filter((item) => !planNeededFor(school, item.href)) }))
+    .filter((group) => group.items.length > 0);
 
   const schoolName = school?.name || "My School";
 

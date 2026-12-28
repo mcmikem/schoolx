@@ -12,6 +12,7 @@ import {
 import { createManagedUserAccount, createSupabaseAdminClient } from "@/lib/server/user-provisioning";
 import { logger } from "@/lib/logger";
 import { PASSWORD_POLICY_MESSAGE } from "@/lib/password-policy";
+import { officeLoginLimit, UNCOUNTED_LOGIN_ROLES } from "@/lib/billing/plan-access";
 
 const VALID_ROLES = [
   "school_admin",
@@ -152,6 +153,30 @@ export async function POST(request: NextRequest) {
     }
 
     const supabaseAdmin = createSupabaseAdminClient();
+
+    if (!UNCOUNTED_LOGIN_ROLES.includes(role)) {
+      const { data: school } = await supabaseAdmin
+        .from("schools")
+        .select("subscription_plan, subscription_status, billing_mode, is_tester")
+        .eq("id", scope.schoolId)
+        .maybeSingle();
+      const limit = officeLoginLimit(school);
+      if (limit !== null) {
+        const { count } = await supabaseAdmin
+          .from("users")
+          .select("id", { count: "exact", head: true })
+          .eq("school_id", scope.schoolId)
+          .not("role", "in", `(${UNCOUNTED_LOGIN_ROLES.join(",")})`)
+          .neq("is_active", false);
+        if ((count ?? 0) >= limit) {
+          return apiError(
+            `Your plan includes ${limit} office logins and all are in use. Upgrade to add more. Teachers are not counted.`,
+            403,
+          );
+        }
+      }
+    }
+
     const account = await createManagedUserAccount({
       supabaseAdmin,
       fullName,

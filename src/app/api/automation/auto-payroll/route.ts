@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
     const subCheck = await requireActiveSubscription({
       supabase,
       schoolId: school.schoolId,
-      requiredPlan: "growth",
+      requiredPlan: "enterprise",
     });
     if (!subCheck.ok) return subCheck.response;
 

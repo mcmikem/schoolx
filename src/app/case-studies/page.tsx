@@ -48,9 +48,9 @@ const caseStudies = [
     type: "Secondary, Boarding",
     scenario: true,
     quote:
-      "Illustrative scenario: UNEB registration and large end-of-term batches move from days of manual data entry to a short automated run.",
+      "Illustrative scenario: UNEB candidate lists and large end-of-term batches come from records already in the system instead of being typed again.",
     results: [
-      "UNEB registration prepared in a single session instead of days",
+      "UNEB candidate list prepared from pupil records",
       "Report cards generated in bulk and aligned with current standards",
       "Dormitory and house attendance tracked centrally",
     ],

@@ -11,6 +11,7 @@ import { requireActiveSubscription } from "@/lib/subscription-guard";
 import { sendToParent } from "@/lib/messaging-server";
 import { renderSmsTemplate } from "@/lib/sms-template";
 import { logger } from "@/lib/logger";
+import { automaticRemindersAllowed } from "@/lib/billing/plan-access";
 
 // Auto Fee Reminder SMS Scheduler
 // Automatically sends SMS reminders to parents with outstanding fees
@@ -62,6 +63,12 @@ export async function POST(request: NextRequest) {
       requiredPlan: "starter",
     });
     if (!subCheck.ok) return subCheck.response;
+    if (!automaticRemindersAllowed(subCheck.school)) {
+      return NextResponse.json(
+        { success: false, error: "Automatic fee reminders are part of the Growth plan." },
+        { status: 403 },
+      );
+    }
 
     // Default triggers (days overdue)
     const reminderTriggers = triggers || [

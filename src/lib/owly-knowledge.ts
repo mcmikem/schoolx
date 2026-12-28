@@ -391,9 +391,9 @@ export const KNOWLEDGE: OwlyEntry[] = [
     where: "**Settings → Billing & Plans**",
     facts: [
       "**Free Trial** — up to 100 students",
-      "**Starter** — UGX 2,000/student/term (≤ 200 students)",
-      "**Growth** — UGX 3,500 (≤ 500; parent portal, dorm, library, budget)",
-      "**Enterprise** — UGX 5,500 (unlimited; UNEB, MoES, payroll, automation, audit)",
+      "**Starter** — UGX 2,000/student/term (≤ 200 students; fees, attendance, report cards; 3 office logins; 100 SMS a term)",
+      "**Growth** — UGX 3,500 (any size; adds parent portal, budget, expenses, timetable; 10 office logins; 500 SMS a term)",
+      "**Enterprise** — UGX 5,500 (adds boarding, transport, library, health, payroll, staff leave, UNEB candidate lists and headcount sheets; 2,000 SMS a term)",
       "Pay with **MTN MoMo** or **Airtel Money** — you get a phone prompt to enter your PIN",
       "After expiry you get a **14-day grace period**",
     ],

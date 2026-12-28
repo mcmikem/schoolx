@@ -1,5 +1,6 @@
 import { logger } from "@/lib/logger";
 import { supabaseClientOptions } from "@/lib/supabase-client";
+import { smsTermLimit, termMonths } from "@/lib/billing/plan-access";
 
 export interface AfricasTalkingSMSResult {
   success: boolean;
@@ -61,7 +62,7 @@ export async function sendAfricasTalkingSMS(
   if (schoolId) {
     const quota = await checkSmsQuota(schoolId, 1);
     if (!quota.allowed) {
-      const error = `SMS quota exceeded: ${quota.used}/${quota.limit} used this month`;
+      const error = `SMS quota exceeded: ${quota.used}/${quota.limit} used`;
       logger.error(`[SMS] ${error}`);
       return { success: false, error };
     }
@@ -238,6 +239,24 @@ export async function checkSmsQuota(
     const now = new Date();
     const month = now.toLocaleString("en-US", { month: "short" }).toLowerCase();
     const year = now.getFullYear();
+
+    const { data: school } = await supabase
+      .from("schools")
+      .select("subscription_plan, subscription_status, billing_mode, is_tester")
+      .eq("id", schoolId)
+      .maybeSingle();
+    const termLimit = smsTermLimit(school);
+    if (termLimit !== null) {
+      const { data: rows } = await supabase
+        .from("sms_usage")
+        .select("sent_count")
+        .eq("school_id", schoolId)
+        .eq("year", year)
+        .in("month", termMonths(now));
+      const used = (rows ?? []).reduce((sum, row) => sum + (row.sent_count || 0), 0);
+      const remaining = Math.max(0, termLimit - used);
+      return { allowed: remaining >= requestedCount, remaining, limit: termLimit, used };
+    }
 
     let { data: quota } = await supabase.from("sms_quota").select("*").eq("school_id", schoolId).maybeSingle();
 

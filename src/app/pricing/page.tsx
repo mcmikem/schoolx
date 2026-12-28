@@ -196,7 +196,7 @@ export default function PricingPage() {
                       ["White-label option", "✓", "✗", "✗", "✗"],
                       ["Parent portal", "✓", "✓", "✓", "✗"],
                       ["Offline mode", "~", "✓", "✗", "✓"],
-                      ["UNEB registration", "✓", "~", "✗", "✗"],
+                      ["UNEB candidate lists", "✓", "~", "✗", "✗"],
                       ["Full payroll", "✓", "✓", "✓", "~"],
                     ].map((row, i) => (
                       <tr key={i} className="border-b border-[var(--border)] hover:bg-[var(--surface-container-low)]">

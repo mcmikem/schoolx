@@ -9,7 +9,7 @@ describe("Subscription - Plan Features", () => {
     });
 
     test("growth has moderate features", () => {
-      expect(PLANS.growth.maxStudents).toBe(500);
+      expect(PLANS.growth.maxStudents).toBe(999999);
       expect(PLANS.growth.parentPortal).toBe(true);
       expect(PLANS.growth.syllabus).toBe(true);
     });
@@ -67,7 +67,7 @@ describe("Subscription - Feature Access", () => {
 describe("Subscription - getFeatureLimit", () => {
   test("returns student limits per plan", () => {
     expect(getFeatureLimit("starter", "maxStudents")).toBe(200);
-    expect(getFeatureLimit("growth", "maxStudents")).toBe(500);
+    expect(getFeatureLimit("growth", "maxStudents")).toBe(999999);
     expect(getFeatureLimit("enterprise", "maxStudents")).toBe(999999);
   });
 });

@@ -33,20 +33,23 @@ const jobs = [
 
 // Prices come from `plans`; these are the pupil numbers the examples use.
 const planColumns: Record<string, { fits: string; example: string }> = {
-  Starter: { fits: "Under 200 pupils", example: "150 pupils: 210,000" },
-  Growth: { fits: "200 to 500", example: "300 pupils: 735,000" },
-  Enterprise: { fits: "Over 500", example: "700 pupils: 2,695,000" },
+  Starter: { fits: "Run the office. Up to 200 pupils", example: "150 pupils: 210,000" },
+  Growth: { fits: "Keep parents paying", example: "300 pupils: 735,000" },
+  Enterprise: { fits: "Run the whole school", example: "700 pupils: 2,695,000" },
 };
 
-// [what you get, first plan that includes it]
-const included: Array<[string, number]> = [
-  ["Fees and balances", 0],
-  ["Attendance", 0],
-  ["Marks and report cards", 0],
-  ["Parent portal and bulk SMS", 1],
-  ["Timetable, library, dorm, transport", 1],
-  ["UNEB registration and MoES exports", 2],
-  ["Payroll and staff leave", 2],
+// [what you get, what Starter, Growth and Enterprise each give: true, false or an amount]
+const included: Array<[string, Array<boolean | string>]> = [
+  ["Fees, receipts, attendance, report cards", [true, true, true]],
+  ["Office logins (teachers unlimited)", ["3", "10", "Unlimited"]],
+  ["SMS each term", ["100", "500", "2,000"]],
+  ["Parent portal", [false, true, true]],
+  ["Expenses and budget", [false, true, true]],
+  ["Timetable and class performance", [false, true, true]],
+  ["Boarding, transport, library, health", [false, false, true]],
+  ["Payroll and staff leave", [false, false, true]],
+  ["UNEB candidate lists, headcount sheets", [false, false, true]],
+  ["Setup help", ["WhatsApp", "Phone", "Visit and training"]],
 ];
 
 const questions = [
@@ -290,7 +293,7 @@ export default function HomePage() {
                       <span className="block text-[11px] text-[var(--t3)] sm:text-sm">
                         {planColumns[plan.name].fits}
                       </span>
-                      <span className="mt-2 block whitespace-nowrap font-['Sora'] text-[13px] font-semibold sm:text-2xl">
+                      <span className="mt-2 block whitespace-nowrap font-['Sora'] text-[11.5px] font-semibold min-[420px]:text-[13px] sm:text-2xl">
                         {plan.price}
                       </span>
                     </th>
@@ -298,7 +301,7 @@ export default function HomePage() {
                 </tr>
               </thead>
               <tbody>
-                {included.map(([label, from]) => (
+                {included.map(([label, values]) => (
                   <tr key={label} className="border-b border-[var(--border)]">
                     <th scope="row" className="py-3 pr-2 font-normal">
                       {label}
@@ -308,16 +311,18 @@ export default function HomePage() {
                         key={plan.name}
                         className={`px-1 py-3 sm:px-3 ${plan.featured ? "bg-[var(--primary-50)]" : ""}`}
                       >
-                        {column >= from ? (
+                        {values[column] === true ? (
                           <>
                             <MaterialIcon icon="check" className="text-[20px] text-[var(--primary)]" />
                             <span className="sr-only">Included</span>
                           </>
-                        ) : (
+                        ) : values[column] === false ? (
                           <span className="text-[var(--t3)]">
                             <span aria-hidden="true">–</span>
                             <span className="sr-only">Not included</span>
                           </span>
+                        ) : (
+                          <span className="font-semibold">{values[column]}</span>
                         )}
                       </td>
                     ))}

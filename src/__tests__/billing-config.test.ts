@@ -18,9 +18,9 @@ import {
 const DAY = 24 * 60 * 60 * 1000;
 
 describe("billing config — plan definitions", () => {
-  test("starter allows 200 students; growth 500; enterprise unlimited", () => {
+  test("starter allows 200 students; growth and enterprise take any number", () => {
     expect(PLANS_CONFIG.starter.maxStudents).toBe(200);
-    expect(PLANS_CONFIG.growth.maxStudents).toBe(500);
+    expect(PLANS_CONFIG.growth.maxStudents).toBe(-1);
     expect(PLANS_CONFIG.enterprise.maxStudents).toBe(-1);
   });
 

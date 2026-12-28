@@ -19,6 +19,7 @@ import { useModuleAccess } from "@/lib/hooks/useModuleAccess";
 import { deepFreeze } from "@/lib/deep-freeze";
 import { resolveRouteAccess, useRoleRouteOverrides } from "@/lib/role-access-overrides";
 import { canOpenSettingsPage } from "@/lib/role-tab-access";
+import { planNeededFor } from "@/lib/billing/plan-access";
 
 const roleBasedRoutes: Record<string, keyof RolePermissions> = deepFreeze({
   "/dashboard/students": "students",
@@ -259,6 +260,11 @@ export function useAccessControl() {
     // Module gate: defer until the billing context is loaded (or failed — in
     // either case fall back to legacy feature-stage logic). The proxy is the
     // authoritative server-side gate; this only shapes UX.
+    const neededPlan = planNeededFor(school, pathname);
+    if (neededPlan) {
+      router.replace(`/dashboard/no-access?reason=plan&plan=${neededPlan}`);
+      return;
+    }
     // eslint-disable-next-line @typescript-eslint/no-use-before-define
     const moduleKey = getRequiredModuleForPath(pathname);
     if (!accessLoaded) {
@@ -288,7 +294,7 @@ export function useAccessControl() {
       return;
     }
     safeSessionStorage.removeItem("lastDeniedPath");
-  }, [user, pathname, toast, featureStage, router, overrides, accessLoaded, canAccessPath]);
+  }, [user, pathname, toast, featureStage, router, overrides, accessLoaded, canAccessPath, school]);
 }
 
 export function useDashboardNotifications() {

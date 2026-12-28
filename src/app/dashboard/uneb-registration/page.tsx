@@ -28,6 +28,7 @@ interface Candidate {
     first_name: string;
     last_name: string;
     gender: string;
+    date_of_birth?: string | null;
     classes: { name: string };
   };
 }
@@ -57,7 +58,7 @@ export default function UNEBRegistrationPage() {
     setLoading(true);
     const { data } = await supabase
       .from("uneb_candidates")
-      .select("*, students(first_name, last_name, gender, classes(name))")
+      .select("*, students(first_name, last_name, gender, date_of_birth, classes(name))")
       .eq("school_id", school?.id)
       .order("created_at", { ascending: false });
     setCandidates(data || []);
@@ -154,15 +155,18 @@ export default function UNEBRegistrationPage() {
       i + 1,
       c.index_number || "PENDING",
       c.students ? `${c.students.last_name} ${c.students.first_name}` : "",
-      c.students?.gender === "male" ? "M" : "F",
-      "", // DOB - would need to fetch from student record
+      c.students?.gender ?? "",
+      c.students?.date_of_birth ?? "",
       school?.name || "",
-      (school as any)?.uneab_center_number || "",
+      (school as any)?.uneb_center_number || (school as any)?.uneab_center_number || "",
       c.fees_paid ? "YES" : "NO",
       unebFees[selectedExam],
     ]);
 
-    const csv = [headers, ...rows].map((row) => row.join(",")).join("\n");
+    // Quoted, because school names and pupil names can hold commas.
+    const csv = [headers, ...rows]
+      .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","))
+      .join("\n");
     const blob = new Blob([csv], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -297,8 +301,11 @@ export default function UNEBRegistrationPage() {
 
               <div className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium mb-1 text-[var(--t1)]" htmlFor="exam-type">Exam Type</label>
-                  <select id="exam-type"
+                  <label className="block text-sm font-medium mb-1 text-[var(--t1)]" htmlFor="exam-type">
+                    Exam Type
+                  </label>
+                  <select
+                    id="exam-type"
                     value={selectedExam}
                     onChange={(e) => setSelectedExam(e.target.value as "PLE" | "UCE" | "UACE")}
                     className="w-full px-4 py-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--t1)]"
@@ -310,8 +317,11 @@ export default function UNEBRegistrationPage() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium mb-1 text-[var(--t1)]" htmlFor="select-class">Select Class</label>
-                  <select id="select-class"
+                  <label className="block text-sm font-medium mb-1 text-[var(--t1)]" htmlFor="select-class">
+                    Select Class
+                  </label>
+                  <select
+                    id="select-class"
                     value={selectedClass}
                     onChange={(e) => {
                       setSelectedClass(e.target.value);

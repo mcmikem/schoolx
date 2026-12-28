@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import MaterialIcon from "@/components/MaterialIcon";
 import ContactSupport from "@/components/ContactSupport";
 import { useAuth } from "@/lib/auth-context";
@@ -16,14 +16,27 @@ function formatModuleLabel(moduleName: string): string {
 }
 
 export default function NoAccessPage() {
-  const { user } = useAuth();
+  const { user, refreshSchoolFromAPI } = useAuth();
   const params = useSearchParams();
   const reason = params.get("reason") || "permission";
   const moduleName = params.get("module") || "feature";
   const portal = user?.role === "parent" ? "/parent-portal" : user?.role === "student" ? "/student-portal" : null;
   const canReviewAccess = !portal && canOpenSettingsPage(user?.role);
 
+  const upgrade = reason === "feature" || reason === "plan";
+
+  // The saved copy of the school may predate an upgrade, so fetch the current plan.
+  useEffect(() => {
+    if (reason === "plan") refreshSchoolFromAPI?.()?.catch(() => {});
+  }, [reason, refreshSchoolFromAPI]);
   const summary = useMemo(() => {
+    if (reason === "plan") {
+      const plan = params.get("plan") === "enterprise" ? "Enterprise" : "Growth";
+      return {
+        title: `Part of the ${plan} plan`,
+        message: `This screen opens when your school is on ${plan}. Nothing you have saved is lost.`,
+      };
+    }
     if (reason === "feature") {
       return {
         title: "Upgrade required",
@@ -34,7 +47,7 @@ export default function NoAccessPage() {
       title: "Access restricted",
       message: "Your role does not include this page. Ask your head teacher if you need it.",
     };
-  }, [reason, moduleName]);
+  }, [reason, moduleName, params]);
 
   return (
     <div className="min-h-[calc(100vh-120px)] flex items-center justify-center px-4 py-8">
@@ -55,10 +68,10 @@ export default function NoAccessPage() {
           </Link>
           {canReviewAccess && (
             <Link
-              href={reason === "feature" ? "/dashboard/settings?tab=subscription" : "/dashboard/settings"}
+              href={upgrade ? "/dashboard/settings?tab=subscription" : "/dashboard/settings"}
               className="rounded-xl border border-[var(--border)] px-4 py-2.5 text-sm font-semibold text-[var(--t1)] text-center"
             >
-              {reason === "feature" ? "View Upgrade Options" : "Review My Access"}
+              {upgrade ? "View Upgrade Options" : "Review My Access"}
             </Link>
           )}
         </div>
@@ -67,7 +80,7 @@ export default function NoAccessPage() {
           <ContactSupport
             variant="banner"
             message={
-              reason === "feature"
+              upgrade
                 ? "Need help upgrading your plan or activating a module?"
                 : "Need help resolving access permissions?"
             }

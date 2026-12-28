@@ -25,6 +25,7 @@ import {
 import { createMiddlewareClient } from "@/utils/supabase/middleware";
 import { type NextRequest, NextResponse } from "next/server";
 import { parseDemoSessionCookie } from "@/lib/server/demo-session";
+import { planNeededFor } from "@/lib/billing/plan-access";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
@@ -462,18 +463,28 @@ export async function proxy(request: NextRequest) {
 
   // Enforce module access: modular mode checks entitlements, full_suite checks feature_stage.
   const requiredModule = getRequiredModuleForPath(pathname);
-  if (requiredModule && user?.school_id) {
+  // Plan limits also cover screens that belong to no module, so ask about both.
+  const limitedScreen = planNeededFor({ subscription_plan: "starter", subscription_status: "active" }, pathname);
+  if ((requiredModule || limitedScreen) && user?.school_id) {
     try {
       const { data: schoolBilling, error: billingError } = await supabase
         .from("schools")
-        .select("billing_mode, feature_stage, is_tester, school_size_band")
+        .select("billing_mode, feature_stage, is_tester, school_size_band, subscription_plan, subscription_status")
         .eq("id", user.school_id)
         .maybeSingle();
 
       // If the schema is not available yet, fail open to avoid outages.
       const missingSchema = billingError && ["42P01", "42703"].includes((billingError as { code?: string }).code || "");
 
-      if (!missingSchema && schoolBilling && schoolBilling.is_tester !== true) {
+      const neededPlan = planNeededFor(schoolBilling, pathname);
+      if (neededPlan) {
+        const planUrl = new URL("/dashboard/no-access", request.url);
+        planUrl.searchParams.set("reason", "plan");
+        planUrl.searchParams.set("plan", neededPlan);
+        return NextResponse.redirect(planUrl);
+      }
+
+      if (requiredModule && !missingSchema && schoolBilling && schoolBilling.is_tester !== true) {
         const moduleDef = getModuleDefinition(requiredModule);
         const freeAtThisSize =
           schoolBilling.billing_mode === "modular" &&

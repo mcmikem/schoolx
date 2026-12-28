@@ -25,6 +25,7 @@ interface MoESRow {
   age11: number;
   age12: number;
   ageOver12: number;
+  noBirthDate: number;
 }
 
 export default function MoESExportPage() {
@@ -54,12 +55,13 @@ export default function MoESExportPage() {
 
       const currentYear = new Date().getFullYear();
       const getAge = (dob?: string) => {
-        if (!dob) return 0;
+        if (!dob) return -1; // unknown age, counted in its own column
         return currentYear - new Date(dob).getFullYear();
       };
 
       const allStudents = [...boys, ...girls];
-      const ageUnder6 = allStudents.filter((s) => getAge(s.date_of_birth) < 6).length;
+      const noBirthDate = allStudents.filter((s) => !s.date_of_birth).length;
+      const ageUnder6 = allStudents.filter((s) => s.date_of_birth && getAge(s.date_of_birth) < 6).length;
       const age6 = allStudents.filter((s) => getAge(s.date_of_birth) === 6).length;
       const age7 = allStudents.filter((s) => getAge(s.date_of_birth) === 7).length;
       const age8 = allStudents.filter((s) => getAge(s.date_of_birth) === 8).length;
@@ -83,6 +85,7 @@ export default function MoESExportPage() {
         age11,
         age12,
         ageOver12,
+        noBirthDate,
       };
     });
   }, [classes, students]);
@@ -128,7 +131,22 @@ export default function MoESExportPage() {
         ["Term:", currentTerm],
         ["Date:", new Date().toLocaleDateString()],
         [""],
-        ["CLASS", "BOYS", "GIRLS", "TOTAL", "Under 6", "6", "7", "8", "9", "10", "11", "12", "Over 12"],
+        [
+          "CLASS",
+          "BOYS",
+          "GIRLS",
+          "TOTAL",
+          "Under 6",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12",
+          "Over 12",
+          "No birth date",
+        ],
         ...moesData.map((row) => [
           row.className,
           row.boys,
@@ -143,6 +161,7 @@ export default function MoESExportPage() {
           row.age11,
           row.age12,
           row.ageOver12,
+          row.noBirthDate,
         ]),
         ["TOTAL", totals.boys, totals.girls, totals.total],
       ];
