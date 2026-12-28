@@ -12,6 +12,8 @@ import { logger } from "@/lib/logger";
 import { withTimeout, timeoutFallback } from "@/lib/hooks/utils";
 
 const MGMT_ROLES = ["super_admin", "school_admin", "admin", "headmaster", "dean_of_studies", "secretary"];
+// Teachers enter marks against these, so they may read them; only MGMT_ROLES may change them.
+const VIEW_ROLES = [...MGMT_ROLES, "teacher", "class_teacher"];
 
 export async function GET(request: NextRequest) {
   try {
@@ -20,7 +22,7 @@ export async function GET(request: NextRequest) {
 
     const roleCheck = assertUserRoleOrDeny({
       userRole: auth.context.user.role,
-      allowedRoles: MGMT_ROLES,
+      allowedRoles: VIEW_ROLES,
     });
     if (!roleCheck.ok) return roleCheck.response;
 
@@ -177,7 +179,19 @@ export async function PATCH(request: NextRequest) {
       if (!scope.ok) return scope.response;
     }
 
-    const allowed = ["name", "group_key", "assessment_type", "max_score", "weight", "scale", "rating_key", "reporting_behavior", "is_active", "class_id", "subject_id"];
+    const allowed = [
+      "name",
+      "group_key",
+      "assessment_type",
+      "max_score",
+      "weight",
+      "scale",
+      "rating_key",
+      "reporting_behavior",
+      "is_active",
+      "class_id",
+      "subject_id",
+    ];
     const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
     for (const key of allowed) {
       if (key in updates) patch[key] = updates[key];
@@ -234,7 +248,10 @@ export async function DELETE(request: NextRequest) {
     // Soft delete: mark inactive rather than removing, so historical grades
     // keep their sitting reference.
     const { error } = await withTimeout(
-      supabase.from("assessment_sittings").update({ is_active: false, updated_at: new Date().toISOString() }).eq("id", id),
+      supabase
+        .from("assessment_sittings")
+        .update({ is_active: false, updated_at: new Date().toISOString() })
+        .eq("id", id),
       15000,
       timeoutFallback(),
     );

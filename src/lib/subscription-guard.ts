@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { toLegacyModuleKey } from "./modules/catalog";
+import { getModuleDefinition, resolveModuleKey, toLegacyModuleKey } from "./modules/catalog";
 
 type SubscriptionStatus = "active" | "trial" | "past_due" | "expired" | "canceled" | "suspended" | "unpaid";
 
@@ -183,7 +183,8 @@ export async function requireModuleEntitlement(params: {
   }
 
   const billingMode = (school.billing_mode || "full_suite") as BillingMode;
-  if (billingMode === "full_suite") {
+  const free = getModuleDefinition(resolveModuleKey(moduleKey))?.is_billable === false;
+  if (billingMode === "full_suite" || free) {
     return { ok: true, school };
   }
 

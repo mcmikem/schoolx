@@ -1,524 +1,327 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import MaterialIcon from "@/components/MaterialIcon";
+import RecordMoneyModals from "@/components/money/RecordMoneyModals";
 import { PageErrorBoundary } from "@/components/PageErrorBoundary";
 import { useToast } from "@/components/Toast";
-import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/Card";
-import { Button } from "@/components/ui/index";
+import { Button, StatStrip } from "@/components/ui";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { TabPanel, Tabs } from "@/components/ui/Tabs";
+import { useAcademic } from "@/lib/academic-context";
 import { useAuth } from "@/lib/auth-context";
+import { actuals, type BudgetLine, EXPENSE_LINES, FEES_KEY, INCOME_LINES, termPeriod } from "@/lib/budget";
+import { formatCurrency } from "@/lib/currency";
 import { DEMO_SUMMARY } from "@/lib/demo-summary";
-import { withTimeout } from "@/lib/hooks/utils";
+import { useFeeSummary } from "@/lib/hooks/fees";
+import { useMoney } from "@/lib/hooks/money";
+import { timeoutFallback, withTimeout } from "@/lib/hooks/utils";
 import { logger } from "@/lib/logger";
 import { supabase } from "@/lib/supabase";
 
-interface BudgetItem {
+interface PlanRow {
   id?: string;
-  category: string;
-  type: "income" | "expense";
-  budgeted: number;
-  actual: number;
+  planned: number;
 }
-
-const INCOME_CATEGORIES = [
-  { key: "fees", label: "Expected Fees", auto: true },
-  { key: "government_grant", label: "Government Grant" },
-  { key: "donations", label: "Donations" },
-  { key: "other_income", label: "Other Income" },
-];
-
-const EXPENSE_CATEGORIES = [
-  { key: "salaries", label: "Salaries" },
-  { key: "supplies", label: "Supplies" },
-  { key: "utilities", label: "Utilities" },
-  { key: "maintenance", label: "Maintenance" },
-  { key: "transport", label: "Transport" },
-  { key: "other_expense", label: "Other" },
-];
 
 export default function BudgetPage() {
   const { school, isDemo } = useAuth();
+  const { academicYear, currentTerm } = useAcademic();
   const toast = useToast();
+  const {
+    expenses,
+    otherIncome,
+    loading: moneyLoading,
+    error: moneyError,
+    addExpense,
+    addOtherIncome,
+  } = useMoney(school?.id);
+  const { summary: feeSummary } = useFeeSummary(school?.id, currentTerm, academicYear);
+
+  const [plan, setPlan] = useState<Record<string, PlanRow>>({});
+  const [changed, setChanged] = useState<Set<string>>(new Set());
+  const [added, setAdded] = useState<Set<string>>(new Set());
+  const [terms, setTerms] = useState<{ term_number: number; academic_year: string; start_date: string }[]>([]);
+  const [payments, setPayments] = useState<{ amount_paid: number; payment_date: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [studentCount, setStudentCount] = useState(0);
-  const [feePerTerm, setFeePerTerm] = useState(0);
-  const [budgetItems, setBudgetItems] = useState<Record<string, BudgetItem>>({});
-  const [activeTab, setActiveTab] = useState<"planner" | "actual">("planner");
+  const [recording, setRecording] = useState<"expense" | "income" | null>(null);
 
-  const loadData = useCallback(async () => {
+  const load = useCallback(async () => {
     if (!school?.id) return;
     setLoading(true);
     try {
-      const { count } = await withTimeout(
-        supabase
-          .from("students")
-          .select("*", { count: "exact", head: true })
-          .eq("school_id", school.id)
-          .eq("status", "active")
-          .then((r) => r),
-        15000,
-        { count: 0, data: null, error: null } as any,
-      );
-      setStudentCount(isDemo ? DEMO_SUMMARY.students : count || 0);
+      const [planRes, termRes] = await Promise.all([
+        withTimeout(
+          supabase
+            .from("budget_items")
+            .select("id, category, budgeted, term, academic_year")
+            .eq("school_id", school.id),
+          15000,
+          timeoutFallback(),
+        ),
+        withTimeout(
+          supabase.from("academic_terms").select("term_number, academic_year, start_date").eq("school_id", school.id),
+          15000,
+          timeoutFallback(),
+        ),
+      ]);
+      if (planRes.error) throw planRes.error;
 
-      const { data: feeData } = await withTimeout(
-        supabase
-          .from("fee_structure")
-          .select("amount")
-          .eq("school_id", school.id)
-          .limit(1)
-          .then((r) => r),
-        15000,
-        { data: null, error: null } as any,
-      );
-      const feeAmount = Number(feeData?.[0]?.amount || 0);
-      setFeePerTerm(feeAmount);
+      // This term's plan; a row saved before plans had terms still counts until replaced.
+      const next: Record<string, PlanRow> = {};
+      for (const row of (planRes.data || []) as any[]) {
+        const thisTerm = row.term === currentTerm && String(row.academic_year) === String(academicYear);
+        if (thisTerm) next[row.category] = { id: row.id, planned: Number(row.budgeted) };
+        else if (row.term === null && !next[row.category]) next[row.category] = { planned: Number(row.budgeted) };
+      }
+      setPlan(next);
+      setChanged(new Set());
+      setTerms((termRes.data || []) as typeof terms);
 
-      const { data: budgetData } = await withTimeout(
-        supabase
-          .from("budget_items")
-          .select("*")
-          .eq("school_id", school.id)
-          .then((r) => r),
-        15000,
-        { data: [], error: null } as any,
-      );
-
-      const items: Record<string, BudgetItem> = {};
-      budgetData?.forEach((b: any) => {
-        items[b.category] = {
-          id: b.id,
-          category: b.category,
-          type: b.type,
-          budgeted: Number(b.budgeted),
-          actual: Number(b.actual || 0),
-        };
-      });
-
-      INCOME_CATEGORIES.forEach((c) => {
-        if (!items[c.key]) {
-          const autoBudget = c.auto ? (count || 0) * feeAmount : 0;
-          items[c.key] = {
-            category: c.key,
-            type: "income",
-            budgeted: autoBudget,
-            actual: 0,
-          };
-        } else if (c.auto) {
-          items[c.key].budgeted = (count || 0) * feeAmount;
-        }
-      });
-      EXPENSE_CATEGORIES.forEach((c) => {
-        if (!items[c.key]) {
-          items[c.key] = {
-            category: c.key,
-            type: "expense",
-            budgeted: 0,
-            actual: 0,
-          };
-        }
-      });
-
-      setBudgetItems(items);
-
-      const { data: expenses } = await withTimeout(
-        supabase
-          .from("expenses")
-          .select("category, amount")
-          .eq("school_id", school.id)
-          .then((r) => r),
-        15000,
-        { data: [], error: null } as any,
-      );
-
-      expenses?.forEach((e: any) => {
-        const cat = (e.category || "").toLowerCase().replace(/\s+/g, "_");
-        if (items[cat]) {
-          items[cat].actual += Number(e.amount);
-        }
-      });
-
-      const { data: fees } = await withTimeout(
-        supabase
-          .from("fee_payments")
-          .select("amount_paid, students!inner(school_id)")
-          .eq("students.school_id", school.id)
-          .then((r) => r),
-        15000,
-        { data: [], error: null } as any,
-      );
-      const totalFees = fees?.reduce((s: number, f: any) => s + Number(f.amount_paid), 0) || 0;
-      if (items.fees) items.fees.actual = totalFees;
-
-      setBudgetItems({ ...items });
+      const all: typeof payments = [];
+      for (let start = 0; ; start += 1000) {
+        const { data, error } = await withTimeout(
+          supabase
+            .from("fee_payments")
+            .select("amount_paid, payment_date")
+            .eq("school_id", school.id)
+            .is("deleted_at", null)
+            .range(start, start + 999),
+          15000,
+          timeoutFallback(),
+        );
+        if (error) throw error;
+        all.push(...((data || []) as typeof payments));
+        if (!data || data.length < 1000) break;
+      }
+      setPayments(all);
     } catch (err) {
-      logger.error("Error loading budget data:", err);
+      logger.error("Error loading budget:", err);
+      toast.error("Could not load the budget");
     } finally {
       setLoading(false);
     }
-  }, [isDemo, school?.id]);
+  }, [school?.id, currentTerm, academicYear, toast]);
 
   useEffect(() => {
-    if (school?.id) loadData();
-  }, [school?.id, loadData]);
+    load();
+  }, [load]);
 
-  const updateBudgeted = (key: string, value: number) => {
-    setBudgetItems((prev) => ({
-      ...prev,
-      [key]: { ...prev[key], budgeted: value },
-    }));
+  const period = useMemo(() => termPeriod(terms, currentTerm, academicYear), [terms, currentTerm, academicYear]);
+  const { byKey, pending } = useMemo(() => {
+    const collected = payments
+      .filter(
+        (p) => (p.payment_date || "").slice(0, 10) >= period.from && (p.payment_date || "").slice(0, 10) < period.to,
+      )
+      .reduce((sum, p) => sum + Number(p.amount_paid || 0), 0);
+    return actuals(period, expenses, otherIncome, collected);
+  }, [period, payments, expenses, otherIncome]);
+
+  const billedFees = isDemo ? DEMO_SUMMARY.feesCollected + DEMO_SUMMARY.feesBalance : (feeSummary?.expectedTotal ?? 0);
+  const planned = (key: string) => (key === FEES_KEY ? billedFees : (plan[key]?.planned ?? 0));
+  const total = (lines: BudgetLine[], value: (key: string) => number) =>
+    lines.reduce((sum, l) => sum + value(l.key), 0);
+  const spentOf = (key: string) => byKey[key] ?? 0;
+
+  const moneyIn = total(INCOME_LINES, spentOf);
+  const moneyOut = total(EXPENSE_LINES, spentOf);
+  const busy = loading || moneyLoading;
+
+  const setPlanned = (key: string, value: number) => {
+    setPlan((prev) => ({ ...prev, [key]: { ...prev[key], planned: Math.max(0, value) } }));
+    setChanged((prev) => new Set(prev).add(key));
   };
 
-  const totalIncome = Object.values(budgetItems)
-    .filter((b) => b.type === "income")
-    .reduce((s, b) => s + b.budgeted, 0);
-  const totalExpense = Object.values(budgetItems)
-    .filter((b) => b.type === "expense")
-    .reduce((s, b) => s + b.budgeted, 0);
-  const surplus = totalIncome - totalExpense;
-
-  const actualIncome = Object.values(budgetItems)
-    .filter((b) => b.type === "income")
-    .reduce((s, b) => s + b.actual, 0);
-  const actualExpense = Object.values(budgetItems)
-    .filter((b) => b.type === "expense")
-    .reduce((s, b) => s + b.actual, 0);
-
-  const saveBudget = async () => {
+  const savePlan = async () => {
     if (!school?.id) return;
     setSaving(true);
     try {
-      const failures: string[] = [];
-      for (const item of Object.values(budgetItems)) {
-        if (item.id) {
-          const result = await withTimeout(
-            supabase
-              .from("budget_items")
-              .update({ budgeted: item.budgeted })
-              .eq("id", item.id)
-              .then((r) => r),
-            15000,
-            { data: null, error: { message: "Timeout saving budget item" } } as any,
-          );
-          if (result?.error) failures.push(item.category);
-        } else {
-          const { data, error } = await withTimeout(
-            supabase
-              .from("budget_items")
-              .insert({
+      for (const line of [...INCOME_LINES, ...EXPENSE_LINES]) {
+        if (!changed.has(line.key)) continue;
+        const row = plan[line.key];
+        const { error } = await withTimeout(
+          row.id
+            ? supabase.from("budget_items").update({ budgeted: row.planned }).eq("id", row.id)
+            : supabase.from("budget_items").insert({
                 school_id: school.id,
-                category: item.category,
-                type: item.type,
-                budgeted: item.budgeted,
+                category: line.key,
+                type: line.type,
+                budgeted: row.planned,
                 actual: 0,
-              })
-              .select()
-              .single()
-              .then((r) => r),
-            15000,
-            { data: null, error: { message: "Timeout saving budget item" } } as any,
-          );
-          if (error) {
-            failures.push(item.category);
-          } else if (data) {
-            item.id = data.id;
-          }
-        }
-      }
-      setBudgetItems({ ...budgetItems });
-      if (failures.length > 0) {
-        toast.warning(
-          `Saved with errors — ${failures.length} item(s) failed: ${failures.slice(0, 3).join(", ")}${
-            failures.length > 3 ? ` and ${failures.length - 3} more` : ""
-          }`,
+                term: currentTerm,
+                academic_year: academicYear,
+              }),
+          15000,
+          timeoutFallback(),
         );
-      } else {
-        toast.success("Budget saved successfully");
+        if (error) throw error;
       }
+      toast.success("Budget saved");
+      await load();
     } catch (err: any) {
-      toast.error(err.message || "Failed to save budget");
+      toast.error(err?.message || "Failed to save the budget");
     } finally {
       setSaving(false);
     }
   };
 
-  const getUsageColor = (budgeted: number, actual: number) => {
-    if (budgeted === 0) return "text-[var(--t3)]";
-    const pct = (actual / budgeted) * 100;
-    if (pct > 90) return "text-[var(--red)]";
-    if (pct > 75) return "text-[var(--amber)]";
-    return "text-[var(--green)]";
+  const section = (title: string, lines: BudgetLine[], type: "income" | "expense") => {
+    const shown = lines.filter((l) => planned(l.key) > 0 || spentOf(l.key) > 0 || added.has(l.key) || l.key in plan);
+    const hidden = lines.filter((l) => !shown.includes(l));
+    return (
+      <section aria-label={title}>
+        <div className="flex items-baseline justify-between gap-3 border-b border-[var(--border)] pb-2">
+          <h2 className="text-base font-bold text-[var(--t1)]">{title}</h2>
+          <p className="text-sm tabular-nums text-[var(--t2)]">
+            {formatCurrency(total(lines, spentOf))} of {formatCurrency(total(lines, planned))}
+          </p>
+        </div>
+        {shown.length === 0 && <p className="py-4 text-sm text-[var(--t3)]">Nothing planned or recorded yet.</p>}
+        <ul className="divide-y divide-[var(--border)]">
+          {shown.map((line) => {
+            const plan_ = planned(line.key);
+            const done = spentOf(line.key);
+            const left = plan_ - done;
+            const over = type === "expense" && plan_ > 0 && left < 0;
+            const share = plan_ > 0 ? Math.min(100, Math.round((done / plan_) * 100)) : 0;
+            return (
+              <li
+                key={line.key}
+                className="grid grid-cols-2 items-center gap-x-4 gap-y-2 py-3 sm:grid-cols-[1fr_11rem_9rem_10rem]"
+              >
+                <p className="col-span-2 text-sm font-semibold text-[var(--t1)] sm:col-span-1">{line.label}</p>
+                <label className="block">
+                  <span className="block text-xs text-[var(--t3)]">{line.key === FEES_KEY ? "Billed" : "Planned"}</span>
+                  {line.key === FEES_KEY ? (
+                    <span className="block py-2 text-sm tabular-nums text-[var(--t1)]">{formatCurrency(plan_)}</span>
+                  ) : (
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      aria-label={`Planned for ${line.label}`}
+                      value={plan[line.key]?.planned || ""}
+                      placeholder="0"
+                      onChange={(e) => setPlanned(line.key, Number(e.target.value))}
+                      className="min-h-[44px] w-full rounded-sm border border-[var(--border)] bg-[var(--surface)] px-3 text-sm tabular-nums"
+                    />
+                  )}
+                </label>
+                <div>
+                  <span className="block text-xs text-[var(--t3)]">{type === "income" ? "Received" : "Spent"}</span>
+                  <span className="block py-2 text-sm font-semibold tabular-nums text-[var(--t1)]">
+                    {formatCurrency(done)}
+                  </span>
+                </div>
+                <div className="col-span-2 sm:col-span-1">
+                  <p className={`text-xs tabular-nums ${over ? "font-bold text-[var(--red)]" : "text-[var(--t3)]"}`}>
+                    {plan_ === 0
+                      ? "Not planned"
+                      : over
+                        ? `Over by ${formatCurrency(-left)}`
+                        : left <= 0
+                          ? "Plan reached"
+                          : `${formatCurrency(left)} ${type === "income" ? "to come" : "left"}`}
+                  </p>
+                  {plan_ > 0 && (
+                    <div className="mt-1 h-1.5 bg-[var(--surface-container-high)]">
+                      <div
+                        className={`h-full ${over ? "bg-[var(--red)]" : "bg-[var(--primary)]"}`}
+                        style={{ width: `${share}%` }}
+                      />
+                    </div>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        {hidden.length > 0 && (
+          <select
+            aria-label={`Add a ${title.toLowerCase()} category to the plan`}
+            value=""
+            onChange={(e) => setAdded((prev) => new Set(prev).add(e.target.value))}
+            className="mt-2 min-h-[44px] w-full rounded-sm border border-[var(--border)] bg-[var(--surface)] px-3 text-sm sm:w-72"
+          >
+            <option value="">Plan another category…</option>
+            {hidden.map((l) => (
+              <option key={l.key} value={l.key}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+        )}
+      </section>
+    );
   };
-
-  const getUsageBarColor = (budgeted: number, actual: number) => {
-    if (budgeted === 0) return "bg-[var(--border)]";
-    const pct = (actual / budgeted) * 100;
-    if (pct > 90) return "bg-[var(--red)]";
-    if (pct > 75) return "bg-[var(--amber)]";
-    return "bg-[var(--green)]";
-  };
-
-  const tabs = [
-    { id: "planner", label: "Budget Planner" },
-    { id: "actual", label: "Budget vs Actual" },
-  ];
 
   return (
     <PageErrorBoundary>
-      <div className="p-4 sm:p-6 lg:p-8">
+      <div className="space-y-6 p-4 pb-28 sm:p-6 sm:pb-6 lg:p-8">
         <PageHeader
-          title="Budget & Finance"
-          subtitle="Plan, track and manage school finances"
+          title="Budget"
+          subtitle={`Term ${currentTerm} · ${academicYear} — your plan against what has come in and gone out`}
           actions={
-            <>
-              <Button onClick={saveBudget} loading={saving}>
-                <MaterialIcon icon="save" />
-                {saving ? "Saving..." : "Save Budget"}
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => setRecording("expense")}>
+                <MaterialIcon icon="remove" />
+                Add expense
               </Button>
-              <Button variant="secondary" onClick={() => window.print()}>
-                <MaterialIcon icon="print" />
-                Print
+              <Button variant="secondary" onClick={() => setRecording("income")}>
+                <MaterialIcon icon="add" />
+                Add income
               </Button>
-            </>
+            </div>
           }
         />
 
-        <Tabs
-          tabs={tabs}
-          activeTab={activeTab}
-          onChange={(id) => setActiveTab(id as "planner" | "actual")}
-          className="mb-6"
+        {moneyError && <p className="text-sm text-[var(--red)]">{moneyError}</p>}
+
+        <StatStrip
+          variant="flat"
+          columns={3}
+          items={[
+            { label: "Money in this term", value: busy ? "Loading…" : formatCurrency(moneyIn), tone: "positive" },
+            { label: "Spent this term", value: busy ? "Loading…" : formatCurrency(moneyOut), tone: "negative" },
+            {
+              label: "Left",
+              value: busy ? "Loading…" : formatCurrency(moneyIn - moneyOut),
+              tone: moneyIn - moneyOut >= 0 ? "positive" : "negative",
+            },
+          ]}
         />
 
-        <TabPanel activeTab={activeTab} tabId="planner">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-            <Card className="text-center">
-              <CardBody>
-                <div className="text-sm text-[var(--t3)]">Total Income</div>
-                <div className="text-2xl font-bold text-[var(--green)]">UGX {totalIncome.toLocaleString()}</div>
-              </CardBody>
-            </Card>
-            <Card className="text-center">
-              <CardBody>
-                <div className="text-sm text-[var(--t3)]">Total Expenses</div>
-                <div className="text-2xl font-bold text-[var(--red)]">UGX {totalExpense.toLocaleString()}</div>
-              </CardBody>
-            </Card>
-            <Card className="text-center">
-              <CardBody>
-                <div className="text-sm text-[var(--t3)]">Surplus / Deficit</div>
-                <div className={`text-2xl font-bold ${surplus >= 0 ? "text-[var(--green)]" : "text-[var(--red)]"}`}>
-                  UGX {surplus.toLocaleString()}
-                </div>
-                {surplus < 0 && (
-                  <span className="inline-block mt-1 px-2 py-0.5 text-xs rounded-full bg-[var(--red-soft)] text-[var(--red-ink)]">
-                    DEFICIT
-                  </span>
-                )}
-              </CardBody>
-            </Card>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Income</CardTitle>
-              </CardHeader>
-              <CardBody>
-                <div className="space-y-3">
-                  {INCOME_CATEGORIES.map((cat) => {
-                    const item = budgetItems[cat.key];
-                    return (
-                      <div key={cat.key} className="flex items-center gap-3">
-                        <div className="flex-1">
-                          <div className="text-sm font-medium text-[var(--t1)]">{cat.label}</div>
-                          {cat.auto && (
-                            <div className="text-xs text-[var(--t3)]">
-                              {feePerTerm > 0
-                                ? `${studentCount} students × UGX ${feePerTerm.toLocaleString()}`
-                                : "No fees set yet. Add them under Fees."}
-                            </div>
-                          )}
-                        </div>
-                        <input
-                          type="number"
-                          inputMode="numeric"
-                          value={item?.budgeted || 0}
-                          onChange={(e) => updateBudgeted(cat.key, Number(e.target.value))}
-                          className="w-36 px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--on-surface)] text-right focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/20"
-                          disabled={!!cat.auto}
-                          aria-label={`Budgeted amount for ${cat.label}`}
-                        />
-                      </div>
-                    );
-                  })}
-                  <div className="border-t border-[var(--border)] pt-3 flex items-center justify-between">
-                    <span className="font-semibold text-[var(--t1)]">Total Income</span>
-                    <span className="font-bold text-[var(--green)]">UGX {totalIncome.toLocaleString()}</span>
-                  </div>
-                </div>
-              </CardBody>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Expenses</CardTitle>
-              </CardHeader>
-              <CardBody>
-                <div className="space-y-3">
-                  {EXPENSE_CATEGORIES.map((cat) => {
-                    const item = budgetItems[cat.key];
-                    return (
-                      <div key={cat.key} className="flex items-center gap-3">
-                        <div className="flex-1 text-sm font-medium text-[var(--t1)]">{cat.label}</div>
-                        <input
-                          type="number"
-                          inputMode="numeric"
-                          value={item?.budgeted || 0}
-                          onChange={(e) => updateBudgeted(cat.key, Number(e.target.value))}
-                          className="w-36 px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--on-surface)] text-right focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/20"
-                          aria-label={`Budgeted amount for ${cat.label}`}
-                        />
-                      </div>
-                    );
-                  })}
-                  <div className="border-t border-[var(--border)] pt-3 flex items-center justify-between">
-                    <span className="font-semibold text-[var(--t1)]">Total Expenses</span>
-                    <span className="font-bold text-[var(--red)]">UGX {totalExpense.toLocaleString()}</span>
-                  </div>
-                </div>
-              </CardBody>
-            </Card>
-          </div>
-        </TabPanel>
-
-        <TabPanel activeTab={activeTab} tabId="actual">
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 mb-6">
-            <Card className="text-center">
-              <CardBody>
-                <div className="text-sm text-[var(--t3)]">Total Budgeted</div>
-                <div className="text-xl font-bold text-[var(--t1)]">UGX {totalExpense.toLocaleString()}</div>
-              </CardBody>
-            </Card>
-            <Card className="text-center">
-              <CardBody>
-                <div className="text-sm text-[var(--t3)]">Total Spent</div>
-                <div className="text-xl font-bold text-[var(--red)]">UGX {actualExpense.toLocaleString()}</div>
-              </CardBody>
-            </Card>
-            <Card className="text-center">
-              <CardBody>
-                <div className="text-sm text-[var(--t3)]">Remaining</div>
-                <div
-                  className={`text-xl font-bold ${totalExpense - actualExpense >= 0 ? "text-[var(--green)]" : "text-[var(--red)]"}`}
-                >
-                  UGX {(totalExpense - actualExpense).toLocaleString()}
-                </div>
-              </CardBody>
-            </Card>
-            <Card className="text-center">
-              <CardBody>
-                <div className="text-sm text-[var(--t3)]">% Used</div>
-                <div
-                  className={`text-xl font-bold ${
-                    totalExpense > 0
-                      ? (
-                          () => {
-                            const p = (actualExpense / totalExpense) * 100;
-                            if (p > 90) return "text-[var(--red)]";
-                            if (p > 75) return "text-[var(--amber)]";
-                            return "text-[var(--green)]";
-                          }
-                        )()
-                      : "text-[var(--t3)]"
-                  }`}
-                >
-                  {totalExpense > 0 ? `${Math.round((actualExpense / totalExpense) * 100)}%` : "N/A"}
-                </div>
-              </CardBody>
-            </Card>
-          </div>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Budget vs Actual by Category</CardTitle>
-            </CardHeader>
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-[var(--surface-container)]">
-                  <tr>
-                    <th className="px-4 py-3 text-left text-sm font-medium text-[var(--t2)]">Category</th>
-                    <th className="px-4 py-3 text-right text-sm font-medium text-[var(--t2)]">Budget</th>
-                    <th className="px-4 py-3 text-right text-sm font-medium text-[var(--t2)]">Spent</th>
-                    <th className="px-4 py-3 text-right text-sm font-medium text-[var(--t2)]">Variance</th>
-                    <th className="px-4 py-3 text-center text-sm font-medium text-[var(--t2)]">% Used</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[...INCOME_CATEGORIES, ...EXPENSE_CATEGORIES].map((cat) => {
-                    const item = budgetItems[cat.key];
-                    if (!item) return null;
-                    const remaining = item.budgeted - item.actual;
-                    const pct = item.budgeted > 0 ? Math.round((item.actual / item.budgeted) * 100) : 0;
-                    return (
-                      <tr key={cat.key} className="border-b border-[var(--border)]">
-                        <td className="px-4 py-3 font-medium text-[var(--t1)]">{cat.label}</td>
-                        <td className="px-4 py-3 text-right text-[var(--t1)]">UGX {item.budgeted.toLocaleString()}</td>
-                        <td className="px-4 py-3 text-right text-[var(--t1)]">UGX {item.actual.toLocaleString()}</td>
-                        <td
-                          className={`px-4 py-3 text-right ${remaining >= 0 ? "text-[var(--green)]" : "text-[var(--red)]"}`}
-                        >
-                          UGX {remaining.toLocaleString()}
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center justify-center gap-2">
-                            <div className="w-20 h-2 bg-[var(--surface-container)] rounded-full overflow-hidden">
-                              <div
-                                className={`h-full rounded-full ${getUsageBarColor(item.budgeted, item.actual)}`}
-                                style={{ width: `${Math.min(pct, 100)}%` }}
-                              />
-                            </div>
-                            <span className={`text-sm font-medium ${getUsageColor(item.budgeted, item.actual)}`}>
-                              {pct}%
-                            </span>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-
-          {Object.values(budgetItems).some((b) => b.budgeted > 0 && b.actual / b.budgeted > 0.9) && (
-            <div className="bg-[var(--red-soft)] border border-[var(--red)]/20 rounded-xl p-4 mt-6 flex items-center gap-3">
-              <MaterialIcon icon="warning" className="text-[var(--red)] text-2xl" />
-              <div>
-                <div className="font-semibold text-[var(--red)]">Budget Alert</div>
-                <div className="text-sm text-[var(--red)]">
-                  {Object.values(budgetItems)
-                    .filter((b) => b.budgeted > 0 && b.actual / b.budgeted > 0.9)
-                    .map((b) => {
-                      const cat = [...INCOME_CATEGORIES, ...EXPENSE_CATEGORIES].find((c) => c.key === b.category);
-                      return `${cat?.label || b.category} budget ${Math.round((b.actual / b.budgeted) * 100)}% used`;
-                    })
-                    .join(", ")}
-                </div>
-              </div>
-            </div>
-          )}
-        </TabPanel>
-
-        {loading && (
-          <Card>
-            <CardBody className="text-center py-8">
-              <div className="h-4 w-32 mx-auto bg-[var(--surface-container)] rounded animate-pulse" />
-            </CardBody>
-          </Card>
+        {pending > 0 && (
+          <p className="text-sm text-[var(--t2)]">
+            {formatCurrency(pending)} of spending is waiting for approval and is not counted yet.{" "}
+            <Link href="/dashboard/money" className="font-semibold text-[var(--primary)] underline">
+              Review it
+            </Link>
+          </p>
         )}
+
+        {section("Income", INCOME_LINES, "income")}
+        {section("Spending", EXPENSE_LINES, "expense")}
+
+        <div className="flex flex-wrap items-center gap-3">
+          <Button onClick={savePlan} loading={saving} disabled={changed.size === 0}>
+            Save plan
+          </Button>
+          <Button variant="secondary" onClick={() => window.print()}>
+            Print
+          </Button>
+          <Link href="/dashboard/money" className="text-sm font-semibold text-[var(--primary)] underline">
+            See every entry
+          </Link>
+        </div>
+
+        <RecordMoneyModals
+          open={recording}
+          onClose={() => setRecording(null)}
+          addExpense={addExpense}
+          addOtherIncome={addOtherIncome}
+        />
       </div>
     </PageErrorBoundary>
   );

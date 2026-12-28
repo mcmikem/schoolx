@@ -26,8 +26,10 @@ export default function PricingPage() {
         {/* Nav */}
         <nav className="mx-auto max-w-7xl px-4 pt-5 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between rounded-full border border-white/70 bg-white/80 px-4 py-3 shadow-[0_8px_30px_rgba(15,23,42,0.06)] backdrop-blur sm:px-6">
-            <Link href="/">
-              <SkoolMateLogo size="md" variant="default" />
+            <Link href="/" aria-label="SkoolMate OS home" className="shrink-0">
+              {/* Phones have room for the mark and both buttons, not the name as well. */}
+              <SkoolMateLogo size="sm" variant="default" showText={false} className="sm:hidden" />
+              <SkoolMateLogo size="md" variant="default" className="max-sm:hidden" />
             </Link>
             <div className="hidden items-center gap-8 text-sm font-medium text-[var(--t2)] md:flex">
               <Link href="/features" className="transition hover:text-[var(--t3)]">
@@ -53,7 +55,7 @@ export default function PricingPage() {
               <Link href="/login" className="btn btn-secondary btn-sm">
                 Sign in
               </Link>
-              <Link href="/register" className="btn btn-primary btn-sm">
+              <Link href="/register" className="btn btn-primary btn-sm !bg-[#005ce6] !text-[#fff]">
                 Start free trial
               </Link>
             </div>
@@ -84,9 +86,10 @@ export default function PricingPage() {
         <section className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8 lg:pb-24">
           <div className="mb-8 rounded-2xl border border-[var(--border)] bg-[var(--surface-container-low)] p-4 text-sm text-[var(--t2)]">
             <strong className="text-[var(--t1)]">How billing works:</strong> Pick a plan below and pay per student per
-            term — all features in that tier are included (Full Suite). Alternatively, choose <strong>Modular</strong>{" "}
-            during registration — core modules are free based on your school size, and you add individual modules at
-            annual prices. You're never charged both ways and can switch at any time.
+            term — all features in that tier are included (Full Suite). Alternatively, choose <strong>Packs</strong>{" "}
+            during registration — pupils, staff, attendance, messages, classes and timetable are free, and you add the
+            packs you need (Fees &amp; Parents, Academics, Boarding &amp; Welfare, Administration) at yearly prices.
+            You&apos;re never charged both ways and can switch at any time.
           </div>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {plans.map((plan, i) => (
@@ -102,7 +105,7 @@ export default function PricingPage() {
                     <p className="text-lg font-semibold text-[var(--t3)]">{plan.name}</p>
                     {plan.featured && (
                       <span className="rounded-full bg-[var(--brand-ink)] px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-white">
-                        Most chosen
+                        Recommended
                       </span>
                     )}
                     {(plan as any).promoBadge && (

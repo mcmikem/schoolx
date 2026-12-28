@@ -29,7 +29,7 @@ import { normalizeAuthPhone } from "@/lib/validation";
 import { withSupabaseLockRetry } from "@/lib/supabase-lock";
 import MaterialIcon from "@/components/MaterialIcon";
 import { useFormValidation, ValidationRules, ValidatedInput } from "@/lib/useFormValidation";
-import { type ModuleKey } from "@/lib/modules/catalog";
+import { MODULE_PACKS, type ModulePack } from "@/lib/modules/catalog";
 import { PLATFORM_SUPPORT_PHONE_DISPLAY, PLATFORM_SUPPORT_WHATSAPP_URL } from "@/lib/support-contact";
 import { PRIVACY_NOTICE_VERSION, SCHOOL_TERMS_VERSION } from "@/lib/legal-versions";
 
@@ -58,16 +58,7 @@ const PACKAGE_OPTIONS = [
 
 const BILLING_MODE_OPTIONS = [
   { value: "full_suite", label: "All modules included" },
-  { value: "modular", label: "Pick individual modules" },
-];
-
-const REGISTRATION_MODULE_OPTIONS: Array<{ key: ModuleKey; label: string }> = [
-  { key: "reports", label: "Reports & Exams" },
-  { key: "attendance", label: "Attendance" },
-  { key: "finance", label: "Fees & Billing" },
-  { key: "communications", label: "Messages & SMS" },
-  { key: "canteen", label: "Canteen / POS" },
-  { key: "students", label: "Student ID Cards" },
+  { value: "modular", label: "Pick the packs you need" },
 ];
 
 function RegisterPageContent() {
@@ -80,7 +71,7 @@ function RegisterPageContent() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [showAdvancedSchoolDetails, setShowAdvancedSchoolDetails] = useState(false);
   const [showOptionalContacts, setShowOptionalContacts] = useState(false);
-  const [selectedModules, setSelectedModules] = useState<ModuleKey[]>(["reports", "attendance"]);
+  const [selectedPacks, setSelectedPacks] = useState<ModulePack["key"][]>(["fees", "academics"]);
   const [acceptedSchoolAgreement, setAcceptedSchoolAgreement] = useState(false);
 
   const googleRegisterMode = searchParams?.get("oauth") === "1";
@@ -158,8 +149,8 @@ function RegisterPageContent() {
       setApiError("School name must be at least 3 characters");
       return false;
     }
-    if (form.billingMode === "modular" && selectedModules.length === 0) {
-      setApiError("Select at least one module for modular mode");
+    if (form.billingMode === "modular" && selectedPacks.length === 0) {
+      setApiError("Select at least one pack");
       return false;
     }
     return true;
@@ -236,10 +227,8 @@ function RegisterPageContent() {
     updateForm("confirmPassword", suggestedPassword);
   };
 
-  const toggleModule = (moduleKey: ModuleKey) => {
-    setSelectedModules((prev) =>
-      prev.includes(moduleKey) ? prev.filter((key) => key !== moduleKey) : [...prev, moduleKey],
-    );
+  const togglePack = (packKey: ModulePack["key"]) => {
+    setSelectedPacks((prev) => (prev.includes(packKey) ? prev.filter((key) => key !== packKey) : [...prev, packKey]));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -287,7 +276,10 @@ function RegisterPageContent() {
           ownership: form.ownership,
           selectedPackage: form.selectedPackage,
           billingMode: form.billingMode,
-          selectedModules: form.billingMode === "modular" ? selectedModules : [],
+          selectedModules:
+            form.billingMode === "modular"
+              ? MODULE_PACKS.filter((pack) => selectedPacks.includes(pack.key)).flatMap((pack) => pack.modules)
+              : [],
           phone: form.phone || null,
           email: form.email || null,
           parish: form.parish || null,
@@ -587,34 +579,35 @@ function RegisterPageContent() {
                         required
                       />
                       <p className="text-xs text-[var(--t3)] -mt-2">
-                        Full Suite: pay per student/term, all features included. Modular: core features free, pay
-                        annually for extras. Switch anytime.
+                        Full Suite: pay per student/term, all features included. Packs: the basics are free and you pay
+                        yearly for the packs you need. Switch anytime.
                       </p>
 
                       {form.billingMode === "modular" && (
                         <div className="space-y-2 rounded-xl border border-[var(--border)] bg-white p-3">
-                          <p className="text-sm font-semibold text-[var(--t1)]">Choose starter modules</p>
+                          <p className="text-sm font-semibold text-[var(--t1)]">Choose your packs</p>
                           <p className="text-xs text-[var(--t3)]">
-                            You can activate or change modules later in Settings.
+                            Pupils, staff, attendance, messages, classes and timetable are free. You can add packs
+                            later.
                           </p>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-                            {REGISTRATION_MODULE_OPTIONS.map((module) => {
-                              const checked = selectedModules.includes(module.key);
-                              return (
-                                <label
-                                  key={module.key}
-                                  className="flex items-center gap-2 rounded-lg border border-[var(--border)] px-3 py-2 text-sm text-[var(--t2)]"
-                                >
-                                  <input
-                                    type="checkbox"
-                                    checked={checked}
-                                    onChange={() => toggleModule(module.key)}
-                                    className="h-4 w-4"
-                                  />
-                                  {module.label}
-                                </label>
-                              );
-                            })}
+                            {MODULE_PACKS.map((pack) => (
+                              <label
+                                key={pack.key}
+                                className="flex items-start gap-2 rounded-lg border border-[var(--border)] px-3 py-2 text-sm text-[var(--t2)]"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={selectedPacks.includes(pack.key)}
+                                  onChange={() => togglePack(pack.key)}
+                                  className="mt-0.5 h-4 w-4"
+                                />
+                                <span>
+                                  <span className="block font-semibold text-[var(--t1)]">{pack.name}</span>
+                                  {pack.description}
+                                </span>
+                              </label>
+                            ))}
                           </div>
                         </div>
                       )}

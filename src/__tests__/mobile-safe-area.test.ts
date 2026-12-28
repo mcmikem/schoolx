@@ -31,7 +31,7 @@ describe("bottom nav clears the home indicator exactly once", () => {
     expect(bottomNavBlock).toContain("bottom: 0;");
     // The inset alone. It was `calc(8px + env(...))`, and the extra 8px stacked
     // on the inset and then on each item's own vertical padding.
-    expect(bottomNavBlock).toMatch(/padding:\s*6px 8px env\(safe-area-inset-bottom, 0px\)/);
+    expect(bottomNavBlock).toMatch(/padding:\s*0 8px env\(safe-area-inset-bottom, 0px\)/);
     // min-height forced a floor that the inset padding then had to fight, which
     // is what left dead space under the labels.
     expect(bottomNavBlock).toMatch(/min-height:\s*0;/);
@@ -53,8 +53,9 @@ describe("bottom nav clears the home indicator exactly once", () => {
     expect(itemBlock).toContain("min-height: 52px;");
   });
 
-  it("squares off only the corners that touch the screen", () => {
-    expect(bottomNavBlock).toContain("border-radius: 20px 20px 0 0;");
+  it("is a docked bar, not a floating rounded one", () => {
+    expect(bottomNavBlock).toContain("inset-x-0");
+    expect(bottomNavBlock).not.toContain("border-radius");
   });
 });
 

@@ -100,8 +100,10 @@ export default function FeaturesPage() {
         {/* Nav */}
         <nav className="mx-auto max-w-7xl px-4 pt-5 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between rounded-full border border-white/70 bg-white/80 px-4 py-3 shadow-[0_8px_30px_rgba(15,23,42,0.06)] backdrop-blur sm:px-6">
-            <Link href="/">
-              <SkoolMateLogo size="md" variant="default" />
+            <Link href="/" aria-label="SkoolMate OS home" className="shrink-0">
+              {/* Phones have room for the mark and both buttons, not the name as well. */}
+              <SkoolMateLogo size="sm" variant="default" showText={false} className="sm:hidden" />
+              <SkoolMateLogo size="md" variant="default" className="max-sm:hidden" />
             </Link>
             <div className="hidden items-center gap-8 text-sm font-medium text-[var(--t2)] md:flex">
               <Link href="/features" className="transition hover:text-[var(--t3)]">
@@ -127,7 +129,7 @@ export default function FeaturesPage() {
               <Link href="/login" className="btn btn-secondary btn-sm">
                 Sign in
               </Link>
-              <Link href="/register" className="btn btn-primary btn-sm">
+              <Link href="/register" className="btn btn-primary btn-sm !bg-[#005ce6] !text-[#fff]">
                 Start free trial
               </Link>
             </div>

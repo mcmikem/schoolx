@@ -86,8 +86,19 @@ export interface ModuleDefinition {
 // ─── Feature stage definitions ───────────────────────────────────────────────
 // Which modules are included at each stage of a full-suite plan.
 export const FEATURE_STAGE_MODULES: Record<FeatureStage, ModuleKey[]> = {
-  core: ["dashboard", "attendance", "communications", "settings", "staff", "students"],
-  academic: ["dashboard", "attendance", "communications", "marks", "exams", "reports", "settings", "staff", "students"],
+  core: ["dashboard", "operations", "attendance", "communications", "settings", "staff", "students"],
+  academic: [
+    "dashboard",
+    "operations",
+    "attendance",
+    "communications",
+    "marks",
+    "exams",
+    "reports",
+    "settings",
+    "staff",
+    "students",
+  ],
   finance: [
     "dashboard",
     "attendance",
@@ -141,6 +152,8 @@ export function isModuleInFeatureStage(stage: FeatureStage | undefined, moduleKe
 export function isModuleInCoreBySize(sizeBand: SchoolSizeBand | undefined | null, moduleKey: ModuleKey): boolean {
   const moduleDef = MODULE_CATALOG.find((m) => m.module_key === moduleKey);
   if (!moduleDef) return false;
+  // A module that costs nothing at this size cannot be bought, so it is included.
+  if (getAnnualModulePrice(moduleDef, sizeBand || "small") === 0) return true;
   if (sizeBand === "large") return moduleDef.included_in_core_large;
   if (sizeBand === "medium") return moduleDef.included_in_core_medium;
   return moduleDef.included_in_core_small;
@@ -417,13 +430,13 @@ export const MODULE_CATALOG: ModuleDefinition[] = [
     icon: "badge",
     route_prefixes: MODULE_ROUTE_MAP.staff,
     included_in_stages: ["core", "academic", "finance", "full"],
-    included_in_core_small: false,
+    included_in_core_small: true,
     included_in_core_medium: true,
     included_in_core_large: true,
-    is_billable: true,
+    is_billable: false,
     annual_price_small: 0,
-    annual_price_medium: 50000,
-    annual_price_large: 100000,
+    annual_price_medium: 0,
+    annual_price_large: 0,
     sort_order: 4,
   },
   {
@@ -467,13 +480,13 @@ export const MODULE_CATALOG: ModuleDefinition[] = [
     icon: "settings_applications",
     route_prefixes: MODULE_ROUTE_MAP.operations,
     included_in_stages: ["finance", "full"],
-    included_in_core_small: false,
+    included_in_core_small: true,
     included_in_core_medium: true,
     included_in_core_large: true,
-    is_billable: true,
-    annual_price_small: 100000,
-    annual_price_medium: 200000,
-    annual_price_large: 350000,
+    is_billable: false,
+    annual_price_small: 0,
+    annual_price_medium: 0,
+    annual_price_large: 0,
     sort_order: 7,
   },
   {
@@ -486,7 +499,7 @@ export const MODULE_CATALOG: ModuleDefinition[] = [
     included_in_stages: ["academic", "finance", "full"],
     included_in_core_small: false,
     included_in_core_medium: false,
-    included_in_core_large: true,
+    included_in_core_large: false,
     is_billable: true,
     annual_price_small: 100000,
     annual_price_medium: 200000,
@@ -502,7 +515,7 @@ export const MODULE_CATALOG: ModuleDefinition[] = [
     included_in_stages: ["academic", "finance", "full"],
     included_in_core_small: false,
     included_in_core_medium: false,
-    included_in_core_large: true,
+    included_in_core_large: false,
     is_billable: true,
     annual_price_small: 100000,
     annual_price_medium: 200000,
@@ -519,7 +532,7 @@ export const MODULE_CATALOG: ModuleDefinition[] = [
     included_in_stages: ["academic", "finance", "full"],
     included_in_core_small: false,
     included_in_core_medium: false,
-    included_in_core_large: true,
+    included_in_core_large: false,
     is_billable: true,
     annual_price_small: 100000,
     annual_price_medium: 200000,
@@ -776,4 +789,55 @@ export function buildModuleDisplayList(params: {
       route_count: mod.route_prefixes.length,
     };
   });
+}
+
+// ─── Packs ───────────────────────────────────────────────────────────────────
+// What a modular school buys. Everything not listed here is in the free basics.
+export interface ModulePack {
+  key: "fees" | "academics" | "boarding" | "administration";
+  name: string;
+  description: string;
+  modules: ModuleKey[];
+  annual_price: Record<SchoolSizeBand, number>;
+}
+
+export const MODULE_PACKS: ModulePack[] = [
+  {
+    key: "fees",
+    name: "Fees & Parents",
+    description: "Fees, receipts, budget and the parent portal.",
+    modules: ["finance", "parent_portal"],
+    annual_price: { small: 300_000, medium: 600_000, large: 1_050_000 },
+  },
+  {
+    key: "academics",
+    name: "Academics",
+    description: "Marks, exams, report cards and analytics.",
+    modules: ["marks", "exams", "reports", "analytics"],
+    annual_price: { small: 250_000, medium: 500_000, large: 875_000 },
+  },
+  {
+    key: "boarding",
+    name: "Boarding & Welfare",
+    description: "Dormitory, sick bay, discipline and canteen.",
+    modules: ["dorm", "health", "discipline", "canteen"],
+    annual_price: { small: 250_000, medium: 500_000, large: 875_000 },
+  },
+  {
+    key: "administration",
+    name: "Administration",
+    description: "Payroll, library, transport and assets.",
+    modules: ["payroll", "library", "transport", "assets"],
+    annual_price: { small: 150_000, medium: 300_000, large: 525_000 },
+  },
+];
+
+export function getPackForModule(moduleKey: string): ModulePack | undefined {
+  const key = resolveModuleKey(moduleKey);
+  return MODULE_PACKS.find((pack) => pack.modules.includes(key));
+}
+
+/** A pack is sold whole: asking for one of its areas buys all of them. */
+export function expandToPacks(moduleKeys: string[]): ModuleKey[] {
+  return [...new Set(moduleKeys.flatMap((key) => getPackForModule(key)?.modules ?? [resolveModuleKey(key)]))];
 }

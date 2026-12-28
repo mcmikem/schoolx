@@ -573,10 +573,16 @@ export default function TopBar({ pageTitle, onSignOut }: { pageTitle: string; on
                     : "Offline"
           }
         >
-          <span
-            className={`w-2 h-2 rounded-full shrink-0 ${isOnline ? "bg-emerald-500 animate-pulse" : "bg-amber-500"}`}
-            aria-hidden
-          />
+          {isOnline && pendingCount === 0 ? (
+            // On a phone there is no room for the word, and a lone dot in a
+            // circle read as an empty button.
+            <MaterialIcon icon="check_circle" className="text-emerald-600" style={{ fontSize: 20 }} />
+          ) : (
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 ${isOnline ? "bg-emerald-500" : "bg-amber-500"}`}
+              aria-hidden
+            />
+          )}
           {pendingCount > 0 ? (
             <>
               <MaterialIcon icon="cloud_upload" style={{ fontSize: 15 }} />

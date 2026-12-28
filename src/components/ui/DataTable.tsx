@@ -40,6 +40,8 @@ interface DataTableProps<T> {
   rowLabel?: (row: T) => string;
 }
 
+const PHONE_PAGE = 20;
+
 const alignClass = {
   left: "text-left",
   right: "text-right",
@@ -62,6 +64,9 @@ export function DataTable<T>({
   rowLabel,
 }: DataTableProps<T>) {
   const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(initialSort ?? null);
+
+  // A phone draws every row as a block, so a whole school is dozens of screens.
+  const [phoneRows, setPhoneRows] = useState(PHONE_PAGE);
 
   const sorted = useMemo(() => {
     if (!sort) return rows;
@@ -186,7 +191,7 @@ export function DataTable<T>({
       </div>
 
       <ul className="divide-y divide-[var(--border)]/70 sm:hidden">
-        {sorted.map((row) => (
+        {sorted.slice(0, phoneRows).map((row) => (
           <li key={getRowId(row)}>
             <div
               role={onRowClick ? "button" : undefined}
@@ -225,6 +230,15 @@ export function DataTable<T>({
           </li>
         ))}
       </ul>
+      {sorted.length > phoneRows && (
+        <button
+          type="button"
+          onClick={() => setPhoneRows((count) => count + PHONE_PAGE)}
+          className="min-h-11 w-full border-t border-[var(--border)] text-sm font-semibold text-[var(--primary)] sm:hidden"
+        >
+          Show {Math.min(PHONE_PAGE, sorted.length - phoneRows)} more of {sorted.length - phoneRows}
+        </button>
+      )}
 
       {footer && <div className="border-t border-[var(--border)] px-4 py-3 text-sm">{footer}</div>}
     </div>

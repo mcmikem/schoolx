@@ -2,6 +2,7 @@
 import dynamic from "next/dynamic";
 import { Suspense, useEffect, useRef, useState } from "react";
 import ExpiredNotice from "@/components/dashboard/ExpiredNotice";
+import PhoneTables from "@/components/dashboard/PhoneTables";
 import MobileBottomNav from "@/components/dashboard/MobileBottomNav";
 import SidebarShell from "@/components/dashboard/SidebarShell";
 import TopBar from "@/components/dashboard/TopBar";
@@ -609,6 +610,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
       </div>
 
       <MobileBottomNav />
+      <PhoneTables />
       {showDeferredChrome && (
         <>
           <OwlAssistant />

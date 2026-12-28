@@ -5,11 +5,11 @@ test("landing page renders primary CTAs", async ({ page }) => {
 
   await expect(
     page.getByRole("heading", {
-      name: /all-in-one.*school management/i,
+      name: /know who has paid.*report cards/i,
     }),
   ).toBeVisible();
   await expect(
-    page.getByRole("link", { name: /start free trial/i }).first(),
+    page.getByRole("link", { name: /free trial/i }).first(),
   ).toBeVisible();
   await expect(
     page.getByRole("link", { name: /sign in/i }).first(),
@@ -30,7 +30,7 @@ test("pricing section shows correct plans", async ({ page }) => {
   await expect(page.getByText("UGX 1,400").first()).toBeVisible();
   await expect(page.getByText("UGX 2,450").first()).toBeVisible();
   await expect(page.getByText("UGX 3,850").first()).toBeVisible();
-  await expect(page.getByText("UGX 8-15M").first()).toBeVisible();
+  await expect(page.getByText(/UGX 8-15M/).first()).toBeVisible();
 });
 
 test("parent portal login page renders", async ({ page }) => {

@@ -6,6 +6,7 @@ import { useParentPortal } from "@/components/parent-portal/ParentPortalProvider
 import ParentPortalShell from "@/components/parent-portal/ParentPortalShell";
 import { Card, CardBody } from "@/components/ui/Card";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { StatStrip } from "@/components/ui/StatStrip";
 import { useAuth } from "@/lib/auth-context";
 import { timeoutFallback, withTimeout } from "@/lib/hooks/utils";
 import {
@@ -77,31 +78,20 @@ export default function ParentAttendancePage() {
 
         <ChildSelector />
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          {[
+        <StatStrip
+          variant="flat"
+          columns={4}
+          items={[
             {
               label: "Attendance Rate",
               value: `${attendanceRate}%`,
-              icon: "percent",
-              color: attendanceRate >= 80 ? "text-emerald-600" : "text-red-600",
+              tone: attendanceRate >= 80 ? "positive" : "negative",
             },
-            { label: "Present", value: stats.present, icon: "check_circle", color: "text-emerald-600" },
-            { label: "Absent", value: stats.absent, icon: "cancel", color: "text-red-600" },
-            { label: "Late", value: stats.late, icon: "schedule", color: "text-amber-600" },
-          ].map((s) => (
-            <Card key={s.label}>
-              <CardBody className="text-center space-y-2 bg-[var(--portal-surface-tint)]">
-                <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-[15px] border border-[var(--border)] bg-[var(--surface-container-low)]">
-                  <MaterialIcon icon={s.icon} className={`text-xl ${s.color}`} />
-                </div>
-                <p className={`text-2xl font-black ${s.color}`}>{s.value}</p>
-                <p className="text-xs font-bold uppercase tracking-widest text-[var(--on-surface-variant)]">
-                  {s.label}
-                </p>
-              </CardBody>
-            </Card>
-          ))}
-        </div>
+            { label: "Present", value: stats.present, tone: "positive" },
+            { label: "Absent", value: stats.absent, tone: "negative" },
+            { label: "Late", value: stats.late, tone: "warning" },
+          ]}
+        />
 
         <Card>
           <CardBody>

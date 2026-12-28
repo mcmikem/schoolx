@@ -301,7 +301,7 @@ export function useMoney(schoolId?: string) {
   const byCategory = useMemo(() => {
     const map = new Map<string, number>();
     for (const e of expenses) {
-      if (e.status === "rejected") continue;
+      if (e.status !== "approved" && e.status !== "paid") continue;
       map.set(e.category, (map.get(e.category) ?? 0) + Number(e.amount || 0));
     }
     return [...map.entries()].map(([category, amount]) => ({ category, amount })).sort((a, b) => b.amount - a.amount);

@@ -148,13 +148,13 @@ describe("Production Hardening Regression Tests", () => {
       expect(stripeWebhook).toContain("charge.refunded");
     });
 
-    it("should have MoneyUnify HMAC signature verification in mobile money webhook", () => {
+    it("should re-check mobile money callbacks with the provider before activating", () => {
       const mobileMoney = require("fs").readFileSync(
         require("path").join(process.cwd(), "src/app/api/payment/webhook/mobile-money/route.ts"),
         "utf8",
       );
-      expect(mobileMoney).toContain("verifyMoneyUnifySignature");
-      expect(mobileMoney).toContain("crypto.timingSafeEqual");
+      expect(mobileMoney).toContain("settleSubscriptionMomo");
+      expect(mobileMoney).not.toContain("applyCompletedPayment");
     });
   });
 

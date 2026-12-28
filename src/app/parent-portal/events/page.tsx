@@ -193,8 +193,9 @@ export default function ParentEventsPage() {
                 )}
                 {upcoming.map((ev) => {
                   const start = new Date(ev.start_date + "T00:00:00");
-                  const label = ev.end_date
-                    ? `${start.toLocaleDateString("en-GB", { day: "2-digit", month: "short" })} – ${new Date(ev.end_date + "T00:00:00").toLocaleDateString("en-GB", { day: "2-digit", month: "short" })} ${start.getFullYear()}`
+                  const end = ev.end_date ? new Date(ev.end_date + "T00:00:00") : null;
+                  const label = end
+                    ? `${start.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: end.getFullYear() === start.getFullYear() ? undefined : "numeric" })} – ${end.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}`
                     : start.toLocaleDateString("en-GB", {
                         weekday: "short",
                         day: "2-digit",

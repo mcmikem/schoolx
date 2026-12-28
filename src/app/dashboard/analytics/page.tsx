@@ -182,9 +182,7 @@ export default function AnalyticsPage() {
                     }}
                   />
                 </div>
-                <p className="text-xs text-[var(--on-surface-variant)]">
-                  Collected ÷ billed across every fee structure — not one term
-                </p>
+                <p className="text-xs text-[var(--on-surface-variant)]">Collected ÷ billed, all fee periods</p>
               </CardBody>
             </Card>
             <Card className="!bg-surface-container-low/40">

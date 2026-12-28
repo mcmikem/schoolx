@@ -34,9 +34,10 @@ describe("StatStrip", () => {
     expect(container.querySelectorAll(".rounded-2xl")).toHaveLength(0);
   });
 
-  it("keeps the card treatment for pages that have not moved to the flat strip", () => {
+  it("rules off each figure instead of boxing it", () => {
     const { container } = render(<StatStrip items={[{ label: "Students", value: "420" }]} />);
-    expect(container.querySelector(".rounded-2xl")).not.toBeNull();
+    expect(container.querySelector(".rounded-2xl")).toBeNull();
+    expect(container.querySelector("dl > div")).toHaveClass("sm:border-t");
   });
 
   it("announces changing values when asked", () => {

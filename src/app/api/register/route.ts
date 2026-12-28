@@ -23,7 +23,7 @@ import { buildUgandaAcademicTerms, buildUgandaCalendarEvents } from "@/lib/ugand
 import { normalizeAuthPhone } from "@/lib/validation";
 import { buildDefaultClasses, type SchoolSetupType } from "@/lib/school-setup";
 import { logger } from "@/lib/logger";
-import { type ModuleKey } from "@/lib/modules/catalog";
+import { expandToPacks, getPackForModule, type ModuleKey } from "@/lib/modules/catalog";
 import { generateWhatsAppShareLink } from "@/lib/whatsapp";
 import { PLATFORM_SUPPORT_PHONE } from "@/lib/support-contact";
 import { generateSchoolCode } from "@/lib/server/marketer-logic";
@@ -55,28 +55,13 @@ interface RegisterRequest {
   privacyNoticeVersion?: string;
 }
 
-const REGISTRATION_MODULE_KEYS: ModuleKey[] = [
-  "reports",
-  "students",
-  "canteen",
-  "finance",
-  "attendance",
-  "communications",
-];
-
 const SUPPORT_WHATSAPP = process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || PLATFORM_SUPPORT_PHONE;
 
+/** Keeps only areas that are sold, and fills out each one to its whole pack. */
 function normalizeSelectedModules(raw: unknown): ModuleKey[] {
   if (!Array.isArray(raw)) return [];
-  const unique = new Set<ModuleKey>();
-  for (const value of raw) {
-    if (typeof value !== "string") continue;
-    const moduleKey = value as ModuleKey;
-    if (REGISTRATION_MODULE_KEYS.includes(moduleKey)) {
-      unique.add(moduleKey);
-    }
-  }
-  return Array.from(unique);
+  const sold = raw.filter((value): value is string => typeof value === "string" && !!getPackForModule(value));
+  return expandToPacks(sold);
 }
 
 function formatModuleRequestMessage(params: {
@@ -202,7 +187,7 @@ export async function POST(request: NextRequest) {
       normalizedBillingMode === "modular"
         ? normalizedModules.length > 0
           ? normalizedModules
-          : (["reports", "attendance"] as ModuleKey[])
+          : expandToPacks(["reports"])
         : [];
 
     if (schoolName.trim().length < 3) {

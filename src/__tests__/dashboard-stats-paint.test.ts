@@ -16,8 +16,9 @@ jest.mock("@/lib/logger", () => ({
   },
 }));
 
+const mockAuth = { isDemo: false, user: { id: "head" } };
 jest.mock("@/lib/auth-context", () => ({
-  useAuth: () => ({ isDemo: false }),
+  useAuth: () => mockAuth,
 }));
 
 jest.mock("@/lib/offline", () => ({
@@ -64,7 +65,7 @@ describe("useDashboardStats instant paint", () => {
   });
 
   it("paints memory-cached stats on the first render with loading already false", () => {
-    setCachedData("dashboard-stats:school-1:all:all", {
+    setCachedData("dashboard-stats:school-1:head:all:all", {
       stats: {
         totalStudents: 24,
         maleStudents: 12,
@@ -86,6 +87,21 @@ describe("useDashboardStats instant paint", () => {
     expect(result.current.stats.totalStudents).toBe(24);
     expect(result.current.stats.feesCollected).toBe(600);
     expect(result.current.loading).toBe(false);
+    unmount();
+  });
+
+  it("never shows one person the figures saved for another", () => {
+    // A teacher counts only their own class. On a shared device the head
+    // teacher must not be handed that as the school total.
+    setCachedData("dashboard-stats:school-1:teacher:all:all", {
+      stats: { totalStudents: 1, feesCollected: 375 },
+      savedAt: Date.now(),
+    });
+
+    const { result, unmount } = renderHook(() => useDashboardStats("school-1"));
+
+    expect(result.current.stats.totalStudents).toBe(0);
+    expect(result.current.loading).toBe(true);
     unmount();
   });
 

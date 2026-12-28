@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { apiError, apiSuccess, handleApiError, validateRequiredFields, rateLimit } from "@/lib/api-utils";
 import { createManagedUserAccount, createSupabaseAdminClient } from "@/lib/server/user-provisioning";
 import { PASSWORD_POLICY_MESSAGE } from "@/lib/password-policy";
+import { superAdminSetupAllowed } from "@/lib/setup-gate";
 
 interface SetupAdminRequest {
   name: string;
@@ -12,6 +13,10 @@ interface SetupAdminRequest {
 let setupAdminInProgress = false;
 
 export async function POST(request: NextRequest) {
+  if (!superAdminSetupAllowed()) {
+    return apiError("Not found", 404);
+  }
+
   if (setupAdminInProgress) {
     return apiError("Setup is already in progress. Please retry in a moment.", 409);
   }

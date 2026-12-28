@@ -4,6 +4,7 @@ import { EmptyState } from "@/components/EmptyState";
 import MaterialIcon from "@/components/MaterialIcon";
 import { PageErrorBoundary } from "@/components/PageErrorBoundary";
 import StudentPicker from "@/components/students/StudentPicker";
+import { rowToSeverity, severityToRow } from "@/lib/behavior-record";
 import { useToast } from "@/components/Toast";
 import { Card, CardBody } from "@/components/ui/Card";
 import { Button } from "@/components/ui/index";
@@ -88,7 +89,14 @@ export default function BehaviorPage() {
         throw error;
       }
       errorShownRef.current = false;
-      setLogs(data || []);
+      setLogs(
+        (data || []).map((row: any) => ({
+          ...row,
+          type: row.category || "Other",
+          severity: rowToSeverity(row),
+          incident_date: row.date,
+        })),
+      );
     } catch (err) {
       logger.error("Error fetching behavior logs:", err);
       if (!errorShownRef.current) {
@@ -108,6 +116,10 @@ export default function BehaviorPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!school?.id) return;
+    if (!formData.student_id) {
+      toast.error("Choose a pupil first");
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -115,9 +127,10 @@ export default function BehaviorPage() {
         school_id: school.id,
         student_id: formData.student_id,
         description: formData.description,
-        type: formData.type,
-        severity: formData.severity,
-        incident_date: formData.incident_date,
+        category: formData.type,
+        // An unchanged severity keeps the record's own type and points.
+        ...(editingLog && formData.severity === editingLog.severity ? {} : severityToRow(formData.severity)),
+        date: formData.incident_date,
         action_taken: formData.action_taken,
         recorded_by: user?.id,
       };
@@ -354,7 +367,11 @@ export default function BehaviorPage() {
               <div className="p-6 border-b border-[var(--border)]">
                 <div className="flex items-center justify-between">
                   <h2 className="text-lg font-semibold text-[var(--t1)]">{editingLog ? "Edit Log" : "Add Log"}</h2>
-                  <button onClick={closeModal} aria-label="Close" className="tap-44 p-2 text-[var(--t3)] hover:text-[var(--t1)]">
+                  <button
+                    onClick={closeModal}
+                    aria-label="Close"
+                    className="tap-44 p-2 text-[var(--t3)] hover:text-[var(--t1)]"
+                  >
                     <MaterialIcon icon="close" className="text-xl" />
                   </button>
                 </div>
@@ -381,8 +398,11 @@ export default function BehaviorPage() {
                 </div>
 
                 <div>
-                  <label className="text-sm font-medium text-[var(--t1)] mb-2 block" htmlFor="incident-type">Incident Type</label>
-                  <select id="incident-type"
+                  <label className="text-sm font-medium text-[var(--t1)] mb-2 block" htmlFor="incident-type">
+                    Incident Type
+                  </label>
+                  <select
+                    id="incident-type"
                     value={formData.type}
                     onChange={(e) => setFormData({ ...formData, type: e.target.value })}
                     className="input"
@@ -398,8 +418,11 @@ export default function BehaviorPage() {
                 </div>
 
                 <div>
-                  <label className="text-sm font-medium text-[var(--t1)] mb-2 block" htmlFor="severity">Severity</label>
-                  <select id="severity"
+                  <label className="text-sm font-medium text-[var(--t1)] mb-2 block" htmlFor="severity">
+                    Severity
+                  </label>
+                  <select
+                    id="severity"
                     value={formData.severity}
                     onChange={(e) => setFormData({ ...formData, severity: e.target.value })}
                     className="input"
@@ -415,8 +438,11 @@ export default function BehaviorPage() {
                 </div>
 
                 <div>
-                  <label className="text-sm font-medium text-[var(--t1)] mb-2 block" htmlFor="incident-date">Incident Date</label>
-                  <input id="incident-date"
+                  <label className="text-sm font-medium text-[var(--t1)] mb-2 block" htmlFor="incident-date">
+                    Incident Date
+                  </label>
+                  <input
+                    id="incident-date"
                     type="date"
                     value={formData.incident_date}
                     onChange={(e) => setFormData({ ...formData, incident_date: e.target.value })}
@@ -426,8 +452,11 @@ export default function BehaviorPage() {
                 </div>
 
                 <div>
-                  <label className="text-sm font-medium text-[var(--t1)] mb-2 block" htmlFor="description">Description</label>
-                  <textarea id="description"
+                  <label className="text-sm font-medium text-[var(--t1)] mb-2 block" htmlFor="description">
+                    Description
+                  </label>
+                  <textarea
+                    id="description"
                     value={formData.description}
                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                     className="input"
@@ -438,8 +467,11 @@ export default function BehaviorPage() {
                 </div>
 
                 <div>
-                  <label className="text-sm font-medium text-[var(--t1)] mb-2 block" htmlFor="action-taken">Action Taken</label>
-                  <textarea id="action-taken"
+                  <label className="text-sm font-medium text-[var(--t1)] mb-2 block" htmlFor="action-taken">
+                    Action Taken
+                  </label>
+                  <textarea
+                    id="action-taken"
                     value={formData.action_taken}
                     onChange={(e) => setFormData({ ...formData, action_taken: e.target.value })}
                     className="input"

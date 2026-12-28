@@ -512,7 +512,7 @@ export default function StudentRegistryPanel({
       {(canManage || lowBandwidthMode) && (
         <section className="mb-4 border-b border-[var(--border)] pb-4">
           {canBulkAdmin && (
-            <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="hidden flex-wrap items-start justify-between gap-4 sm:flex">
               <div>
                 <div className="text-sm font-semibold uppercase tracking-[0.3em] text-[var(--secondary)] mb-2">
                   Quick import

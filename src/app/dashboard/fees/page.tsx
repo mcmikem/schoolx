@@ -2024,15 +2024,25 @@ export default function FinanceHubPage() {
         <PageHeader
           title="Fees Tracker"
           subtitle="All fee periods · includes unpaid arrears"
-          variant="premium"
+          variant="standard"
           actions={
             <div className="flex items-center gap-2 justify-start lg:justify-end">
               <SavedIndicator savedAt={paymentSavedAt} label="Payment saved" />
-              <Button variant="primary" size="sm" onClick={() => openPaymentModal()} data-tour="add-payment">
+              <Button
+                variant="primary"
+                size="sm"
+                className="whitespace-nowrap"
+                onClick={() => openPaymentModal()}
+                data-tour="add-payment"
+              >
                 <MaterialIcon icon="payments" />
                 Add Payment
               </Button>
-              <VideoLessonButton lesson="fees" label="Watch how" />
+              <VideoLessonButton
+                lesson="fees"
+                label="Watch how"
+                className="whitespace-nowrap max-sm:[&>span:last-child]:sr-only"
+              />
               {/* Six free-standing buttons pushed "Add Payment" off the
                   first screenful and made every action look equally urgent.
                   One primary, the rest behind a menu. */}
@@ -2046,7 +2056,7 @@ export default function FinanceHubPage() {
                   aria-label="More fee actions"
                 >
                   <MaterialIcon icon="more_horiz" />
-                  More
+                  <span className="max-sm:sr-only">More</span>
                 </Button>
               </div>
             </div>
@@ -2105,46 +2115,20 @@ export default function FinanceHubPage() {
         <section
           aria-label="All fee periods position"
           aria-busy={feeBalancesLoading}
-          className="border-y border-[var(--border)]"
+          className="border-b border-[var(--border)] pb-4"
         >
-          <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border)]">
-            {[
-              { label: "Expected", value: partition.totalExpected, tone: "text-[var(--t1)]" },
-              { label: "Collected", value: partition.totalPaid, tone: "text-[var(--green)]" },
-              { label: "Outstanding", value: partition.totalBalance, tone: "text-[var(--red)]" },
-            ].map((cell, i) => (
-              <div
-                key={cell.label}
-                className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 py-2.5 sm:block sm:px-5 sm:py-4"
-              >
-                <div className="text-xs font-black uppercase tracking-[0.2em] text-[var(--t3)]">{cell.label}</div>
-                <div className={`text-lg sm:mt-1.5 sm:text-2xl font-extrabold tabular-nums leading-none ${cell.tone}`}>
-                  {feeBalancesLoading ? "Loading…" : formatCurrency(cell.value)}
-                </div>
-                {i === 0 && partition.billed < partition.roster && (
-                  <div className="w-full mt-1 sm:mt-1.5 text-xs text-[var(--t3)] tabular-nums">
-                    {partition.billed} of {partition.roster} pupils billed
-                  </div>
-                )}
-              </div>
-            ))}
+          <div className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--t3)]">Collected</div>
+          <div className="mt-2 font-heading text-[2rem] font-bold leading-none tabular-nums text-[var(--t1)] sm:text-4xl">
+            {feeBalancesLoading ? "Loading…" : formatCurrency(partition.totalPaid)}
           </div>
           {feeBalancesLoading ? (
-            <div role="status" className="border-t border-[var(--border)] px-4 py-3 text-sm text-[var(--t3)]">
+            <div role="status" className="mt-3 text-sm text-[var(--t3)]">
               Loading fee balances…
             </div>
           ) : (
-            <div className="border-t border-[var(--border)] px-4 py-3 sm:px-5">
-              <div className="flex items-center justify-between gap-3 mb-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-[var(--t2)]">
-                  {partition.realizationRate}% collected
-                </span>
-                <span className="text-xs text-[var(--t3)] tabular-nums">
-                  {partition.cleared} cleared · {partition.partial + partition.owing} still owing
-                </span>
-              </div>
+            <>
               <div
-                className="h-2 w-full rounded-full bg-[var(--surface-container)] overflow-hidden"
+                className="mt-4 h-1.5 w-full overflow-hidden bg-[var(--surface-container)]"
                 role="progressbar"
                 aria-valuenow={partition.realizationRate}
                 aria-valuemin={0}
@@ -2152,12 +2136,30 @@ export default function FinanceHubPage() {
                 aria-label="Fees collected"
               >
                 <div
-                  className="h-full rounded-full bg-[var(--green)] transition-all duration-700"
+                  className="h-full bg-[var(--primary)] transition-all duration-700"
                   style={{ width: `${Math.min(100, Math.max(0, partition.realizationRate))}%` }}
                 />
               </div>
-            </div>
+              <div className="mt-2 text-sm text-[var(--t2)]">
+                {partition.realizationRate}% collected of {formatCurrency(partition.totalExpected)} expected
+                {partition.billed < partition.roster && ` · ${partition.billed} of ${partition.roster} pupils billed`}
+              </div>
+            </>
           )}
+          <dl className="mt-4 divide-y divide-[var(--border)] border-t border-[var(--border)]">
+            <div className="flex items-baseline justify-between gap-3 py-2.5">
+              <dt className="text-sm text-[var(--t2)]">
+                Outstanding · {partition.partial + partition.owing} still owing
+              </dt>
+              <dd className="text-base font-extrabold tabular-nums text-[var(--red)]">
+                {feeBalancesLoading ? "Loading…" : formatCurrency(partition.totalBalance)}
+              </dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-3 py-2.5">
+              <dt className="text-sm text-[var(--t2)]">Fully paid</dt>
+              <dd className="text-base font-extrabold tabular-nums">{partition.cleared} pupils</dd>
+            </div>
+          </dl>
         </section>
 
         <div className="mb-3">
@@ -2169,7 +2171,7 @@ export default function FinanceHubPage() {
           tab bar nested inside the first, so the screen had two "where am I"
           indicators and the list sat three quarters of a way down the page.
         */}
-        <div className="flex gap-1 p-1 bg-[var(--surface-container-low)] rounded-xl mb-5 overflow-x-auto">
+        <div className="flex gap-1 p-1 bg-[var(--surface-container-low)] rounded-xl mb-5 overflow-x-auto no-scrollbar">
           {FINANCE_TABS.map((t) => {
             const active =
               t.id === "balances"

@@ -127,7 +127,7 @@ function signatureCell(
     ? `<img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(signedLabel)}" style="max-height:52px;max-width:140px;object-fit:contain;">`
     : `<div style="border-bottom:1px solid #000;width:140px;height:34px;"></div>`;
   const label = imageUrl ? signedLabel : caption;
-  return `<div style="text-align:center;width:33%;">${visual}<div style="font-size:9.5px;margin-top:3px;color:${brand};">${escapeHtml(label)}</div></div>`;
+  return `<div style="text-align:center;">${visual}<div style="font-size:9.5px;margin-top:3px;color:${brand};">${escapeHtml(label)}</div></div>`;
 }
 
 export function generateUgandaPrimaryHTML(input: UgandaPrintInput): string {
@@ -148,14 +148,15 @@ export function ugandaDocumentShell(title: string, bodyHtml: string): string {
   @page { size: A4 portrait; margin: 10mm; }
   html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body{
-    font-family:Arial,Helvetica,sans-serif;color:#000;background:#fff;
-    width:190mm;margin:0 auto;padding:0;font-size:11.5px;line-height:1.28;
+    font-family:Arial,Helvetica,sans-serif;color:#0f172a;background:#fff;
+    width:190mm;margin:0 auto;padding:0;font-size:11.5px;line-height:1.35;
   }
   /* Screen preview only -- the paper already has @page margins. */
   @media screen { body{width:auto;max-width:190mm;padding:12px;} }
   table{width:100%;border-collapse:collapse;margin:0;}
-  th,td{border:1px solid #000;padding:4px 6px;vertical-align:middle;}
-  h2.section{font-size:12px;font-weight:bold;margin:10px 0 3px;letter-spacing:.02em;}
+  th,td{border:1px solid #94a3b8;padding:7px 7px;vertical-align:middle;}
+  th{font-size:10px;letter-spacing:.04em;}
+  h2.section{font-size:11px;font-weight:bold;margin:12px 0 4px;letter-spacing:.08em;}
   .page-break{page-break-before:always;}
   /* Never orphan a signature from the page it belongs to. */
   .signatures{page-break-inside:avoid;}
@@ -282,16 +283,6 @@ export function generateUgandaPrimaryBody(input: UgandaPrintInput): string {
     ? ""
     : `<p style="font-size:9px;color:#666;margin:3px 0 0;">Not recorded for this pupil this term.</p>`;
 
-  // `label` is an internal constant, never user input, so it is interpolated
-  // directly -- escaping it would entity-encode the apostrophe in "Teacher's"
-  // for no benefit. The free-text remark beside it is always escaped.
-  const remarkBlock = (label: string, text: string): string => `
-    <div style="page-break-inside:avoid;">
-      <p style="font-size:11px;font-weight:bold;margin:9px 0 1px;">${label}:</p>
-      ${text ? `<p style="font-size:11px;margin:0 0 1px;">${escapeHtml(text)}</p>` : ""}
-      <div style="border-bottom:1px solid #000;height:24px;"></div>
-    </div>`;
-
   // No photo is common -- most schools never upload one. An empty dashed box
   // reads as a broken image, so fall back to the pupil's initials on the brand
   // wash, which looks deliberate and still identifies the child at a glance.
@@ -306,38 +297,78 @@ export function generateUgandaPrimaryBody(input: UgandaPrintInput): string {
     : `<div style="width:84px;height:102px;border:1.5px solid ${brand.wash === brand.ink ? "#ccc" : brand.ink};background:${brand.wash};display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:bold;color:${brand.ink};">${escapeHtml(initials)}</div>`;
 
   const identity = (label: string, value: string): string =>
-    `<div><span style="display:inline-block;width:56px;">${escapeHtml(label)}:</span> <span style="display:inline-block;border-bottom:1px solid #000;min-width:104px;padding:0 3px;">${escapeHtml(value)}</span></div>`;
+    `<div style="border-bottom:1px solid #cbd5e1;padding-bottom:2px;"><span style="color:#64748b;">${escapeHtml(label)}:</span> <span style="font-weight:bold;">${escapeHtml(value)}</span></div>`;
 
   const watermark = school.logoUrl
     ? `<img src="${escapeHtml(school.logoUrl)}" alt="" aria-hidden="true" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:290px;height:290px;object-fit:contain;opacity:.05;">`
-    : `<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:42px;font-weight:bold;color:${brand.ink};opacity:.045;white-space:nowrap;letter-spacing:.04em;">${escapeHtml(school.name || "")}</div>`;
+    : `<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:30px;font-weight:bold;color:${brand.ink};opacity:.045;white-space:nowrap;letter-spacing:.04em;">${escapeHtml(school.name || "")}</div>`;
+
+  const heading = (label: string): string => `<h2 class="section" style="color:${brand.ink};">${label}</h2>`;
+
+  // The four things a parent looks for first, before any table.
+  const results: Array<[string, string]> = [
+    ["AVERAGE", totals.avgMean === null ? "—" : `${totals.avgMean}%`],
+    ["AGGREGATE", cell(totals.aggSum)],
+    ["DIVISION", totals.division.trim().replace(/^div\b:?\s*/i, "") || "—"],
+  ];
+  if (input.position) results.push(["POSITION IN CLASS", String(input.position)]);
+  const resultStrip = `<div style="display:flex;justify-content:space-between;gap:10px;border-top:1.5px solid #0f172a;border-bottom:1.5px solid #0f172a;margin-top:10px;padding:6px 2px;">${results
+    .map(
+      ([label, value]) =>
+        `<div style="font-size:9px;letter-spacing:.08em;color:#475569;">${label} <span style="font-size:17px;font-weight:bold;letter-spacing:0;color:#0f172a;margin-left:5px;">${escapeHtml(value)}</span></div>`,
+    )
+    .join("")}</div>`;
+
+  // Ruled like the paper form: the remark on the left, its signature on the
+  // right. The school stamp goes across the head teacher's signature.
+  const remarkRow = (label: string, text: string, signature: string): string => `
+    <div style="page-break-inside:avoid;border-bottom:1px solid #94a3b8;margin-top:10px;display:flex;align-items:flex-end;gap:16px;padding-bottom:6px;">
+      <div style="flex:1;">
+        <p style="font-size:9.5px;font-weight:bold;letter-spacing:.06em;margin:0 0 3px;color:${brand.ink};">${label}:</p>
+        <p style="font-size:12px;margin:0;min-height:34px;">${escapeHtml(text)}</p>
+      </div>
+      <div style="width:180px;display:flex;flex-direction:column;align-items:center;">${signature}</div>
+    </div>`;
+
+  const crest = school.logoUrl
+    ? `<img src="${escapeHtml(school.logoUrl)}" alt="School logo" style="width:84px;height:84px;object-fit:contain;">`
+    : `<div aria-hidden="true" style="width:80px;height:80px;border-radius:50%;border:3px double ${brand.ink};display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:bold;color:${brand.ink};">${escapeHtml(
+        (school.name || "")
+          .split(/\s+/)
+          .filter((word) => /^[a-z]/i.test(word))
+          .slice(0, 3)
+          .map((word) => word[0].toUpperCase())
+          .join(""),
+      )}</div>`;
 
   return `<div class="uganda-report" style="position:relative;">
     <div aria-hidden="true" style="position:absolute;inset:0;overflow:hidden;pointer-events:none;">${watermark}</div>
-    <div style="position:relative;text-align:center;">
-      ${school.logoUrl ? `<img src="${escapeHtml(school.logoUrl)}" alt="School logo" style="max-height:62px;max-width:104px;object-fit:contain;margin:0 auto 2px;">` : ""}
-      <div style="font-size:9px;font-weight:bold;letter-spacing:2px;color:${brand.ink};opacity:.75;">THE REPUBLIC OF UGANDA</div>
-      <div style="font-size:22px;font-weight:bold;line-height:1.1;color:${brand.ink};">${escapeHtml(school.name || "SCHOOL NAME")}</div>
-      <div style="font-size:10.5px;font-weight:bold;letter-spacing:.4px;">MINISTRY OF EDUCATION AND SPORTS</div>
-      ${contact ? `<div style="font-size:9.5px;color:#333;">${escapeHtml(contact)}</div>` : ""}
-      ${school.motto ? `<div style="font-size:9.5px;font-style:italic;color:#444;">${escapeHtml(school.motto)}</div>` : ""}
-      <div style="display:inline-block;border:2px solid ${brand.ink};color:${brand.ink};padding:3px 18px;font-size:12px;font-weight:bold;letter-spacing:.5px;margin-top:6px;">PRIMARY PUPIL'S PROGRESS REPORT</div>
-    </div>
-
-    <div style="display:flex;gap:8px;align-items:flex-start;margin:8px 0 2px;">
-      <div style="width:84px;flex:none;">${photo}</div>
-      <div style="flex:1;display:grid;grid-template-columns:1fr 1fr;gap:1px 12px;font-size:10.5px;">
-        ${identity("Name", pupil.name)}
-        ${identity("LIN", pupil.studentNumber)}
-        ${identity("Class", pupil.className)}
-        ${identity("Term", String(pupil.term))}
-        ${identity("Year", pupil.year)}
-        ${identity("Gender", pupil.gender)}
-        <div style="grid-column:1 / -1;">${identity("Attendance", `${pupil.attendancePresent ?? "—"} / ${pupil.attendanceTotal ?? "—"}`)}</div>
+    <div style="position:relative;">
+    <div style="display:flex;align-items:center;gap:12px;border-bottom:4px solid ${brand.ink};padding-bottom:8px;">
+      <div style="width:90px;flex:none;">${crest}</div>
+      <div style="flex:1;text-align:center;">
+        <div style="font-size:8.5px;font-weight:bold;letter-spacing:2.5px;color:#475569;">THE REPUBLIC OF UGANDA · MINISTRY OF EDUCATION AND SPORTS</div>
+        <div style="font-size:24px;font-weight:bold;line-height:1.15;color:${brand.ink};margin:2px 0;">${escapeHtml(school.name || "SCHOOL NAME")}</div>
+        ${contact ? `<div style="font-size:10px;color:#334155;">${escapeHtml(contact)}</div>` : ""}
+        ${school.motto ? `<div style="font-size:10px;font-style:italic;color:#475569;">${escapeHtml(school.motto)}</div>` : ""}
       </div>
+      <div style="width:90px;flex:none;display:flex;justify-content:flex-end;">${photo}</div>
+    </div>
+    <div style="color:${brand.ink};text-align:center;font-size:13px;font-weight:bold;letter-spacing:.14em;margin-top:8px;">PRIMARY PUPIL'S PROGRESS REPORT</div>
+
+    <div style="display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:3px 14px;font-size:11px;margin-top:9px;">
+      ${identity("Name", pupil.name)}
+      ${identity("Class", pupil.className)}
+      ${identity("Term", String(pupil.term))}
+      ${identity("LIN", pupil.studentNumber)}
+      ${identity("Gender", pupil.gender)}
+      ${identity("Year", pupil.year)}
+      ${identity("Attendance", `${pupil.attendancePresent ?? "—"} / ${pupil.attendanceTotal ?? "—"}`)}
     </div>
 
-    <h2 class="section" style="color:${brand.ink};border-bottom:2px solid ${brand.ink};padding-bottom:1px;">ACADEMIC PERFORMANCE</h2>
+    ${resultStrip}
+
+    ${heading("ACADEMIC PERFORMANCE")}
     <table>
       <thead>
         <tr>
@@ -358,47 +389,30 @@ export function generateUgandaPrimaryBody(input: UgandaPrintInput): string {
     </table>
 
     <div style="display:flex;gap:12px;align-items:flex-start;">
-      <div style="width:52%;">
-        <h2 class="section" style="color:${brand.ink};border-bottom:2px solid ${brand.ink};padding-bottom:1px;">GRADING SYSTEM</h2>
+      <div style="width:50%;">
+        ${heading("GRADING SYSTEM")}
         <table>${legendHtml}</table>
       </div>
-      <div style="width:48%;">
-        <h2 class="section" style="color:${brand.ink};border-bottom:2px solid ${brand.ink};padding-bottom:1px;">BEHAVIOUR &amp; CO-CURRICULAR</h2>
-        <table>
-          <thead><tr>
-            ${td("Skill", "font-weight:bold;font-size:10px;text-align:left;")}
-            ${td("1-5", "font-weight:bold;font-size:10px;text-align:center;")}
-            ${td("Skill", "font-weight:bold;font-size:10px;text-align:left;")}
-            ${td("1-5", "font-weight:bold;font-size:10px;text-align:center;")}
-          </tr></thead>
-          <tbody>${behaviourBody}</tbody>
-        </table>
+      <div style="width:50%;">
+        ${heading("BEHAVIOUR &amp; CO-CURRICULAR (1-5)")}
+        <table><tbody>${behaviourBody}</tbody></table>
         ${behaviourFootnote}
       </div>
     </div>
 
-    ${remarkBlock("Class Teacher's Remarks", comments.classTeacher)}
-    ${remarkBlock("Head Teacher's Remarks", comments.hm)}
-
-    <div style="display:flex;justify-content:space-between;font-size:10.5px;margin-top:9px;">
-      <div><strong>Next Term Begins:</strong> <span style="border-bottom:1px solid #000;display:inline-block;min-width:110px;text-align:center;">${nextTermBegins ? escapeHtml(nextTermBegins) : "&nbsp;/&nbsp;/20&nbsp;&nbsp;&nbsp;"}</span></div>
-      <div><strong>Fees Balance:</strong> <span style="border-bottom:1px solid #000;display:inline-block;min-width:110px;text-align:center;">${feeBalance === null ? "Not recorded" : feeBalance > 0 ? money(feeBalance) : "Cleared"}</span></div>
+    ${remarkRow("Class Teacher's Remarks", comments.classTeacher, signatureCell(school.sigClassUrl, "Class Teacher", brand.ink, "Authorised signatory"))}
+    <div class="signatures">
+    ${remarkRow(
+      "Head Teacher's Remarks",
+      comments.hm,
+      `${signatureCell(school.sigHeadUrl, "Head Teacher", brand.ink, "Head Teacher")}<div style="font-size:7.5px;letter-spacing:.12em;color:#64748b;">SCHOOL STAMP${stampDate ? ` · ISSUED ${escapeHtml(stampDate)}` : ""}</div>`,
+    )}
     </div>
 
-    <div class="signatures" style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:22px;">
-      ${signatureCell(school.sigClassUrl, "Class Teacher", brand.ink, "Authorised signatory")}
-      <div style="width:33%;text-align:center;">
-        <div style="display:inline-block;border:2px solid ${brand.ink};border-radius:3px;padding:7px 12px;color:${brand.ink};">
-          ${
-            school.logoUrl
-              ? `<img src="${escapeHtml(school.logoUrl)}" alt="" style="max-height:30px;max-width:60px;object-fit:contain;margin:0 auto 3px;display:block;">`
-              : ""
-          }
-          <div style="font-size:8px;font-weight:bold;letter-spacing:1px;">SCHOOL STAMP</div>
-          ${stampDate ? `<div style="font-size:7px;letter-spacing:.5px;margin-top:1px;">ISSUED ${escapeHtml(stampDate)}</div>` : ""}
-        </div>
-      </div>
-      ${signatureCell(school.sigHeadUrl, "Head Teacher", brand.ink, "Head Teacher")}
+    <div style="display:flex;justify-content:space-between;gap:16px;margin-top:12px;font-size:12px;">
+      <div>Next Term Begins: <strong>${nextTermBegins ? escapeHtml(nextTermBegins) : "&nbsp;/&nbsp;/20&nbsp;&nbsp;&nbsp;"}</strong></div>
+      <div>Fees Balance: <strong>${feeBalance === null ? "Not recorded" : feeBalance > 0 ? money(feeBalance) : "Cleared"}</strong></div>
+    </div>
     </div>
   </div>`;
 }
@@ -423,7 +437,10 @@ export function generateNurseryReportBody(input: UgandaPrintInput): string {
     )
     .join("");
   const behaviourRows = (behaviour || [])
-    .map((b) => `<tr><td style="padding:4px 6px;border:1px solid #000;">${escapeHtml(b.skill)}</td><td style="padding:4px 6px;border:1px solid #000;text-align:center;">${b.rating ?? "—"}</td></tr>`)
+    .map(
+      (b) =>
+        `<tr><td style="padding:4px 6px;border:1px solid #000;">${escapeHtml(b.skill)}</td><td style="padding:4px 6px;border:1px solid #000;text-align:center;">${b.rating ?? "—"}</td></tr>`,
+    )
     .join("");
 
   return `

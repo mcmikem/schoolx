@@ -23,6 +23,8 @@ async function getKV(): Promise<{
   put: (k: string, v: string, opts?: { expirationTtl?: number }) => Promise<void>;
   delete: (k: string) => Promise<void>;
 } | null> {
+  // The binding only exists on the server; asking from a browser just rejects.
+  if (typeof window !== "undefined" && typeof process !== "undefined" && process.env.NODE_ENV !== "test") return null;
   try {
     const { getCloudflareContext } = await import("@opennextjs/cloudflare");
     const ctx = getCloudflareContext({ async: true }) as {

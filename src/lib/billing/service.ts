@@ -25,7 +25,7 @@ import {
   type Quote,
   type SchoolSizeBand,
 } from "./config";
-import { resolveModuleKey, type ModuleKey } from "@/lib/modules/catalog";
+import { resolveModuleKey, type ModuleKey, expandToPacks } from "@/lib/modules/catalog";
 
 type Admin = SupabaseClient<any, "public", any>;
 
@@ -202,7 +202,7 @@ export async function buildQuote(admin: Admin, params: QuoteParams): Promise<Bui
 
   // ── Module bundle quote ─────────────────────────────────────────────────
   if (params.action === "module") {
-    const moduleKeys = (params.moduleKeys || []).map((k) => resolveModuleKey(k)) as ModuleKey[];
+    const moduleKeys = expandToPacks(params.moduleKeys || []);
     if (moduleKeys.length === 0) throw new BillingError("Select at least one module", 400);
 
     const promo = await resolvePromoCode(admin, params.promoCode, "addon");

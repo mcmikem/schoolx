@@ -45,14 +45,14 @@ export default function TrialBanner() {
   if (dismissed || isDemo || isTester || isPaidPlan || school?.subscription_status !== "trial") return null;
 
   return (
-    <div className="bg-[#0045ad] border-b border-[#0045ad] px-3 py-1 sm:py-2">
+    <div className="bg-[#0045ad] border-b border-[#0045ad] px-3 py-0 sm:py-2">
       <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 sm:gap-3">
         <div className="flex items-center gap-2 flex-1 min-w-0">
           <div className="hidden sm:flex w-7 h-7 bg-amber-400 rounded-lg items-center justify-center shrink-0">
             <MaterialIcon icon="school" className="text-white" style={{ fontSize: 16 }} />
           </div>
           <div className="min-w-0">
-            <div className="text-sm font-semibold text-white [overflow-wrap:break-word]">
+            <div className="text-xs font-semibold text-white sm:text-sm [overflow-wrap:break-word]">
               {daysLeft > 0
                 ? `${daysLeft} day${daysLeft > 1 ? "s" : ""} left in free trial`
                 : "Trial expired - Upgrade now!"}
@@ -84,9 +84,8 @@ export default function TrialBanner() {
           {isRouteAllowed(user?.role as UserRole | undefined, "/dashboard/billing") ? (
             <a
               href="/dashboard/billing"
-              className="inline-flex items-center gap-1 text-xs font-bold text-[var(--t1)] px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-500 transition-all shadow-lg shadow-amber-500/20"
+              className="inline-flex items-center gap-1 text-xs font-bold text-amber-300 underline underline-offset-4 py-1.5 sm:text-[var(--t1)] sm:no-underline sm:px-3 sm:rounded-lg sm:bg-amber-400 sm:hover:bg-amber-500"
             >
-              <MaterialIcon icon="rocket_launch" style={{ fontSize: 14 }} />
               Upgrade Now
             </a>
           ) : (

@@ -26,6 +26,18 @@ export function Tabs({ tabs, activeTab, onChange, className = "", scroll = false
   const uid = useId();
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
+  // Past four tabs a phone shows a list to pick from: a row that has to be
+  // swiped hides most of the choices.
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia?.("(max-width: 639px)");
+    if (!query) return;
+    const update = () => setPhone(query.matches);
+    update();
+    query.addEventListener?.("change", update);
+    return () => query.removeEventListener?.("change", update);
+  }, []);
+
   const handleKeyDown = (e: React.KeyboardEvent, index: number) => {
     let nextIndex: number;
     if (e.key === "ArrowRight") {
@@ -40,6 +52,23 @@ export function Tabs({ tabs, activeTab, onChange, className = "", scroll = false
     onChange(nextTab.id);
     tabRefs.current[nextIndex]?.focus();
   };
+
+  if (phone && tabs.length > 4) {
+    return (
+      <select
+        aria-label="Section"
+        value={activeTab}
+        onChange={(e) => onChange(e.target.value)}
+        className={cn("input min-h-11 w-full text-base font-semibold", className)}
+      >
+        {tabs.map((tab) => (
+          <option key={tab.id} value={tab.id}>
+            {tab.count === undefined ? tab.label : `${tab.label} (${tab.count})`}
+          </option>
+        ))}
+      </select>
+    );
+  }
 
   return (
     <div

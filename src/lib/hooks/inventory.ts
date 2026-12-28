@@ -9,6 +9,25 @@ import { isDemoSchool } from "@/lib/demo-utils";
 import { DEMO_ASSETS } from "@/lib/demo-data";
 import { logger } from "@/lib/logger";
 
+// The stock screens speak of current and minimum stock; `assets` stores them as
+// quantity and reorder_level. An item with a minimum level is a consumable.
+function fromAssetRow(row: any) {
+  return {
+    ...row,
+    current_stock: row.quantity ?? 0,
+    min_stock_level: row.reorder_level ?? 0,
+    is_consumable: (row.reorder_level ?? 0) > 0,
+  };
+}
+
+function toAssetRow({ current_stock, min_stock_level, is_consumable, ...rest }: any) {
+  const row = { ...rest };
+  if (current_stock !== undefined) row.quantity = current_stock;
+  if (is_consumable !== undefined) row.reorder_level = is_consumable ? Math.max(1, min_stock_level || 0) : 0;
+  else if (min_stock_level !== undefined) row.reorder_level = min_stock_level;
+  return row;
+}
+
 export function useAssets(schoolId?: string) {
   const [assets, setAssets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -29,7 +48,7 @@ export function useAssets(schoolId?: string) {
       setLoading(true);
       const { data, error } = await supabase.from("assets").select("*").eq("school_id", querySchoolId).order("name");
       if (error) throw error;
-      setAssets(data || []);
+      setAssets((data || []).map(fromAssetRow));
     } catch (err) {
       logger.warn("Assets fetch error:", err);
     } finally {
@@ -57,7 +76,7 @@ export function useAssets(schoolId?: string) {
       const { data, error } = await withTimeout(
         supabase
           .from("assets")
-          .insert({ ...asset, school_id: querySchoolId })
+          .insert({ ...toAssetRow(asset), school_id: querySchoolId })
           .select()
           .single(),
         15000,
@@ -67,8 +86,9 @@ export function useAssets(schoolId?: string) {
         } as unknown as PostgrestSingleResponse<never>,
       );
       if (error) throw error;
-      setAssets((prev) => [data, ...prev]);
-      return data;
+      const created = fromAssetRow(data);
+      setAssets((prev) => [created, ...prev]);
+      return created;
     } catch (err: any) {
       throw new Error(err.message);
     }
@@ -81,7 +101,7 @@ export function useAssets(schoolId?: string) {
     }
     try {
       const { data, error } = await withTimeout(
-        supabase.from("assets").update(updates).eq("id", id).select().single(),
+        supabase.from("assets").update(toAssetRow(updates)).eq("id", id).select().single(),
         15000,
         {
           data: null,
@@ -89,8 +109,9 @@ export function useAssets(schoolId?: string) {
         } as unknown as PostgrestSingleResponse<never>,
       );
       if (error) throw error;
-      setAssets((prev) => prev.map((a) => (a.id === id ? data : a)));
-      return data;
+      const updated = fromAssetRow(data);
+      setAssets((prev) => prev.map((a) => (a.id === id ? updated : a)));
+      return updated;
     } catch (err: any) {
       throw new Error(err.message);
     }

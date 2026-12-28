@@ -117,11 +117,34 @@ export default function SchoolMobileMoneySettings() {
 
       <div className="card-body space-y-5">
         {!encryptionReady && (
-          <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+          <div
+            role="alert"
+            className="rounded-xl border border-[var(--amber)] bg-[var(--amber-soft)] p-3 text-sm text-[var(--on-surface)]"
+          >
             Secure storage is not ready on this server. An administrator must configure the payment credential
             encryption key before merchant details can be saved.
           </div>
         )}
+
+        <details className="border-b border-[var(--border)] pb-3 text-sm text-[var(--on-surface-variant)]">
+          <summary className="cursor-pointer py-2 font-bold text-[var(--on-surface)]">
+            How do we get these keys?
+          </summary>
+          <ol className="mt-1 list-decimal space-y-2 pl-5 leading-6">
+            <li>Have the school&apos;s registration documents and the ID of the person signing for it ready.</li>
+            <li>
+              Ask MTN and/or Airtel for a <strong>collections API account</strong> in the school&apos;s name. An
+              ordinary mobile money number or merchant code is not enough. MTN&apos;s portal is momodeveloper.mtn.com;
+              Airtel&apos;s is developers.airtel.africa.
+            </li>
+            <li>Ask them to register the payment callback shown below (choose “Production” to see it).</li>
+            <li>Paste the keys here, press “Test connection”, then enable live payments.</li>
+            <li>Make one small payment from a parent account and check that it shows before telling parents.</li>
+          </ol>
+          <p className="mt-2 leading-6">
+            Until then, parents can still pay fees the usual way and send the transaction code from the parent portal.
+          </p>
+        </details>
 
         {PROVIDERS.map(({ id, title, description }) => {
           const providerStatus = statuses[id];

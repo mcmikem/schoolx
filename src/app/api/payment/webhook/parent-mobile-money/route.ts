@@ -3,6 +3,7 @@ import { createServiceRoleClientOrThrow, rateLimit } from "@/lib/api-utils";
 import { decryptProviderCredentials, paymentCredentialsEncryptionReady } from "@/lib/payments/credential-vault";
 import {
   createParentMobileMoneyProviderClient,
+  withRequestedCharge,
   type ParentMobileMoneyProvider,
   type ProviderEnvironment,
   type ProviderSecrets,
@@ -137,7 +138,11 @@ async function processCallback(request: NextRequest) {
       config.environment as ProviderEnvironment,
       secrets,
     );
-    verified = await client.getPaymentStatus(payment.provider_transaction_id || payment.provider_reference);
+    verified = withRequestedCharge(
+      payment.provider,
+      await client.getPaymentStatus(payment.provider_transaction_id || payment.provider_reference),
+      { amount: Number(payment.amount), currency: "UGX" },
+    );
   } catch (error) {
     logger.warn("Parent payment callback re-verification failed", {
       paymentId: payment.id,

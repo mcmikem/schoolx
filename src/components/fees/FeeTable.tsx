@@ -460,8 +460,11 @@ export default function FeeTable({
             <thead>
               <tr className="bg-[var(--surface-container-low)] text-left">
                 <th className="px-6 py-3.5 w-12">
-                  <label className="sr-only" htmlFor="select-all-students">Select all students</label>
-                  <input id="select-all-students"
+                  <label className="sr-only" htmlFor="select-all-students">
+                    Select all students
+                  </label>
+                  <input
+                    id="select-all-students"
                     type="checkbox"
                     checked={allSelected}
                     onChange={() => {
@@ -518,8 +521,11 @@ export default function FeeTable({
                       className={`hover:bg-surface-bright transition-colors ${selectedIds.has(student.id) ? "bg-[var(--primary)]/5" : ""}`}
                     >
                       <td className="px-6 py-4">
-                        <label className="sr-only" htmlFor="select-student-name">Select {student.name}</label>
-                        <input id="select-student-name"
+                        <label className="sr-only" htmlFor="select-student-name">
+                          Select {student.name}
+                        </label>
+                        <input
+                          id="select-student-name"
                           type="checkbox"
                           checked={selectedIds.has(student.id)}
                           onChange={() => {
@@ -661,97 +667,68 @@ export default function FeeTable({
         )}
       </div>
 
-      {/* Mobile card layout — hierarchy: who → how much left → progress → act */}
-      <div className="md:hidden space-y-3">
+      {/* Phone: one ruled row per pupil (who, how much, act), so a screen holds several. */}
+      <div className="md:hidden divide-y divide-[var(--border)] border-t border-[var(--border)]">
         {paginated.map((student) => {
           const total = student.expected || 0;
           const paid = student.paid || 0;
           const percentage = total > 0 ? Math.round((paid / total) * 100) : 0;
+          const link = "min-h-[44px] text-sm font-semibold text-[var(--primary)]";
 
           return (
-            <div
-              key={student.id}
-              className={`bg-[var(--surface)] rounded-2xl p-4 border shadow-[var(--sh1)] ${selectedIds.has(student.id) ? "border-[var(--primary)]" : "border-[var(--border)]"}`}
-              style={
-                selectedIds.has(student.id)
-                  ? { background: "color-mix(in srgb, var(--primary) 4%, var(--surface))" }
-                  : undefined
-              }
-            >
-              <div className="flex items-start justify-between gap-3 mb-3">
-                <div className="flex items-start gap-3 flex-1 min-w-0">
-                  <input
-                    type="checkbox"
-                    checked={selectedIds.has(student.id)}
-                    onChange={() => {
-                      toggleOne(student.id);
-                      setShowBulkBar(true);
-                    }}
-                    className="w-5 h-5 rounded mt-0.5 flex-shrink-0"
-                    aria-label={`Select ${student.name}`}
-                  />
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <RollCallPhoto name={student.name} photoUrl={student.photo_url} decorative />
-                      <span className="font-semibold text-[var(--t1)] text-[15px] truncate">{student.name}</span>
-                      {getStatusBadge(student.status, percentage)}
-                    </div>
-                    <div className="text-xs text-[var(--t3)] mt-0.5 truncate">
-                      {student.student_number} · {student.class_name}
-                    </div>
+            <div key={student.id} className={`py-3 ${selectedIds.has(student.id) ? "bg-[var(--primary)]/5" : ""}`}>
+              <div className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  checked={selectedIds.has(student.id)}
+                  onChange={() => {
+                    toggleOne(student.id);
+                    setShowBulkBar(true);
+                  }}
+                  className="w-5 h-5 flex-shrink-0"
+                  aria-label={`Select ${student.name}`}
+                />
+                <RollCallPhoto name={student.name} photoUrl={student.photo_url} decorative />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[15px] font-semibold text-[var(--t1)]">{student.name}</div>
+                  <div className="truncate text-xs text-[var(--t3)]">
+                    {student.class_name} · {percentage}% paid
                   </div>
                 </div>
-                <div className="text-right flex-shrink-0">
-                  <div
-                    className="text-[17px] font-bold tabular-nums leading-none"
-                    style={{
-                      fontFamily: "'Sora', sans-serif",
-                      color: student.balance > 0 ? "var(--red)" : "var(--green)",
-                    }}
-                  >
-                    {formatCurrency(student.balance)}
-                  </div>
-                  <div className="text-xs text-[var(--t3)] font-medium mt-1 tabular-nums">left to pay</div>
+                <div
+                  className="flex-shrink-0 text-base font-bold tabular-nums"
+                  style={{ color: student.balance > 0 ? "var(--red)" : "var(--green)" }}
+                >
+                  {formatCurrency(student.balance)}
                 </div>
               </div>
 
-              <div className="mb-4">
-                <FeeProgressBar percentage={percentage} amount={paid} total={total} />
-                <FeeBreakdownLines fees={student.feeBreakdown ?? []} />
-              </div>
-
-              <div className="flex gap-2">
+              <div className="flex items-center gap-6 pl-8">
                 {onRecordPayment && (
-                  <button
-                    onClick={() => onRecordPayment(student)}
-                    className="flex-1 min-h-[44px] py-2.5 bg-[var(--primary)] text-[var(--on-primary)] text-[13px] font-semibold rounded-xl active:scale-[0.98] transition-transform"
-                  >
-                    <MaterialIcon className="text-base align-text-bottom mr-1">payment</MaterialIcon>
-                    Pay {formatCurrency(student.balance)}
+                  <button type="button" onClick={() => onRecordPayment(student)} className={link}>
+                    Record payment
                   </button>
                 )}
                 <button
+                  type="button"
                   onClick={() => onViewReceipt(student)}
-                  className="min-h-[44px] px-4 py-2.5 bg-[var(--surface-container-low)] text-[var(--t2)] text-[13px] font-semibold rounded-xl border border-[var(--border)] active:scale-[0.98] transition-transform"
+                  className={link}
                   aria-label={`View receipt for ${student.name}`}
                 >
-                  <MaterialIcon className="text-base align-text-bottom mr-1">visibility</MaterialIcon>
                   Receipt
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setExpandedId(expandedId === student.id ? null : student.id)}
+                  aria-expanded={expandedId === student.id}
+                  className={`ml-auto ${link}`}
+                >
+                  {expandedId === student.id ? "Hide ledger" : "View ledger"}
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setExpandedId(expandedId === student.id ? null : student.id)}
-                aria-expanded={expandedId === student.id}
-                className="mt-2 flex w-full items-center justify-center gap-1 py-1 text-xs font-semibold text-[var(--t3)]"
-              >
-                <MaterialIcon className="text-base">
-                  {expandedId === student.id ? "expand_less" : "expand_more"}
-                </MaterialIcon>
-                {expandedId === student.id ? "Hide ledger" : "View ledger"}
-              </button>
               {expandedId === student.id && (
-                <div className="mt-2 rounded-xl bg-[var(--surface-container-low)] p-3">
+                <div className="mt-1 bg-[var(--surface-container-low)] p-3">
+                  <FeeBreakdownLines fees={student.feeBreakdown ?? []} />
                   <BalanceLedger student={student} recordedByName={recordedByName} />
                 </div>
               )}

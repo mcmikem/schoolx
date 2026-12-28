@@ -1,4 +1,10 @@
 "use client";
+import { invalidateModuleAccessCache } from "@/lib/hooks/useModuleAccess";
+import HiddenAreas from "@/components/settings/HiddenAreas";
+import ModulePacks from "@/components/billing/ModulePacks";
+import type { ModulePack } from "@/lib/modules/catalog";
+import ModulePaymentModal from "@/components/billing/ModulePaymentModal";
+import { waitForMomoPayment } from "@/lib/payments/wait-for-momo";
 import { PageErrorBoundary } from "@/components/PageErrorBoundary";
 import { clearHousesCache, loadSchoolHouses } from "@/lib/houses";
 import { useState, useEffect, useCallback } from "react";
@@ -42,15 +48,6 @@ interface SchoolSettings {
   attendance_threshold: number;
   grade_threshold: number;
   fee_threshold: number;
-}
-
-interface ModuleCatalogItem {
-  module_key: ModuleKey;
-  display_name: string;
-  description: string;
-  annual_price_ugx: number;
-  is_active: boolean;
-  sort_order: number;
 }
 
 interface ModuleEntitlement {
@@ -166,12 +163,11 @@ export default function SettingsPage() {
   const [updateMessage, setUpdateMessage] = useState("Updates are checked automatically when the app opens.");
   const [billingMode, setBillingMode] = useState<"full_suite" | "modular">("full_suite");
   const [schoolSizeBand, setSchoolSizeBand] = useState<"small" | "medium" | "large">("small");
-  const [moduleCatalog, setModuleCatalog] = useState<ModuleCatalogItem[]>([]);
   const [moduleEntitlements, setModuleEntitlements] = useState<ModuleEntitlement[]>([]);
   const [paymentHistory, setPaymentHistory] = useState<any[]>([]);
   const [paymentHistoryLoading, setPaymentHistoryLoading] = useState(false);
   const [loadingModules, setLoadingModules] = useState(false);
-  const [activatingModule, setActivatingModule] = useState<ModuleKey | null>(null);
+  const [payingPack, setPayingPack] = useState<ModulePack | null>(null);
   const [switchingBillingMode, setSwitchingBillingMode] = useState(false);
   const [supportPhone, setSupportPhone] = useState("");
   const [savingSupportPhone, setSavingSupportPhone] = useState(false);
@@ -349,7 +345,6 @@ export default function SettingsPage() {
       if (!isSupabaseConfigured) {
         setBillingMode("full_suite");
         setSchoolSizeBand("small");
-        setModuleCatalog([]);
         setModuleEntitlements([]);
         return;
       }
@@ -366,12 +361,10 @@ export default function SettingsPage() {
           billing_mode?: "full_suite" | "modular";
           school_size_band?: "small" | "medium" | "large";
         };
-        catalog?: ModuleCatalogItem[];
         entitlements?: ModuleEntitlement[];
       };
       setBillingMode(payload.school?.billing_mode || "full_suite");
       setSchoolSizeBand(payload.school?.school_size_band || "small");
-      setModuleCatalog(Array.isArray(payload.catalog) ? payload.catalog : []);
       setModuleEntitlements(Array.isArray(payload.entitlements) ? payload.entitlements : []);
 
       const payRes = await fetch("/api/payment/invoices/?limit=10");
@@ -657,16 +650,22 @@ export default function SettingsPage() {
           if (typeof result.contactWhatsApp === "string") setPaymentWhatsAppLink(result.contactWhatsApp);
           throw new Error(typeof result.error === "string" ? result.error : "Payment failed");
         }
-        if (result.paymentLink) {
-          toast.success(
-            typeof result.instructions === "string"
-              ? result.instructions
-              : "A payment prompt has been sent to your phone. Enter your PIN to complete.",
-          );
-          setShowPaymentModal(false);
-          setPaymentPhone("");
-          setPaymentWhatsAppLink(null);
-        } else throw new Error("Payment request failed. Please try again.");
+        if (typeof result.reference !== "string") throw new Error("Payment request failed. Please try again.");
+        toast.info(String(result.instructions));
+        setShowPaymentModal(false);
+        setPaymentPhone("");
+        setPaymentWhatsAppLink(null);
+        void waitForMomoPayment(result.reference, provider).then(async (status) => {
+          if (status === "completed") {
+            toast.success("Payment received. Your plan is active.");
+            await refreshSchool();
+          } else if (status === "failed") {
+            toast.error("The payment was not completed. Your plan has not changed.");
+          } else {
+            toast.info("Still waiting for the network. Your plan activates once it confirms.");
+          }
+        });
+        return;
       } else {
         const response = await fetch("/api/payment/checkout/", {
           method: "POST",
@@ -917,6 +916,7 @@ export default function SettingsPage() {
       }
 
       setBillingMode(nextMode);
+      invalidateModuleAccessCache(school?.id);
       await refreshSchool();
       await fetchModuleData();
       toast.success(
@@ -928,45 +928,6 @@ export default function SettingsPage() {
       toast.error(err instanceof Error ? err.message : "Failed to switch billing mode");
     } finally {
       setSwitchingBillingMode(false);
-    }
-  };
-
-  const activateModule = async (moduleKey: ModuleKey) => {
-    if (!isSupabaseConfigured) {
-      toast.error("Connect Supabase to request module activation.");
-      return;
-    }
-    setActivatingModule(moduleKey);
-    try {
-      const response = await fetch("/api/modules/entitlements/", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ moduleKey, autoRenew: true }),
-      });
-      const result = await parseApiResponse(response);
-
-      if (!response.ok || !result.success) {
-        throw new Error(typeof result.error === "string" ? result.error : "Failed to activate module");
-      }
-
-      const payload = (result.data || {}) as {
-        status?: string;
-        whatsappLink?: string;
-      };
-
-      if (payload.status === "pending") {
-        if (typeof window !== "undefined" && payload.whatsappLink) {
-          window.open(payload.whatsappLink, "_blank", "noopener,noreferrer");
-        }
-        toast.success("Request submitted. Super admin will activate after payment confirmation.");
-      } else {
-        toast.success("Module activated successfully");
-      }
-      await fetchModuleData();
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed to activate module");
-    } finally {
-      setActivatingModule(null);
     }
   };
 
@@ -1034,8 +995,14 @@ export default function SettingsPage() {
                 </p>
                 <div className="flex items-end gap-3">
                   <div className="flex-1">
-                    <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="support-whatsapp-number">Support WhatsApp Number</label>
-                    <input id="support-whatsapp-number"
+                    <label
+                      className="block text-sm font-medium text-[var(--t2)] mb-1"
+                      htmlFor="support-whatsapp-number"
+                    >
+                      Support WhatsApp Number
+                    </label>
+                    <input
+                      id="support-whatsapp-number"
                       type="tel"
                       inputMode="tel"
                       value={supportPhone}
@@ -1298,11 +1265,11 @@ export default function SettingsPage() {
               <CardBody>
                 <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between mb-4">
                   <div>
-                    <h2 className="text-lg font-semibold text-[var(--on-surface)]">Choose Your Modules</h2>
+                    <h2 className="text-lg font-semibold text-[var(--on-surface)]">Choose How You Pay</h2>
                     <p className="text-sm text-[var(--t3)]">
                       Two ways to pay: <strong>All Modules Included</strong> gives you every feature in one plan (per
-                      student, per term). <strong>Pick Individual Modules</strong> lets you buy only what your school
-                      needs (annual fee per module). Unpurchased modules are hidden from your menu.
+                      student, per term). <strong>Pick Packs</strong> lets you buy only what your school needs (a yearly
+                      fee per pack). Unpaid packs are hidden from your menu.
                     </p>
                   </div>
                   <div className="px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider bg-[var(--surface-container-low)] text-[var(--t2)]">
@@ -1331,87 +1298,38 @@ export default function SettingsPage() {
                     disabled={!isSupabaseConfigured}
                     onClick={() => switchBillingMode("modular")}
                   >
-                    Pick Individual Modules
+                    Pick Packs
                   </Button>
                 </div>
 
                 {loadingModules ? (
-                  <div className="text-sm text-[var(--t3)]">Loading module catalog...</div>
+                  <div className="text-sm text-[var(--t3)]">Loading your packs...</div>
                 ) : !isSupabaseConfigured ? (
                   <div className="text-sm text-[var(--t3)]">Connect to a database to view and manage your modules.</div>
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {moduleCatalog.map((module) => {
-                      const entitlement = moduleEntitlements.find((e) => e.module_key === module.module_key);
-                      const isPending = entitlement?.status === "pending";
-                      const isEntitled =
-                        billingMode === "full_suite" ||
-                        Boolean(
-                          entitlement &&
-                            ["active", "trial", "lifetime"].includes(entitlement.status) &&
-                            (entitlement.ends_at === null || new Date(entitlement.ends_at).getTime() > Date.now()),
-                        );
-                      const isRequestedModule = searchParams?.get("module") === module.module_key;
-
-                      return (
-                        <div
-                          key={module.module_key}
-                          className={`rounded-2xl border p-4 ${
-                            isRequestedModule
-                              ? "border-amber-400 bg-amber-50"
-                              : "border-[var(--border)] bg-[var(--surface-container-low)]"
-                          }`}
-                        >
-                          <div className="flex items-start justify-between gap-3">
-                            <div>
-                              <h3 className="font-semibold text-[var(--on-surface)]">{module.display_name}</h3>
-                              <p className="text-xs text-[var(--t3)] mt-1">{module.description}</p>
-                            </div>
-                            <span
-                              className={`text-xs font-bold uppercase tracking-wider px-2 py-1 rounded-full ${
-                                isEntitled
-                                  ? "bg-[var(--green-soft)] text-[var(--green-ink)]"
-                                  : isPending
-                                    ? "bg-blue-100 text-blue-700"
-                                    : "bg-[var(--amber-soft)] text-[var(--amber-ink)]"
-                              }`}
-                            >
-                              {isEntitled ? "Active" : isPending ? "Pending Approval" : "Locked"}
-                            </span>
-                          </div>
-
-                          <div className="mt-4 flex items-center justify-between gap-3">
-                            <div>
-                              <p className="text-sm font-semibold text-[var(--t1)]">
-                                UGX {Number(module.annual_price_ugx || 0).toLocaleString()} / year
-                              </p>
-                              <p className="text-xs text-[var(--t3)]">
-                                {entitlement?.ends_at
-                                  ? `Valid until ${new Date(entitlement.ends_at).toLocaleDateString()}`
-                                  : "Annual license"}
-                              </p>
-                            </div>
-
-                            {billingMode === "modular" && !isEntitled && !isPending ? (
-                              <Button
-                                onClick={() => activateModule(module.module_key)}
-                                loading={activatingModule === module.module_key}
-                              >
-                                Request Activation
-                              </Button>
-                            ) : (
-                              <Button variant="secondary" disabled>
-                                {isEntitled ? "Enabled" : isPending ? "Requested" : "Switch to modular"}
-                              </Button>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                  billingMode === "modular" && (
+                    <ModulePacks
+                      sizeBand={schoolSizeBand}
+                      entitlements={moduleEntitlements}
+                      highlight={searchParams?.get("module")}
+                      onPay={setPayingPack}
+                    />
+                  )
                 )}
+                <div className="mt-5">
+                  <HiddenAreas />
+                </div>
               </CardBody>
             </Card>
+
+            <ModulePaymentModal
+              pack={payingPack}
+              onClose={() => setPayingPack(null)}
+              onChanged={() => {
+                invalidateModuleAccessCache(school?.id);
+                void fetchModuleData();
+              }}
+            />
 
             <SubscriptionBillingPanel onRefresh={fetchModuleData} />
 
@@ -1504,8 +1422,14 @@ export default function SettingsPage() {
               </div>
               <div className="space-y-3">
                 <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3">
-                  <label className="block text-xs font-semibold text-[var(--t2)] mb-1" htmlFor="mobile-money-phone-number">Mobile Money Phone Number</label>
-                  <input id="mobile-money-phone-number"
+                  <label
+                    className="block text-xs font-semibold text-[var(--t2)] mb-1"
+                    htmlFor="mobile-money-phone-number"
+                  >
+                    Mobile Money Phone Number
+                  </label>
+                  <input
+                    id="mobile-money-phone-number"
                     type="tel"
                     inputMode="tel"
                     value={paymentPhone}
@@ -1572,26 +1496,48 @@ export default function SettingsPage() {
             </div>
           </div>
         )}
-      <div className="mt-6">
-        <h3 className="text-sm font-semibold mb-2">Storage cleanup</h3>
-        <p className="text-xs text-[var(--t3)] mb-3">Remove orphaned files not referenced by any student or school record.</p>
-        <div className="flex gap-2">
-          <Button size="sm" variant="secondary" onClick={async () => {
-            setCleanupStatus("Running dry run…");
-            const res = await fetch("/api/storage/cleanup/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dryRun: true }) });
-            const data = await res.json();
-            setCleanupStatus(`Dry run: ${data.orphanedCount ?? 0} orphaned files found.`);
-          }}>Dry run</Button>
-          <Button size="sm" variant="ghost" onClick={async () => {
-            if (!confirm("Delete orphaned files? This cannot be undone.")) return;
-            setCleanupStatus("Cleaning…");
-            const res = await fetch("/api/storage/cleanup/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dryRun: false }) });
-            const data = await res.json();
-            setCleanupStatus(`Cleanup complete: ${data.orphanedCount ?? 0} files removed.`);
-          }}>Clean now</Button>
+        <div className="mt-6">
+          <h3 className="text-sm font-semibold mb-2">Storage cleanup</h3>
+          <p className="text-xs text-[var(--t3)] mb-3">
+            Remove orphaned files not referenced by any student or school record.
+          </p>
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={async () => {
+                setCleanupStatus("Running dry run…");
+                const res = await fetch("/api/storage/cleanup/", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ dryRun: true }),
+                });
+                const data = await res.json();
+                setCleanupStatus(`Dry run: ${data.orphanedCount ?? 0} orphaned files found.`);
+              }}
+            >
+              Dry run
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={async () => {
+                if (!confirm("Delete orphaned files? This cannot be undone.")) return;
+                setCleanupStatus("Cleaning…");
+                const res = await fetch("/api/storage/cleanup/", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ dryRun: false }),
+                });
+                const data = await res.json();
+                setCleanupStatus(`Cleanup complete: ${data.orphanedCount ?? 0} files removed.`);
+              }}
+            >
+              Clean now
+            </Button>
+          </div>
+          {cleanupStatus && <p className="text-xs mt-2 text-[var(--t3)]">{cleanupStatus}</p>}
         </div>
-        {cleanupStatus && <p className="text-xs mt-2 text-[var(--t3)]">{cleanupStatus}</p>}
-      </div>
       </div>
     </PageErrorBoundary>
   );

@@ -9,6 +9,7 @@ import { requireUserWithSchool, assertUserRoleOrDeny, rateLimit } from "@/lib/ap
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { logger } from "@/lib/logger";
 import { errorWithWhatsApp } from "@/lib/support-contact";
+import { stripeTakesRealMoney, subscriptionPaymentMethods } from "@/lib/payments/availability";
 import { BillingError, buildQuote, generateTransactionRef } from "@/lib/billing/service";
 import { planName } from "@/lib/billing/config";
 
@@ -72,6 +73,10 @@ export async function POST(request: NextRequest) {
 
     if (!VALID_PLAN_TYPES.has(plan)) {
       return NextResponse.json({ error: "Invalid plan selected" }, { status: 400 });
+    }
+
+    if (provider === "paypal" ? !subscriptionPaymentMethods().paypal : !stripeTakesRealMoney()) {
+      return NextResponse.json({ error: "Card payments are not set up yet." }, { status: 503 });
     }
 
     const supabase = await createSupabaseServerClient();

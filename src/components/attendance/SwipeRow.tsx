@@ -213,7 +213,7 @@ export function SwipeRow({
   };
 
   return (
-    <div id={id} className="relative overflow-hidden rounded-xl select-none" style={{ touchAction: "pan-y" }}>
+    <div id={id} className="relative overflow-hidden select-none" style={{ touchAction: "pan-y" }}>
       <div
         aria-hidden="true"
         // Decorative reveal MUST stay out of hit-testing: it blankets the

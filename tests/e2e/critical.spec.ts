@@ -4,7 +4,7 @@ test.describe("Critical app flows", () => {
   test("landing page loads with headline", async ({ page }) => {
     await page.goto("/");
     await expect(
-      page.getByRole("heading", { name: /all-in-one.*school management/i }),
+      page.getByRole("heading", { name: /know who has paid.*report cards/i }),
     ).toBeVisible({ timeout: 10000 });
   });
 

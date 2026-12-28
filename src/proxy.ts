@@ -20,6 +20,7 @@ import {
   getModuleDefinition,
   toLegacyModuleKey,
   isModuleInFeatureStage,
+  isModuleInCoreBySize,
 } from "@/lib/modules/catalog";
 import { createMiddlewareClient } from "@/utils/supabase/middleware";
 import { type NextRequest, NextResponse } from "next/server";
@@ -465,7 +466,7 @@ export async function proxy(request: NextRequest) {
     try {
       const { data: schoolBilling, error: billingError } = await supabase
         .from("schools")
-        .select("billing_mode, feature_stage, is_tester")
+        .select("billing_mode, feature_stage, is_tester, school_size_band")
         .eq("id", user.school_id)
         .maybeSingle();
 
@@ -474,7 +475,10 @@ export async function proxy(request: NextRequest) {
 
       if (!missingSchema && schoolBilling && schoolBilling.is_tester !== true) {
         const moduleDef = getModuleDefinition(requiredModule);
-        if (moduleDef && !moduleDef.is_billable) {
+        const freeAtThisSize =
+          schoolBilling.billing_mode === "modular" &&
+          isModuleInCoreBySize(schoolBilling.school_size_band, requiredModule);
+        if ((moduleDef && !moduleDef.is_billable) || freeAtThisSize) {
           // Free module — always accessible, skip entitlement check
         } else if (schoolBilling.billing_mode === "modular") {
           // Check both new unified key and legacy key for backward compat

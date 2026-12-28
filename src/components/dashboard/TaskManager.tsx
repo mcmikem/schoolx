@@ -47,23 +47,14 @@ export default function TaskManager({
           }[task.priority];
 
           return (
-            <li
-              key={task.id}
-              className={`flex items-start gap-3 py-3 sm:items-center ${featured ? "flex-wrap sm:flex-nowrap" : ""}`}
-            >
+            <li key={task.id} className="flex items-center gap-3 py-3">
               <span
                 className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full sm:mt-0 ${colors}`}
               >
                 <MaterialIcon icon={task.icon} className="text-base" />
               </span>
               <p className="min-w-0 flex-1 text-[13px] font-semibold leading-snug text-[var(--t1)]">{task.label}</p>
-              <div
-                className={
-                  featured
-                    ? "flex w-full shrink-0 items-center justify-end gap-4 sm:w-auto"
-                    : "flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3"
-                }
-              >
+              <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
                 {task.secondary && (
                   <button
                     type="button"
@@ -78,7 +69,7 @@ export default function TaskManager({
                   className={
                     featured
                       ? "btn-pill btn-primary min-h-11"
-                      : "text-xs font-bold text-[var(--primary)] hover:underline"
+                      : "inline-flex min-h-11 min-w-11 items-center justify-end text-sm font-bold text-[var(--primary)] hover:underline"
                   }
                 >
                   {task.cta}

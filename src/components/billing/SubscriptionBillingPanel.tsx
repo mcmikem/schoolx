@@ -6,6 +6,9 @@
 // from what the API charges.
 // ═══════════════════════════════════════════════════════════════════════════
 
+import PaymentSent from "@/components/billing/PaymentSent";
+import { usePaymentMethods } from "@/lib/hooks/usePaymentMethods";
+import { waitForMomoPayment } from "@/lib/payments/wait-for-momo";
 import { useCallback, useEffect, useState } from "react";
 import { Card, CardBody } from "@/components/ui/Card";
 import { Button } from "@/components/ui/index";
@@ -23,6 +26,8 @@ import {
   planLevel,
   type CycleKey,
   type PlanKey,
+  MANUAL_PAYMENT_ACCOUNT,
+  AIRTEL_MERCHANT,
 } from "@/lib/billing/config";
 
 interface SchoolRow {
@@ -66,6 +71,9 @@ const STATUS_COPY: Record<string, string> = {
 export default function SubscriptionBillingPanel({ onRefresh }: { onRefresh?: () => void }) {
   const toast = useToast();
   const { school: authSchool } = useAuth();
+  const methods = usePaymentMethods();
+  const prompts = methods.mtn || methods.airtel;
+  const [sent, setSent] = useState("");
   const [school, setSchool] = useState<SchoolRow | null>(null);
   const [loadingSchool, setLoadingSchool] = useState(true);
   const [fetchingQuote, setFetchingQuote] = useState(false);
@@ -78,6 +86,7 @@ export default function SubscriptionBillingPanel({ onRefresh }: { onRefresh?: ()
   const [cycle, setCycle] = useState<CycleKey>("term");
   const [promoCode, setPromoCode] = useState("");
   const [quote, setQuote] = useState<QuoteResponse | null>(null);
+  const [momoPhone, setMomoPhone] = useState("");
   const [method, setMethod] = useState<"cash" | "bank">("cash");
   const [reference, setReference] = useState("");
   const [note, setNote] = useState("");
@@ -159,6 +168,7 @@ export default function SubscriptionBillingPanel({ onRefresh }: { onRefresh?: ()
     }
     setCheckoutAction(planLevel(plan) === planLevel(currentPlanKey) ? "renew" : "upgrade");
     setCheckoutPlan(plan);
+    setSent("");
     setCheckoutOpen(true);
   };
 
@@ -251,9 +261,7 @@ export default function SubscriptionBillingPanel({ onRefresh }: { onRefresh?: ()
       });
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.error || "Submission failed");
-      toast.success("Payment submitted — we'll confirm and activate shortly");
-      invalidateModuleAccessCache(school?.id || undefined);
-      setCheckoutOpen(false);
+      setSent(reference.trim());
       setReference("");
       setNote("");
       await fetchSchool();
@@ -266,25 +274,42 @@ export default function SubscriptionBillingPanel({ onRefresh }: { onRefresh?: ()
   };
 
   const payWithMobileMoney = async (provider: "mtn" | "airtel") => {
+    if (momoPhone.trim().length < 9) {
+      toast.error("Enter the mobile money number that will pay");
+      return;
+    }
     setSubmitting(true);
     try {
       const response = await fetch("/api/payment/mobile-money/", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ provider, plan: checkoutPlan }),
+        body: JSON.stringify({
+          provider,
+          plan: checkoutPlan,
+          phoneNumber: momoPhone,
+          action: checkoutAction,
+          cycle,
+          promoCode: promoCode.trim() || null,
+        }),
       });
       const result = await response.json();
-      if (!response.ok || (!result.success && !result.paymentLink)) {
+      if (!response.ok || !result.success) {
         throw new Error(result.error || "Payment request failed");
       }
-      toast.success(
-        provider === "mtn"
-          ? "Check your phone for the MTN MoMo prompt and enter your PIN"
-          : "Check your phone for the Airtel Money prompt and enter your PIN",
-      );
-      invalidateModuleAccessCache(school?.id || undefined);
+      toast.info(result.instructions);
       setCheckoutOpen(false);
-      await fetchSchool();
+      void waitForMomoPayment(result.reference, provider).then(async (status) => {
+        if (status === "completed") {
+          toast.success("Payment received. Your plan is active.");
+          invalidateModuleAccessCache(school?.id || undefined);
+          await fetchSchool();
+          onRefresh?.();
+        } else if (status === "failed") {
+          toast.error("The payment was not completed. Your plan has not changed.");
+        } else {
+          toast.info("Still waiting for the network. Your plan activates once it confirms.");
+        }
+      });
     } catch (err) {
       toast.error(
         err instanceof Error
@@ -475,8 +500,11 @@ export default function SubscriptionBillingPanel({ onRefresh }: { onRefresh?: ()
               ))}
             </div>
 
-            <label className="block text-xs uppercase tracking-wider text-[var(--t3)] mb-1" htmlFor="promo-code">Promo code</label>
-            <input id="promo-code"
+            <label className="block text-xs uppercase tracking-wider text-[var(--t3)] mb-1" htmlFor="promo-code">
+              Promo code
+            </label>
+            <input
+              id="promo-code"
               value={promoCode}
               onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
               placeholder="Optional"
@@ -514,46 +542,82 @@ export default function SubscriptionBillingPanel({ onRefresh }: { onRefresh?: ()
               </div>
             )}
 
-            <div className="space-y-3">
-              <Button className="w-full" loading={submitting} onClick={() => payWithMobileMoney("mtn")}>
-                <MaterialIcon icon="phone_android" className="mr-1" /> Pay by MTN Mobile Money
-              </Button>
-              <Button variant="secondary" disabled={submitting} onClick={() => payWithMobileMoney("airtel")}>
-                <MaterialIcon icon="phone_android" className="mr-1" /> Pay by Airtel Money
-              </Button>
-              <Button variant="secondary" disabled={submitting} onClick={payWithPayPal}>
-                <MaterialIcon icon="credit_card" className="mr-1" /> Pay with PayPal (card)
-              </Button>
+            {sent ? (
+              <PaymentSent amount={quote?.totalDue ?? null} code={sent} schoolName={school?.name} />
+            ) : (
+              <div className="space-y-3">
+                {prompts && (
+                  <>
+                    <label className="block text-xs font-semibold text-[var(--t2)]" htmlFor="momo-phone">
+                      Mobile money number that will pay
+                    </label>
+                    <input
+                      id="momo-phone"
+                      type="tel"
+                      inputMode="tel"
+                      value={momoPhone}
+                      onChange={(e) => setMomoPhone(e.target.value)}
+                      placeholder="e.g. 0772 000 000"
+                      className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-container-low)] px-3 py-2 text-sm"
+                    />
+                  </>
+                )}
+                {methods.mtn && (
+                  <Button className="w-full" loading={submitting} onClick={() => payWithMobileMoney("mtn")}>
+                    Pay by MTN Mobile Money
+                  </Button>
+                )}
+                {methods.airtel && (
+                  <Button variant="secondary" disabled={submitting} onClick={() => payWithMobileMoney("airtel")}>
+                    Pay by Airtel Money
+                  </Button>
+                )}
+                {methods.paypal && (
+                  <Button variant="secondary" disabled={submitting} onClick={payWithPayPal}>
+                    <MaterialIcon icon="credit_card" className="mr-1" /> Pay with PayPal (card)
+                  </Button>
+                )}
 
-              <div className="pt-3 border-t border-[var(--border)]">
-                <div className="text-xs uppercase tracking-wider text-[var(--t3)] mb-2">
-                  Already paid? Submit your proof
-                </div>
-                <div className="flex gap-2 mb-2">
-                  <Button variant={method === "cash" ? "primary" : "secondary"} onClick={() => setMethod("cash")}>
-                    Cash
+                <div className={prompts || methods.paypal ? "pt-3 border-t border-[var(--border)]" : ""}>
+                  <div className="text-xs uppercase tracking-wider text-[var(--t3)] mb-2">
+                    Send the money, then enter the code
+                  </div>
+                  <p className="mb-2 text-sm text-[var(--t2)]">
+                    Pay{quote ? ` ${formatUgx(quote.totalDue)}` : ""} to Airtel merchant code{" "}
+                    <strong className="tabular-nums">{AIRTEL_MERCHANT.code}</strong> (dial {AIRTEL_MERCHANT.dial}). The
+                    name shown should be <strong>{AIRTEL_MERCHANT.name}</strong>.
+                  </p>
+                  <p className="mb-3 text-sm text-[var(--t2)]">
+                    Or send it to {MANUAL_PAYMENT_ACCOUNT.network}{" "}
+                    <strong className="tabular-nums">{MANUAL_PAYMENT_ACCOUNT.number}</strong>, name{" "}
+                    <strong>{MANUAL_PAYMENT_ACCOUNT.name}</strong>.
+                  </p>
+                  <div className="flex gap-2 mb-2">
+                    <Button variant={method === "cash" ? "primary" : "secondary"} onClick={() => setMethod("cash")}>
+                      Mobile money or cash
+                    </Button>
+                    <Button variant={method === "bank" ? "primary" : "secondary"} onClick={() => setMethod("bank")}>
+                      Bank deposit
+                    </Button>
+                  </div>
+                  <input
+                    value={reference}
+                    onChange={(e) => setReference(e.target.value)}
+                    placeholder={method === "bank" ? "Bank reference / slip no." : "Mobile money transaction code"}
+                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-container-low)] px-3 py-2 mb-2 text-sm"
+                  />
+                  <input
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    placeholder="Note (optional)"
+                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-container-low)] px-3 py-2 mb-2 text-sm"
+                  />
+                  <Button variant="secondary" className="w-full" loading={submitting} onClick={submitManualPayment}>
+                    Submit for confirmation
                   </Button>
-                  <Button variant={method === "bank" ? "primary" : "secondary"} onClick={() => setMethod("bank")}>
-                    Bank deposit
-                  </Button>
                 </div>
-                <input
-                  value={reference}
-                  onChange={(e) => setReference(e.target.value)}
-                  placeholder={method === "bank" ? "Bank reference / slip no." : "Mobile money transaction code"}
-                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-container-low)] px-3 py-2 mb-2 text-sm"
-                />
-                <input
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  placeholder="Note (optional)"
-                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-container-low)] px-3 py-2 mb-2 text-sm"
-                />
-                <Button variant="secondary" className="w-full" loading={submitting} onClick={submitManualPayment}>
-                  Submit for confirmation
-                </Button>
               </div>
-            </div>
+            )}
           </div>
         </div>
       )}

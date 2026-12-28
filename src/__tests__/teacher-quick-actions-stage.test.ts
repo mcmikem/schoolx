@@ -37,17 +37,17 @@ describe("teacher quick actions respect the feature stage", () => {
     expect(getRequiredModuleForPath("/dashboard/timetable")).toBe("operations");
   });
 
-  it("leaves only attendance on a core plan", () => {
+  it("leaves only the free basics on a core plan", () => {
     // The bug: 3 of 4 tiles dead-ended on the upgrade screen.
-    expect(visibleFor("core")).toEqual(["/dashboard/attendance"]);
+    expect(visibleFor("core")).toEqual(["/dashboard/attendance", "/dashboard/timetable"]);
   });
 
   it("adds marks once the school is on academic", () => {
     expect(visibleFor("academic")).toEqual(
       expect.arrayContaining(["/dashboard/attendance", "/dashboard/grades", "/dashboard/homework"]),
     );
-    // Timetable is operations, which core and academic still exclude.
-    expect(visibleFor("academic")).not.toContain("/dashboard/timetable");
+    // Classes and timetable are part of the free basics.
+    expect(visibleFor("academic")).toContain("/dashboard/timetable");
   });
 
   it("shows every tile on a full plan", () => {

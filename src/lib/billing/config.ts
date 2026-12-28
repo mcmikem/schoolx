@@ -21,6 +21,7 @@ import {
   type SchoolSizeBand,
   getAnnualModulePrice,
   getModuleDefinition,
+  getPackForModule,
   isModuleInFeatureStage,
 } from "@/lib/modules/catalog";
 
@@ -406,22 +407,19 @@ export function quoteAddOnPurchase(params: {
   const credits: QuoteCredit[] = [];
   let subtotal = 0;
 
-  // A repeated key must not create duplicate charge lines if a caller bypasses
-  // route-level validation or retries with an unchanged selection.
-  for (const key of new Set(moduleKeys)) {
-    const def = getModuleDefinition(key);
-    if (!def) continue;
+  // Modules are sold as packs: one charge per pack, however many of its keys were sent.
+  const packs = new Set(moduleKeys.map((key) => getPackForModule(key)).filter((pack) => pack !== undefined));
 
-    if (billingMode !== "modular" && planStage && isModuleInFeatureStage(planStage, key)) {
+  for (const pack of packs) {
+    if (billingMode !== "modular" && planStage && pack.modules.every((key) => isModuleInFeatureStage(planStage, key))) {
       // Already included by the plan — no charge, no noise line.
       continue;
     }
-    const price = getAnnualModulePrice(def, sizeBand);
-    if (price <= 0) continue;
+    const price = pack.annual_price[sizeBand] ?? pack.annual_price.small;
     subtotal += price;
     lines.push({
-      id: `module:${key}`,
-      label: `${def.display_name} — annual license`,
+      id: `pack:${pack.key}`,
+      label: `${pack.name} — one year`,
       detail: `${sizeBand} school pricing`,
       amount: price,
     });
@@ -484,3 +482,13 @@ export function prorationCreditForUpgrade(params: {
 // Re-exports so callers only need one import site.
 export { MODULE_CATALOG, getAnnualModulePrice, getModuleDefinition };
 export type { ModuleKey, SchoolSizeBand, BillingMode, FeatureStage };
+
+/** Where a school sends a subscription payment it then reports under "Already paid?". */
+export const MANUAL_PAYMENT_ACCOUNT = {
+  network: "Airtel Money",
+  number: "0752 338 171",
+  name: "Mark Mutumba",
+};
+
+/** Airtel Pay merchant code, the other way to send the same payment. */
+export const AIRTEL_MERCHANT = { code: "7229152", name: "IMAC Technologies", dial: "*185*9#" };

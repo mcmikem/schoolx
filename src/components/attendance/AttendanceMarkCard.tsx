@@ -73,7 +73,7 @@ export function AttendanceMarkCard({
       onTap={onTapCycle}
       rightAction={rightAction}
       leftAction={leftAction}
-      className={`rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[0_2px_10px_rgba(15,23,42,0.05)] ${
+      className={`border-b border-[var(--border)] bg-[var(--surface)] px-1 py-3 ${
         flash ? "ring-2 ring-[var(--primary)]" : ""
       } ${peek ? "animate-[swipe-peek_1.4s_ease-in-out_0.8s]" : ""}`}
     >
@@ -104,7 +104,9 @@ export function AttendanceMarkCard({
         </div>
       </div>
 
-      <div className="mt-3 grid gap-2" style={{ gridTemplateColumns: `repeat(${statuses.length}, minmax(0, 1fr))` }}>
+      {/* One segmented control, words only. Icon-over-word in four narrow boxes
+          clipped "Excused" and fitted barely three pupils on a phone screen. */}
+      <div className="mt-2.5 flex divide-x divide-[var(--border)] border border-[var(--border)]">
         {statuses.map((option) => {
           const active = status === option.key;
           return (
@@ -116,14 +118,11 @@ export function AttendanceMarkCard({
                 event.stopPropagation();
                 onMark(option.key);
               }}
-              className={`flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl border-2 text-xs font-bold transition-colors ${
-                active
-                  ? `${option.activeBg} ${option.activeText} border-transparent`
-                  : "border-[var(--border)] bg-[var(--surface-container-lowest)] text-[var(--t3)]"
+              className={`min-h-[50px] flex-auto whitespace-nowrap px-1 text-[13px] font-bold transition-colors ${
+                active ? `${option.activeBg} ${option.activeText}` : "text-[var(--t2)]"
               }`}
             >
-              <MaterialIcon icon={option.icon} size={18} />
-              <span className="leading-none">{option.label}</span>
+              {option.label}
             </button>
           );
         })}

@@ -12,8 +12,7 @@ import { Badge, Select } from "@/components/ui/index";
 
 interface StaffMember {
   id: string;
-  first_name: string;
-  last_name: string;
+  full_name: string | null;
   department: string;
   role: string;
 }
@@ -24,7 +23,7 @@ interface StaffStat {
   department: string;
   role: string;
   avgRating: number;
-  attendanceRate: number;
+  attendanceRate: number | null;
   reviewCount: number;
   hasSubstitution: boolean;
 }
@@ -43,12 +42,14 @@ export default function StaffPerformancePage() {
     try {
       const schoolId = school.id;
 
+      // Staff accounts live in `users`; reviews, attendance and cover all point there.
       const { data: staffList, error: staffError } = await withTimeout(
         supabase
-          .from("staff")
-          .select("id, first_name, last_name, department, role")
+          .from("users")
+          .select("id, full_name, role")
           .eq("school_id", schoolId)
-          .order("last_name"),
+          .not("role", "in", '("student","parent")')
+          .order("full_name"),
         15000,
         { data: [], error: null } as any,
       );
@@ -58,7 +59,10 @@ export default function StaffPerformancePage() {
         throw staffError;
       }
 
-      const staffMembers: StaffMember[] = staffList || [];
+      const staffMembers: StaffMember[] = (staffList || []).map((u: any) => {
+        const role = String(u.role || "staff").replace(/_/g, " ");
+        return { id: u.id, full_name: u.full_name, role, department: role };
+      });
       setStaff(staffMembers);
 
       const staffIds = staffMembers.map((s) => s.id);
@@ -113,11 +117,11 @@ export default function StaffPerformancePage() {
         const att = attendanceMap[s.id] || { total: 0, present: 0 };
         const avgRating =
           ratings.length > 0 ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10 : 0;
-        const attendanceRate = att.total > 0 ? Math.round((att.present / att.total) * 100) : 0;
+        const attendanceRate = att.total > 0 ? Math.round((att.present / att.total) * 100) : null;
 
         return {
           staffId: s.id,
-          name: [s.first_name, s.last_name].filter(Boolean).join(" "),
+          name: s.full_name || "Unnamed",
           department: s.department || "Unassigned",
           role: s.role || "Staff",
           avgRating,
@@ -151,9 +155,10 @@ export default function StaffPerformancePage() {
   }, [stats, departmentFilter]);
 
   const totalStaff = stats.length;
-  const overallAvgRating = stats.length > 0 ? stats.reduce((a, b) => a + b.avgRating, 0) / stats.length : 0;
-  const overallAttendanceRate =
-    stats.length > 0 ? Math.round(stats.reduce((a, b) => a + b.attendanceRate, 0) / stats.length) : 0;
+  // Averages cover only the people who have a review or a register entry.
+  const mean = (values: number[]) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : null);
+  const overallAvgRating = mean(stats.filter((s) => s.reviewCount > 0).map((s) => s.avgRating));
+  const overallAttendanceRate = mean(stats.filter((s) => s.attendanceRate !== null).map((s) => s.attendanceRate!));
   const substitutionRate =
     totalStaff > 0 ? Math.round((stats.filter((s) => s.hasSubstitution).length / totalStaff) * 100) : 0;
 
@@ -186,13 +191,13 @@ export default function StaffPerformancePage() {
     },
     {
       label: "Avg Rating",
-      value: overallAvgRating.toFixed(1),
+      value: overallAvgRating === null ? "—" : overallAvgRating.toFixed(1),
       icon: "star",
       color: "text-amber-700 bg-amber-50",
     },
     {
       label: "Attendance Rate",
-      value: `${overallAttendanceRate}%`,
+      value: overallAttendanceRate === null ? "—" : `${Math.round(overallAttendanceRate)}%`,
       icon: "fact_check",
       color: "text-emerald-700 bg-emerald-50",
     },
@@ -229,10 +234,7 @@ export default function StaffPerformancePage() {
                 <Select
                   value={departmentFilter}
                   onChange={(e) => setDepartmentFilter(e.target.value)}
-                  options={[
-                    { value: "all", label: "All Departments" },
-                    ...departments.map((d) => ({ value: d, label: d })),
-                  ]}
+                  options={[{ value: "all", label: "All Roles" }, ...departments.map((d) => ({ value: d, label: d }))]}
                 />
               </div>
             </div>
@@ -243,7 +245,7 @@ export default function StaffPerformancePage() {
                 <thead>
                   <tr className="border-b border-[var(--border)] bg-[var(--surface-container-low)]">
                     <th className="text-left px-4 py-3 font-semibold text-[var(--t2)]">Name</th>
-                    <th className="text-left px-4 py-3 font-semibold text-[var(--t2)]">Department</th>
+                    <th className="text-left px-4 py-3 font-semibold text-[var(--t2)]">Role</th>
                     <th className="text-center px-4 py-3 font-semibold text-[var(--t2)]">Avg Rating</th>
                     <th className="text-center px-4 py-3 font-semibold text-[var(--t2)]">Attendance %</th>
                     <th className="text-center px-4 py-3 font-semibold text-[var(--t2)]">Reviews</th>
@@ -265,11 +267,15 @@ export default function StaffPerformancePage() {
                         )}
                       </td>
                       <td className="px-4 py-3 text-center">
-                        <Badge
-                          variant={s.attendanceRate >= 90 ? "success" : s.attendanceRate >= 75 ? "warning" : "error"}
-                        >
-                          {s.attendanceRate}%
-                        </Badge>
+                        {s.attendanceRate === null ? (
+                          <span className="text-[var(--t4)]">—</span>
+                        ) : (
+                          <Badge
+                            variant={s.attendanceRate >= 90 ? "success" : s.attendanceRate >= 75 ? "warning" : "error"}
+                          >
+                            {s.attendanceRate}%
+                          </Badge>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-center text-[var(--t3)]">{s.reviewCount}</td>
                     </tr>

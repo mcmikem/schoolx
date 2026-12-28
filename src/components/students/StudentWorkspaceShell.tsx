@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import MaterialIcon from "@/components/MaterialIcon";
 
 type StudentWorkspaceTab = "registry" | "transfers" | "dropouts" | "promotion";
@@ -45,19 +45,6 @@ export default function StudentWorkspaceShell({
   hiddenTabs = [],
 }: StudentWorkspaceShellProps) {
   const tabsScrollerRef = useRef<HTMLDivElement | null>(null);
-  const [showTabsOverflowHint, setShowTabsOverflowHint] = useState(false);
-
-  useEffect(() => {
-    const updateOverflowHint = () => {
-      const node = tabsScrollerRef.current;
-      if (!node) return;
-      setShowTabsOverflowHint(node.scrollWidth > node.clientWidth + 8);
-    };
-
-    updateOverflowHint();
-    window.addEventListener("resize", updateOverflowHint);
-    return () => window.removeEventListener("resize", updateOverflowHint);
-  }, []);
 
   useEffect(() => {
     const node = tabsScrollerRef.current;
@@ -82,7 +69,7 @@ export default function StudentWorkspaceShell({
 
   return (
     <div>
-      <section aria-label="Student totals" className="grid grid-cols-2 border-y border-[var(--border)] sm:grid-cols-4">
+      <section aria-label="Student totals" className="hidden border-y border-[var(--border)] sm:grid sm:grid-cols-4">
         {stats.map((s) => (
           <div key={s.label} className="px-3 py-3 sm:px-4">
             <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[var(--t3)]">
@@ -98,7 +85,7 @@ export default function StudentWorkspaceShell({
 
       <div
         ref={tabsScrollerRef}
-        className="flex overflow-x-auto no-scrollbar border-b border-[var(--border)]"
+        className="grid grid-cols-2 border-b border-[var(--border)] sm:flex sm:overflow-x-auto sm:no-scrollbar"
         aria-label="Student workflow tabs"
       >
         {WORKFLOW_TABS.filter((tab) => !hiddenTabs.includes(tab.id)).map((tab) => {
@@ -126,12 +113,6 @@ export default function StudentWorkspaceShell({
           );
         })}
       </div>
-      {showTabsOverflowHint && (
-        <div className="flex items-center gap-1 pl-1 pt-2 text-xs text-[var(--t3)] sm:hidden">
-          <MaterialIcon icon="swipe" size={14} />
-          Swipe left or right to see all tabs
-        </div>
-      )}
     </div>
   );
 }

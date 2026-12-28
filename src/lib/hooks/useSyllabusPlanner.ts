@@ -512,6 +512,7 @@ export function useLessonPlanGeneration(schoolId: string | undefined) {
                 subject_id: params.subjectId,
                 class_id: params.classId,
                 topic: topic.topic,
+                lesson_title: topic.topic,
                 subtopics: topic.subtopics,
                 objectives: topic.objectives,
                 materials_needed: topic.resources,

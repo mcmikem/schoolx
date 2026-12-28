@@ -738,7 +738,7 @@ export default function StudentHubPage() {
                 <button
                   type="button"
                   onClick={() => setShowBulkImportModal(true)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)]/80 px-3.5 py-2 text-[13px] font-bold text-[var(--t2)] hover:text-[var(--secondary)] hover:border-[var(--secondary)] transition-colors"
+                  className="max-sm:hidden inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)]/80 px-3.5 py-2 text-[13px] font-bold text-[var(--t2)] hover:text-[var(--secondary)] hover:border-[var(--secondary)] transition-colors"
                 >
                   <MaterialIcon size={16}>upload_file</MaterialIcon>
                   Quick import
@@ -803,7 +803,7 @@ export default function StudentHubPage() {
             </>
           }
         >
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="hidden flex-wrap items-center gap-2 sm:flex">
             <span className="dashboard-pill bg-[var(--navy-soft)] text-[var(--blue-ink)]">{academicYear}</span>
             <span className="dashboard-pill bg-[var(--amber-soft)] text-[var(--amber-ink)]">
               Term {currentTerm || "–"}
@@ -848,12 +848,12 @@ export default function StudentHubPage() {
           </div>
         </PageHeader>
 
-        {!fullRegister && !loading && (
+        {!fullRegister && !loading && (!isOnline || totalCount > students.length) && (
           <div
             role="status"
             className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm"
           >
-            <p className="text-[var(--t2)]">
+            <p className={`text-[var(--t2)] ${isOnline ? "max-sm:hidden" : ""}`}>
               {isOnline
                 ? "Loading one page at a time. Search and filters cover the full register."
                 : "Offline: searching only students saved on this device. Results may be incomplete."}
@@ -891,7 +891,7 @@ export default function StudentHubPage() {
           </div>
         )}
 
-        <OwlyTrigger guideId="students" label="How do I manage students?" className="mb-4" />
+        <OwlyTrigger guideId="students" label="How do I manage students?" className="mb-4 max-sm:hidden" />
 
         <div className="mb-3">
           <StaleDataNotice tables="students" />

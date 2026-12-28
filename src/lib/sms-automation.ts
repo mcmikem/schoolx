@@ -766,11 +766,16 @@ export async function toggleAutomation(options: {
     return { success: true, message: `[DEMO] Automation ${options.automationType} toggled` };
   }
 
-  const { error } = await supabase
-    .from("sms_automations")
-    .update({ is_active: options.isActive, updated_at: new Date().toISOString() })
-    .eq("school_id", options.schoolId)
-    .eq("automation_type", options.automationType);
+  // A school has no row until it first flips a switch, so update-only saved nothing.
+  const { error } = await supabase.from("sms_automations").upsert(
+    {
+      school_id: options.schoolId,
+      automation_type: options.automationType,
+      is_active: options.isActive,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "school_id,automation_type" },
+  );
 
   if (error) {
     return { success: false, message: error.message };

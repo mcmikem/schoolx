@@ -36,7 +36,7 @@ export function VideoLessonButton({
         type="button"
         onClick={() => setOpen(true)}
         data-video-lesson={lesson}
-        className={`inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-sm font-semibold text-[var(--t2)] transition-colors hover:bg-[var(--surface-container-low)] ${className}`}
+        className={`inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-sm font-semibold text-[var(--t2)] transition-colors hover:bg-[var(--surface-container-low)] max-sm:border-0 max-sm:bg-transparent max-sm:px-1 max-sm:text-[var(--primary)] ${className}`}
       >
         <MaterialIcon icon="play_circle" size={18} className="text-[var(--primary)]" />
         <span>{label ?? `Watch how (${meta.duration}s)`}</span>

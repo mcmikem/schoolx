@@ -162,7 +162,6 @@ function buildSecondaryProgressMarkup(
   const remarkFacts = {
     pupilName: report.name,
     className: report.className,
-    position: report.position > 0 ? report.position : null,
     classSize: options.classSize,
     average: report.maxMarks > 0 ? report.average : null,
     division: report.division,
@@ -1986,7 +1985,6 @@ export default function ReportCardsPage() {
     const remarkFacts = {
       pupilName: report.name,
       className: report.className,
-      position: report.position > 0 ? report.position : null,
       classSize: filteredStudents.length,
       average: report.maxMarks > 0 ? report.average : null,
       division: report.division,
@@ -2052,6 +2050,8 @@ export default function ReportCardsPage() {
         rating: behaviour[report.studentId]?.[skill] ?? null,
       })),
       showBot,
+      // Schools that do not rank pupils switch this off.
+      position: (school as any)?.show_position_in_report !== false && report.position > 0 ? report.position : null,
       feeBalance: printedFeeBalance(report.studentId, report.feeBalance),
       nextTermBegins: ctx.nextTermBegins,
     });
@@ -2764,12 +2764,7 @@ export default function ReportCardsPage() {
           Generate All Classes
         </Button>
       )}
-      <Button
-        onClick={handleGenerate}
-        disabled={generatingAll || generating || !selectedClass}
-        loading={generating}
-        className="bg-indigo-600 shadow-indigo-600/20"
-      >
+      <Button onClick={handleGenerate} disabled={generatingAll || generating || !selectedClass} loading={generating}>
         <MaterialIcon icon="bolt" style={{ fontSize: "18px" }} />
         {selectedClass
           ? classes.length === 1

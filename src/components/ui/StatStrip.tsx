@@ -13,7 +13,7 @@ export interface StatItem {
 
 interface StatStripProps {
   items: StatItem[];
-  /** Column count from `sm` upward. Mobile always shows 2 columns. */
+  /** Column count from `sm` upward. A phone shows one figure per line. */
   columns?: 2 | 3 | 4 | 5;
   className?: string;
   /** Announced to screen readers when values change (offline/sync screens). */
@@ -39,22 +39,18 @@ const toneClass: Record<StatTone, string> = {
 
 export function StatStrip({ items, columns = 4, className = "", ariaLive = "off", variant = "cards" }: StatStripProps) {
   const flat = variant === "flat";
-  const mobileColumns = 2;
   const tabletColumns = columns === 4 ? 2 : columns === 5 ? 3 : columns;
   const lastRowStart = (columnCount: number) => {
     const remainder = items.length % columnCount;
     return remainder === 0 ? items.length - columnCount : items.length - remainder;
   };
-  const mobileLastRowStart = lastRowStart(mobileColumns);
   const tabletLastRowStart = lastRowStart(tabletColumns);
   const desktopLastRowStart = lastRowStart(columns);
   return (
     <dl
       aria-live={ariaLive === "off" ? undefined : ariaLive}
       className={cn(
-        flat
-          ? "grid grid-cols-2 gap-x-4 border-y border-[var(--border)] sm:gap-x-0"
-          : "grid grid-cols-2 gap-3 sm:gap-4",
+        flat ? "grid grid-cols-1 border-y border-[var(--border)]" : "grid grid-cols-1 sm:grid-cols-2 sm:gap-4",
         columnClass[columns],
         className,
       )}
@@ -62,31 +58,30 @@ export function StatStrip({ items, columns = 4, className = "", ariaLive = "off"
       {items.map((item, index) => (
         <div
           key={item.label}
+          // A phone gets one line per figure, label left and number right; tiles
+          // two across cost a screen and left a hole under any odd one out.
           className={cn(
-            flat
-              ? "min-w-0 py-3 sm:px-4 sm:first:pl-0 sm:last:pr-0"
-              : "min-w-0 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[var(--sh1)]",
-            flat && items.length % mobileColumns === 1 && index === items.length - 1 && "col-span-2 sm:col-span-1",
-            flat && index < mobileLastRowStart && "border-b border-[var(--border)]",
-            flat && index >= mobileLastRowStart && "border-b-0",
+            "grid min-w-0 grid-cols-[1fr_auto] items-center gap-x-4 py-2.5 sm:block",
+            index < items.length - 1 && "max-sm:border-b max-sm:border-[var(--border)]",
+            flat ? "sm:px-4 sm:py-3 sm:first:pl-0 sm:last:pr-0" : "sm:border-t sm:border-[var(--border)] sm:py-3",
             flat && index < tabletLastRowStart && "sm:border-b sm:border-[var(--border)]",
             flat && index >= tabletLastRowStart && "sm:border-b-0",
             flat && index < desktopLastRowStart && "lg:border-b lg:border-[var(--border)]",
             flat && index >= desktopLastRowStart && "lg:border-b-0",
           )}
         >
-          <dt className="text-xs font-semibold uppercase tracking-wide text-[var(--t3)]">{item.label}</dt>
+          <dt className="col-start-1 text-xs font-semibold uppercase tracking-wide text-[var(--t3)]">{item.label}</dt>
           <dd
             className={cn(
               // Never truncate: half an amount of money is worse than a wrapped one.
-              "mt-1 break-words text-lg font-bold tabular-nums leading-tight sm:text-xl xl:text-2xl",
+              "col-start-2 row-span-2 row-start-1 break-words text-right text-lg sm:mt-1 sm:text-left font-bold tabular-nums leading-tight sm:text-xl xl:text-2xl",
               toneClass[item.tone ?? "default"],
             )}
             title={typeof item.value === "string" ? item.value : undefined}
           >
             {item.value}
           </dd>
-          {item.hint && <p className="mt-0.5 truncate text-xs text-[var(--t3)]">{item.hint}</p>}
+          {item.hint && <p className="col-start-1 mt-0.5 truncate text-xs text-[var(--t3)]">{item.hint}</p>}
         </div>
       ))}
     </dl>

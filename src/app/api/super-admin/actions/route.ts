@@ -18,7 +18,7 @@ async function guardSuperAdmin(request: NextRequest) {
       response: NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 }),
     };
   }
-  return { ok: true as const };
+  return { ok: true as const, userId: auth.context.user.id };
 }
 
 // ─── Allowed fields ───────────────────────────────────────────────────────────
@@ -295,6 +295,7 @@ export async function POST(request: NextRequest) {
         if (digiFee >= 10000 && digiFee <= 50000) {
           try {
             await admin.from("marketer_earnings").insert({
+              marketer_id: guard.userId,
               school_id: schoolData.id,
               earning_type: "digitization_fee",
               amount: digiFee,

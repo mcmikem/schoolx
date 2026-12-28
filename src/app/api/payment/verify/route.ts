@@ -1,12 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { verifyMobileMoneyPayment } from "@/lib/payments/mobile-money";
-import {
-  updatePaymentStatus,
-  activateSchoolSubscription,
-  getPendingMobilePayment,
-  updatePendingMobilePayment,
-} from "@/lib/payments/utils";
-import { sendPaymentReceipt } from "@/lib/subscription";
+import { createSupabaseAdminClient } from "@/lib/payments/utils";
+import { settleSubscriptionMomo } from "@/lib/payments/subscription-momo";
 import { requireUserWithSchool, assertUserRoleOrDeny } from "@/lib/api-utils";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { logger } from "@/lib/logger";
@@ -37,63 +31,11 @@ export async function POST(request: NextRequest) {
     }
 
     if (provider === "mtn" || provider === "airtel") {
-      const pendingPayment = await getPendingMobilePayment(reference);
-
-      if (!pendingPayment) {
-        return NextResponse.json({ error: "Payment not found" }, { status: 404 });
-      }
-
-      if (pendingPayment.school_id !== auth.context.schoolId) {
-        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-      }
-
-      const status = await verifyMobileMoneyPayment(reference, provider as "mtn" | "airtel");
-
-      if (status.status === "completed") {
-        // Apply the server-verified settlement before closing either local
-        // payment record. If activation fails, the caller/provider can retry.
-        await activateSchoolSubscription(
-          pendingPayment.school_id,
-          pendingPayment.plan as "starter" | "growth" | "enterprise" | "lifetime",
-          provider,
-          reference,
-        );
-
-        await updatePendingMobilePayment(reference, "completed");
-        await updatePaymentStatus(reference, "completed", {
-          paid_at: new Date().toISOString(),
-        });
-
-        await sendPaymentReceipt(pendingPayment.school_id, {
-          amount: pendingPayment.amount,
-          currency: "UGX",
-          date: new Date().toISOString(),
-          plan: pendingPayment.plan as "starter" | "growth" | "enterprise" | "lifetime",
-          provider,
-          transactionId: reference,
-        });
-
-        return NextResponse.json({
-          success: true,
-          status: "completed",
-          message: "Payment verified successfully",
-        });
-      } else if (status.status === "failed") {
-        await updatePendingMobilePayment(reference, "failed");
-        await updatePaymentStatus(reference, "failed");
-
-        return NextResponse.json({
-          success: false,
-          status: "failed",
-          message: "Payment failed",
-        });
-      }
-
-      return NextResponse.json({
-        success: true,
-        status: "pending",
-        message: status.message || "Payment is still being processed",
-      });
+      // An empty school must not widen the lookup to every school.
+      if (!auth.context.schoolId) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      const status = await settleSubscriptionMomo(createSupabaseAdminClient(), reference, auth.context.schoolId);
+      if (status === "not_found") return NextResponse.json({ error: "Payment not found" }, { status: 404 });
+      return NextResponse.json({ success: status !== "failed", status });
     }
 
     return NextResponse.json({ error: "Verification not supported for this provider" }, { status: 400 });

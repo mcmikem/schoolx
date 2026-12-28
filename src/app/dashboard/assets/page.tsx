@@ -16,19 +16,38 @@ type Asset = {
   category: string;
   location: string;
   quantity: number;
-  condition: "Good" | "Fair" | "Requires Maintenance" | "Condemned";
+  condition: "new" | "good" | "fair" | "poor" | "damaged";
   purchased_date?: string;
   description?: string;
 };
 
 const CONDITION_BADGE: Record<string, string> = {
-  Good: "bg-emerald-50 text-emerald-700",
-  Fair: "bg-amber-50 text-amber-700",
-  "Requires Maintenance": "bg-red-50 text-red-700",
-  Condemned: "bg-[var(--surface-container)] text-[var(--t3)]",
+  new: "bg-emerald-50 text-emerald-700",
+  good: "bg-emerald-50 text-emerald-700",
+  fair: "bg-amber-50 text-amber-700",
+  poor: "bg-red-50 text-red-700",
+  damaged: "bg-[var(--surface-container)] text-[var(--t3)]",
 };
 
-const CATEGORIES = ["All", "Electronics", "Furniture", "Equipment", "Vehicles", "Books", "Sports", "Other"];
+const CONDITION_LABELS: Record<string, string> = {
+  new: "New",
+  good: "Good",
+  fair: "Fair",
+  poor: "Needs repair",
+  damaged: "Damaged",
+};
+
+// Keys are what `assets.category` allows.
+const CATEGORY_LABELS: Record<string, string> = {
+  electronics: "Electronics",
+  furniture: "Furniture",
+  equipment: "Equipment",
+  vehicle: "Vehicles",
+  textbooks: "Books",
+  building: "Buildings",
+  other: "Other",
+};
+const CATEGORIES = ["All", ...Object.keys(CATEGORY_LABELS)];
 
 export default function AssetsPage() {
   const { school } = useAuth();
@@ -41,10 +60,10 @@ export default function AssetsPage() {
   const [search, setSearch] = useState("");
   const [form, setForm] = useState({
     name: "",
-    category: "Electronics",
+    category: "electronics",
     location: "",
     quantity: "1",
-    condition: "Good" as Asset["condition"],
+    condition: "good" as Asset["condition"],
     purchase_date: "",
     notes: "",
   });
@@ -86,10 +105,10 @@ export default function AssetsPage() {
       setShowAdd(false);
       setForm({
         name: "",
-        category: "Electronics",
+        category: "electronics",
         location: "",
         quantity: "1",
-        condition: "Good",
+        condition: "good",
         purchase_date: "",
         notes: "",
       });
@@ -140,7 +159,7 @@ export default function AssetsPage() {
             },
             {
               label: "Need Maintenance",
-              value: assets.filter((a) => a.condition === "Requires Maintenance").length,
+              value: assets.filter((a) => a.condition === "poor" || a.condition === "damaged").length,
               icon: "build",
               color: "bg-amber-500",
             },
@@ -182,7 +201,7 @@ export default function AssetsPage() {
                 onClick={() => setFilterCategory(c)}
                 className={`rounded-full border px-4 py-2 text-xs font-semibold uppercase tracking-[0.12em] transition-all ${filterCategory === c ? "border-transparent bg-[var(--primary)] text-[var(--on-primary)] shadow-[0_10px_20px_rgba(0,92,230,0.18)]" : "border-[var(--border)] bg-[var(--surface)] text-[var(--on-surface-variant)] hover:bg-[var(--surface-container-low)]"}`}
               >
-                {c}
+                {CATEGORY_LABELS[c] || c}
               </button>
             ))}
           </div>
@@ -221,7 +240,9 @@ export default function AssetsPage() {
                   {filtered.map((a) => (
                     <tr key={a.id} className="transition-colors hover:bg-[var(--surface-container-low)]/70">
                       <td className="px-6 py-4 text-sm font-semibold text-[var(--on-surface)]">{a.name}</td>
-                      <td className="px-6 py-4 text-sm text-[var(--on-surface-variant)]">{a.category}</td>
+                      <td className="px-6 py-4 text-sm text-[var(--on-surface-variant)]">
+                        {CATEGORY_LABELS[a.category] || a.category}
+                      </td>
                       <td className="px-6 py-4 text-sm text-[var(--on-surface-variant)]">{a.location}</td>
                       <td className="px-6 py-4 font-semibold text-[var(--on-surface)]">
                         {a.quantity.toLocaleString()}
@@ -230,7 +251,7 @@ export default function AssetsPage() {
                         <span
                           className={`px-2.5 py-1 rounded-full text-xs font-black uppercase tracking-wider ${CONDITION_BADGE[a.condition] || "bg-[var(--surface-container)] text-[var(--t3)]"}`}
                         >
-                          {a.condition}
+                          {CONDITION_LABELS[a.condition] || a.condition}
                         </span>
                       </td>
                     </tr>
@@ -256,10 +277,14 @@ export default function AssetsPage() {
                   </button>
                 </div>
                 <div>
-                  <label className="mb-2 block text-xs font-bold uppercase tracking-widest text-[var(--on-surface-variant)]" htmlFor="asset-name">
+                  <label
+                    className="mb-2 block text-xs font-bold uppercase tracking-widest text-[var(--on-surface-variant)]"
+                    htmlFor="asset-name"
+                  >
                     Asset Name
                   </label>
-                  <input id="asset-name"
+                  <input
+                    id="asset-name"
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
                     placeholder="e.g. Dell Optiplex Computers"
@@ -268,24 +293,34 @@ export default function AssetsPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="mb-2 block text-xs font-bold uppercase tracking-widest text-[var(--on-surface-variant)]" htmlFor="category">
+                    <label
+                      className="mb-2 block text-xs font-bold uppercase tracking-widest text-[var(--on-surface-variant)]"
+                      htmlFor="category"
+                    >
                       Category
                     </label>
-                    <select id="category"
+                    <select
+                      id="category"
                       value={form.category}
                       onChange={(e) => setForm({ ...form, category: e.target.value })}
                       className="select w-full"
                     >
                       {CATEGORIES.slice(1).map((c) => (
-                        <option key={c}>{c}</option>
+                        <option key={c} value={c}>
+                          {CATEGORY_LABELS[c]}
+                        </option>
                       ))}
                     </select>
                   </div>
                   <div>
-                    <label className="mb-2 block text-xs font-bold uppercase tracking-widest text-[var(--on-surface-variant)]" htmlFor="quantity">
+                    <label
+                      className="mb-2 block text-xs font-bold uppercase tracking-widest text-[var(--on-surface-variant)]"
+                      htmlFor="quantity"
+                    >
                       Quantity
                     </label>
-                    <input id="quantity"
+                    <input
+                      id="quantity"
                       type="number"
                       inputMode="numeric"
                       min="1"
@@ -297,10 +332,14 @@ export default function AssetsPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="mb-2 block text-xs font-bold uppercase tracking-widest text-[var(--on-surface-variant)]" htmlFor="location">
+                    <label
+                      className="mb-2 block text-xs font-bold uppercase tracking-widest text-[var(--on-surface-variant)]"
+                      htmlFor="location"
+                    >
                       Location
                     </label>
-                    <input id="location"
+                    <input
+                      id="location"
                       value={form.location}
                       onChange={(e) => setForm({ ...form, location: e.target.value })}
                       placeholder="e.g. Computer Lab 1"
@@ -308,26 +347,35 @@ export default function AssetsPage() {
                     />
                   </div>
                   <div>
-                    <label className="mb-2 block text-xs font-bold uppercase tracking-widest text-[var(--on-surface-variant)]" htmlFor="condition">
+                    <label
+                      className="mb-2 block text-xs font-bold uppercase tracking-widest text-[var(--on-surface-variant)]"
+                      htmlFor="condition"
+                    >
                       Condition
                     </label>
-                    <select id="condition"
+                    <select
+                      id="condition"
                       value={form.condition}
                       onChange={(e) => setForm({ ...form, condition: e.target.value as any })}
                       className="select w-full"
                     >
-                      <option>Good</option>
-                      <option>Fair</option>
-                      <option>Requires Maintenance</option>
-                      <option>Condemned</option>
+                      {Object.entries(CONDITION_LABELS).map(([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
                     </select>
                   </div>
                 </div>
                 <div>
-                  <label className="mb-2 block text-xs font-bold uppercase tracking-widest text-[var(--on-surface-variant)]" htmlFor="notes-optional">
+                  <label
+                    className="mb-2 block text-xs font-bold uppercase tracking-widest text-[var(--on-surface-variant)]"
+                    htmlFor="notes-optional"
+                  >
                     Notes (optional)
                   </label>
-                  <textarea id="notes-optional"
+                  <textarea
+                    id="notes-optional"
                     value={form.notes}
                     onChange={(e) => setForm({ ...form, notes: e.target.value })}
                     rows={2}

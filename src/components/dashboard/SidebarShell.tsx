@@ -8,6 +8,7 @@ import { useSidebar } from "@/contexts/SidebarContext";
 import { useAcademic } from "@/lib/academic-context";
 import { APP_NAME } from "@/lib/app-name";
 import { useAuth } from "@/lib/auth-context";
+import { useHiddenModules } from "@/lib/hooks/useHiddenModules";
 import { canUseModule, DEFAULT_FEATURE_STAGE, type FeatureStage, type ModuleKey } from "@/lib/featureStages";
 import { getModuleDefinition } from "@/lib/modules/catalog";
 import { getNavigationForRoles } from "@/lib/navigation";
@@ -30,6 +31,7 @@ function filterGroupsByFeatureStage(
   overrides: RoleRouteOverrides,
   billingMode: string,
   entitledModules: Set<string>,
+  hiddenModules: string[],
 ): import("@/lib/navigation").NavGroup[] {
   const stage = featureStage || DEFAULT_FEATURE_STAGE;
   const typedRole = role as UserRole | undefined;
@@ -41,6 +43,7 @@ function filterGroupsByFeatureStage(
 
   const isModuleAllowed = (mod: string | undefined): boolean => {
     if (!mod) return true; // no module gate
+    if (hiddenModules.includes(mod)) return false;
     if (billingMode === "modular") {
       // Free modules (is_billable false) always allowed; otherwise need entitlement
       const def = getModuleDefinition(mod as any);
@@ -89,6 +92,8 @@ export default function SidebarShell({ onNavigate }: { onNavigate?: () => void }
   const [isHovered, setIsHovered] = useState(false);
   const [isPinnedOpen, setIsPinnedOpen] = useState(false);
   const { overrides } = useRoleRouteOverrides(school?.id);
+
+  const { hidden } = useHiddenModules(school?.id);
 
   // Modular billing: only show modules the school has paid for. Full-suite
   // mode keeps the existing feature-stage gating.
@@ -169,6 +174,7 @@ export default function SidebarShell({ onNavigate }: { onNavigate?: () => void }
     overrides,
     billingMode,
     entitledModules,
+    hidden,
   );
 
   const schoolName = school?.name || "My School";
@@ -196,7 +202,10 @@ export default function SidebarShell({ onNavigate }: { onNavigate?: () => void }
     >
       <div className="sidebar-brand-header">
         <div className="flex items-center gap-2.5 mb-0.5">
-          <div className="w-9 h-9 rounded-xl bg-[var(--surface-container-low)] flex items-center justify-center flex-shrink-0 ring-1 ring-[var(--border)]">
+          {/* The narrow rail has room for one of the two: the pin button stays. */}
+          <div
+            className={`w-9 h-9 rounded-xl bg-[var(--surface-container-low)] items-center justify-center flex-shrink-0 ring-1 ring-[var(--border)] ${isDesktop && !showExpanded ? "hidden" : "flex"}`}
+          >
             {school?.logo_url ? (
               <Image
                 src={school.logo_url}

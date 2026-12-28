@@ -35,10 +35,7 @@ export default function TodaysMarkingPanel({ classes, dateLabel, onOpen }: Today
   const missing = classes.filter((c) => c.marked === 0);
 
   return (
-    <section
-      aria-label="Today's marking"
-      className="rounded-[24px] border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm"
-    >
+    <section aria-label="Today's marking" className="border-t border-[var(--border)] pt-4">
       <div className="mb-3 flex items-baseline justify-between gap-3">
         <h2 className="text-base font-bold text-[var(--t1)]">Today&apos;s marking</h2>
         <span className="text-xs text-[var(--t3)]">
@@ -47,7 +44,7 @@ export default function TodaysMarkingPanel({ classes, dateLabel, onOpen }: Today
       </div>
 
       {missing.length > 0 && (
-        <p className="mb-3 flex items-center gap-2 rounded-xl bg-[var(--amber-soft,#fef3c7)] px-3 py-2 text-xs font-semibold text-[var(--amber-ink,#92400e)]">
+        <p className="mb-3 flex items-center gap-2 text-xs font-semibold text-[var(--amber-ink,#92400e)]">
           <MaterialIcon icon="schedule" style={{ fontSize: 16 }} />
           {missing.length === 1
             ? `${missing[0].className} has not marked yet`
@@ -55,35 +52,22 @@ export default function TodaysMarkingPanel({ classes, dateLabel, onOpen }: Today
         </p>
       )}
 
-      <ul className="grid gap-2 sm:grid-cols-2">
+      <ul className="grid gap-x-6 sm:grid-cols-2">
         {classes.map((row) => {
           const done = row.marked > 0;
           return (
-            <li key={row.classId}>
+            <li key={row.classId} className="border-b border-[var(--border)]">
               <button
                 type="button"
                 onClick={() => onOpen(row.classId)}
-                className={`flex w-full items-center gap-2 rounded-2xl border px-3 py-2.5 text-left transition-colors ${
-                  done
-                    ? "border-[var(--border)] bg-[var(--surface-container-lowest)]"
-                    : "border-dashed border-[var(--amber)] bg-[var(--amber-soft,#fef3c7)]"
-                }`}
+                className="flex min-h-11 w-full items-center justify-between gap-3 py-2.5 text-left hover:bg-[var(--surface-container-low)]"
               >
+                <span className="text-sm font-bold text-[var(--t1)]">{row.className}</span>
                 <span
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                    done
-                      ? "bg-[var(--green-soft,#dcfce7)] text-[var(--green,#16a34a)]"
-                      : "bg-[var(--surface)]/70 text-[var(--amber-ink,#92400e)]"
-                  }`}
+                  className={`text-xs ${done ? "text-[var(--t3)]" : "font-semibold text-[var(--amber-ink,#92400e)]"}`}
                 >
-                  <MaterialIcon icon={done ? "check_circle" : "schedule"} style={{ fontSize: 18 }} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-bold text-[var(--t1)]">{row.className}</span>
-                  <span className="block truncate text-xs text-[var(--t3)]">
-                    {done ? `${row.marked} of ${row.total} recorded` : "Not marked yet"}
-                    {row.absent > 0 ? ` · ${row.absent} absent` : ""}
-                  </span>
+                  {done ? `${row.marked} of ${row.total} recorded` : "Not marked yet"}
+                  {row.absent > 0 ? ` · ${row.absent} absent` : ""}
                 </span>
               </button>
             </li>

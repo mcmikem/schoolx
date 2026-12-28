@@ -310,7 +310,7 @@ export default function SuperAdminPage() {
     { id: "audit", label: "Audit Log", icon: "history" },
     { id: "activity", label: "App Activity", icon: "insights" },
     { id: "privacy_requests", label: "Privacy Requests", icon: "privacy_tip" },
-    { id: "modules", label: "Modules", icon: "extension" },
+    { id: "modules", label: "Payments & Modules", icon: "payments" },
     { id: "settings", label: "Settings", icon: "tune" },
   ];
 
@@ -356,7 +356,7 @@ export default function SuperAdminPage() {
                 {greeting}, {firstName}
               </h1>
               <p className="text-[12px] text-[var(--t3)] mt-0.5">
-                {APP_NAME} \u00b7 Super Admin \u00b7{" "}
+                {APP_NAME} · Super Admin ·{" "}
                 {new Date().toLocaleDateString("en-UG", {
                   weekday: "long",
                   day: "numeric",
@@ -403,7 +403,7 @@ export default function SuperAdminPage() {
                 <StatCard
                   label="Total Schools"
                   value={dataLoading ? "\u2026" : stats.totalSchools}
-                  sub={`${stats.activeSchools} active \u00b7 ${stats.trialSchools} trial`}
+                  sub={`${stats.activeSchools} active · ${stats.trialSchools} trial`}
                   icon="school"
                   color="var(--secondary)"
                 />
@@ -511,8 +511,8 @@ export default function SuperAdminPage() {
                                 )}
                               </div>
                               <div className="text-xs text-[var(--t3)]">
-                                {s.district} \u00b7 {s.school_type}
-                                {s.student_count ? ` \u00b7 ${s.student_count.toLocaleString()} students` : ""}
+                                {s.district} · {s.school_type}
+                                {s.student_count ? ` · ${s.student_count.toLocaleString()} students` : ""}
                               </div>
                             </div>
                             <div className="flex items-center gap-1.5 flex-shrink-0">
@@ -656,8 +656,8 @@ export default function SuperAdminPage() {
 
               <div className="flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-[12px] text-[var(--t3)]">
                 <MaterialIcon icon="verified_user" style={{ fontSize: 15, color: "var(--green)" }} />
-                Logged in as <strong className="text-[var(--t1)]">{user.full_name}</strong> \u00b7 Super Admin \u00b7
-                Full platform access
+                Logged in as <strong className="text-[var(--t1)]">{user.full_name}</strong> · Super Admin · Full
+                platform access
               </div>
             </div>
           )}
@@ -685,7 +685,8 @@ export default function SuperAdminPage() {
                     className="w-full rounded-xl bg-[var(--surface)] border border-[var(--border)] pl-9 pr-4 py-2.5 text-[13px] outline-none focus:border-[var(--primary)] transition-colors"
                   />
                 </div>
-                <select aria-label="Status filter"
+                <select
+                  aria-label="Status filter"
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
                   className="rounded-xl bg-[var(--surface)] border border-[var(--border)] px-3 py-2.5 text-[12px] text-[var(--t2)] outline-none focus:border-[var(--primary)]"
@@ -698,7 +699,8 @@ export default function SuperAdminPage() {
                   <option value="past_due">Past Due</option>
                   <option value="canceled">Canceled</option>
                 </select>
-                <select aria-label="Plan filter"
+                <select
+                  aria-label="Plan filter"
                   value={planFilter}
                   onChange={(e) => setPlanFilter(e.target.value)}
                   className="rounded-xl bg-[var(--surface)] border border-[var(--border)] px-3 py-2.5 text-[12px] text-[var(--t2)] outline-none focus:border-[var(--primary)]"
@@ -710,7 +712,8 @@ export default function SuperAdminPage() {
                   <option value="lifetime">Lifetime</option>
                   <option value="free_trial">Free Trial</option>
                 </select>
-                <select aria-label="Tester filter"
+                <select
+                  aria-label="Tester filter"
                   value={testerFilter}
                   onChange={(e) => setTesterFilter(e.target.value as "all" | "tester" | "normal")}
                   className="rounded-xl bg-[var(--surface)] border border-[var(--border)] px-3 py-2.5 text-[12px] text-[var(--t2)] outline-none focus:border-[var(--primary)]"
@@ -767,7 +770,7 @@ export default function SuperAdminPage() {
                                     {s.name}
                                   </div>
                                   <div className="text-xs text-[var(--t3)]">
-                                    {s.school_code} \u00b7 {s.school_type}
+                                    {s.school_code} · {s.school_type}
                                   </div>
                                 </div>
                                 {s.is_tester && (
@@ -852,7 +855,8 @@ export default function SuperAdminPage() {
                     className="w-full rounded-xl bg-[var(--surface)] border border-[var(--border)] pl-9 pr-4 py-2.5 text-[13px] outline-none focus:border-[var(--primary)] transition-colors"
                   />
                 </div>
-                <select aria-label="Role filter"
+                <select
+                  aria-label="Role filter"
                   value={roleFilter}
                   onChange={(e) => setRoleFilter(e.target.value)}
                   className="rounded-xl bg-[var(--surface)] border border-[var(--border)] px-3 py-2.5 text-[12px] text-[var(--t2)] outline-none focus:border-[var(--primary)]"
@@ -1201,10 +1205,14 @@ export default function SuperAdminPage() {
                   },
                 ].map((f) => (
                   <div key={f.key}>
-                    <label className="block text-xs font-bold text-[var(--t2)] uppercase tracking-wide mb-1.5" htmlFor="f-label">
+                    <label
+                      className="block text-xs font-bold text-[var(--t2)] uppercase tracking-wide mb-1.5"
+                      htmlFor="f-label"
+                    >
                       {f.label}
                     </label>
-                    <input id="f-label"
+                    <input
+                      id="f-label"
                       type={f.type}
                       value={settings[f.key]}
                       onChange={(e) => setSettings((s) => ({ ...s, [f.key]: e.target.value }))}
@@ -1214,10 +1222,14 @@ export default function SuperAdminPage() {
                   </div>
                 ))}
                 <div>
-                  <label className="block text-xs font-bold text-[var(--t2)] uppercase tracking-wide mb-1.5" htmlFor="default-trial-duration-days">
+                  <label
+                    className="block text-xs font-bold text-[var(--t2)] uppercase tracking-wide mb-1.5"
+                    htmlFor="default-trial-duration-days"
+                  >
                     Default Trial Duration (days)
                   </label>
-                  <input id="default-trial-duration-days"
+                  <input
+                    id="default-trial-duration-days"
                     type="number"
                     inputMode="numeric"
                     min={1}

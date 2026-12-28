@@ -78,7 +78,7 @@ export async function recordPayment(params: {
   description?: string;
   lineItems?: Record<string, unknown>;
 }) {
-  const supabase = await createSupabaseServerClient();
+  const supabase = createSupabaseAdminClient();
 
   const { data, error } = await supabase.from("subscription_payments").insert({
     school_id: params.schoolId,
@@ -97,119 +97,13 @@ export async function recordPayment(params: {
   return data;
 }
 
-// Payment intent for mobile money (MTN/Airtel)
-export interface MobileMoneyPaymentIntent {
-  schoolId: string;
-  plan: PlanType;
-  amount: number;
-  studentCount: number;
-  phone: string;
-  provider: "mtn" | "airtel";
-}
-
-export async function createMobileMoneyPaymentIntent(
-  params: MobileMoneyPaymentIntent,
-): Promise<{ reference: string; expiresAt: Date }> {
-  // In production, this would call MTN/Airtel API
-  const reference = `SMX-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-  const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
-
-  return { reference, expiresAt };
-}
-
-// Pending mobile payment record
-interface PendingMobilePayment {
-  id?: string;
-  school_id: string;
-  plan: PlanType;
-  amount: number;
-  provider: string;
-  phone_number: string;
-  reference: string;
-  status: "pending" | "completed" | "failed" | "expired";
-  expires_at?: string;
-  created_at?: string;
-}
-
-// Save pending mobile payment
-export async function savePendingMobilePayment(params: {
-  schoolId: string;
-  plan: PlanType;
-  amount: number;
-  provider: string;
-  phone: string;
-  reference: string;
-}) {
-  const supabase = await createSupabaseServerClient();
-
-  const { data, error } = await supabase
-    .from("pending_mobile_payments")
-    .insert({
-      school_id: params.schoolId,
-      plan: params.plan,
-      amount: params.amount,
-      provider: params.provider,
-      phone_number: params.phone,
-      reference: params.reference,
-      status: "pending",
-      expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
-    })
-    .select()
-    .single();
-
-  if (error) throw error;
-  return data;
-}
-
-// Get pending mobile payment by reference
-export async function getPendingMobilePayment(reference: string): Promise<PendingMobilePayment | null> {
-  const supabase = await createSupabaseServerClient();
-
-  const { data, error } = await supabase
-    .from("pending_mobile_payments")
-    .select("*")
-    .eq("reference", reference)
-    .single();
-
-  if (error) return null;
-  return data;
-}
-
-// Update pending mobile payment status with atomic compare-and-swap
-// Returns null if the row was not updated (e.g., already completed by another request)
-export async function updatePendingMobilePayment(
-  reference: string,
-  status: "pending" | "completed" | "failed" | "expired",
-  expectedCurrentStatus?: string,
-) {
-  const supabase = await createSupabaseServerClient();
-
-  const currentStatus = expectedCurrentStatus || "pending";
-
-  const { data, error } = await supabase
-    .from("pending_mobile_payments")
-    .update({ status })
-    .eq("reference", reference)
-    .eq("status", currentStatus)
-    .select()
-    .single();
-
-  if (error) {
-    if (error.code === "PGRST116") {
-      return null;
-    }
-    throw error;
-  }
-  return data;
-}
-
 // Update payment status in subscription history
 export async function updatePaymentStatus(
   transactionId: string,
   status: "pending" | "completed" | "failed" | "refunded",
   extra?: { paid_at?: string },
 ) {
-  const supabase = await createSupabaseServerClient();
+  const supabase = createSupabaseAdminClient();
 
   const { data, error } = await supabase
     .from("subscription_payments")

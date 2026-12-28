@@ -13,6 +13,7 @@ import { loadFeeClearanceMap } from "@/lib/server/fee-clearance";
 import { decryptProviderCredentials, paymentCredentialsEncryptionReady } from "@/lib/payments/credential-vault";
 import {
   createParentMobileMoneyProviderClient,
+  withRequestedCharge,
   type ParentMobileMoneyProvider,
   type ProviderEnvironment,
   type ProviderSecrets,
@@ -111,7 +112,11 @@ async function getPaymentStatus(
   let verified: Awaited<ReturnType<ReturnType<typeof asClient>["getPaymentStatus"]>>;
   try {
     const client = asClient(config);
-    verified = await client.getPaymentStatus(payment.provider_transaction_id || payment.provider_reference);
+    verified = withRequestedCharge(
+      payment.provider,
+      await client.getPaymentStatus(payment.provider_transaction_id || payment.provider_reference),
+      { amount: Number(payment.amount), currency: "UGX" },
+    );
   } catch (error) {
     logger.warn("Parent mobile-money status check failed", {
       paymentId: payment.id,

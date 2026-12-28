@@ -92,7 +92,7 @@ export default function SubmittedSheetsPanel({
       {/* Filters. The count of what is waiting is the number the headmaster
           came for, so it is on the chip, not behind the chip. */}
       <div className="-mx-1 mb-3 overflow-x-auto pb-1">
-        <div className="flex min-w-max gap-2 px-1">
+        <div className="flex flex-wrap gap-2 px-1 sm:min-w-max sm:flex-nowrap">
           {FILTERS.map((f) => (
             <button
               key={f.key}
@@ -125,11 +125,15 @@ export default function SubmittedSheetsPanel({
                 key={`${sheet.classId}:${sheet.subjectId}`}
                 className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface-container-lowest)] px-3 py-2.5"
               >
-                <button type="button" onClick={() => onOpen(sheet)} className="min-w-0 flex-1 text-left">
-                  <span className="block truncate text-sm font-bold text-[var(--t1)]">
+                <button
+                  type="button"
+                  onClick={() => onOpen(sheet)}
+                  className="min-w-0 flex-1 text-left max-sm:basis-full"
+                >
+                  <span className="block text-sm font-bold sm:truncate text-[var(--t1)]">
                     {sheet.className} · {sheet.subjectName}
                   </span>
-                  <span className="mt-0.5 block truncate text-xs text-[var(--t3)]">
+                  <span className="mt-0.5 block text-xs text-[var(--t3)] sm:truncate">
                     {sheet.teacherName} · {sheet.markedCount} marked
                   </span>
                 </button>

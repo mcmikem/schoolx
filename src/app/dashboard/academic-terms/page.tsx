@@ -32,7 +32,7 @@ export default function AcademicTermsPage() {
   const { data: terms = [], loading, error: termsError, refetch: refetchTerms } = useOfflineAcademicTerms(school?.id);
   const [showModal, setShowModal] = useState(false);
   const [editingTerm, setEditingTerm] = useState<AcademicTerm | null>(null);
-  const canManageTerms = user?.role === "headmaster";
+  const canManageTerms = ["super_admin", "school_admin", "admin", "headmaster"].includes(user?.role || "");
 
   const [formData, setFormData] = useState({
     name: "",
@@ -367,8 +367,11 @@ export default function AcademicTermsPage() {
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="name">Name</label>
-                <input id="name"
+                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="name">
+                  Name
+                </label>
+                <input
+                  id="name"
                   type="text"
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
@@ -377,8 +380,11 @@ export default function AcademicTermsPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="code">Code</label>
-                <input id="code"
+                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="code">
+                  Code
+                </label>
+                <input
+                  id="code"
                   type="text"
                   value={formData.code}
                   onChange={(e) => setFormData({ ...formData, code: e.target.value })}
@@ -389,8 +395,11 @@ export default function AcademicTermsPage() {
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="start-date">Start Date</label>
-                <input id="start-date"
+                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="start-date">
+                  Start Date
+                </label>
+                <input
+                  id="start-date"
                   type="date"
                   value={formData.start_date}
                   onChange={(e) => setFormData({ ...formData, start_date: e.target.value })}
@@ -398,8 +407,11 @@ export default function AcademicTermsPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="end-date">End Date</label>
-                <input id="end-date"
+                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="end-date">
+                  End Date
+                </label>
+                <input
+                  id="end-date"
                   type="date"
                   value={formData.end_date}
                   onChange={(e) => setFormData({ ...formData, end_date: e.target.value })}
@@ -409,8 +421,11 @@ export default function AcademicTermsPage() {
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="term-number">Term Number</label>
-                <select id="term-number"
+                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="term-number">
+                  Term Number
+                </label>
+                <select
+                  id="term-number"
                   value={formData.term_number}
                   onChange={(e) =>
                     setFormData({
@@ -428,8 +443,11 @@ export default function AcademicTermsPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="academic-year">Academic Year</label>
-                <input id="academic-year"
+                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="academic-year">
+                  Academic Year
+                </label>
+                <input
+                  id="academic-year"
                   type="text"
                   value={formData.academic_year}
                   onChange={(e) => setFormData({ ...formData, academic_year: e.target.value })}

@@ -3,9 +3,9 @@ import HomePageClient from "@/components/marketing/HomePageClient";
 import { APP_NAME } from "@/lib/app-name";
 
 export const metadata: Metadata = {
-  title: `${APP_NAME} | Your Digital School Partner`,
+  title: `${APP_NAME} | School fees and report cards for Ugandan schools`,
   description:
-    "The all-in-one school management system built for Ugandan schools. Track attendance, grades, fees, and send parent SMS — all from one dashboard. Start your free 30-day trial today.",
+    "See who has paid, print report cards and mark attendance from any phone. Built for Ugandan schools. 30 days free.",
 };
 
 export default function Page() {

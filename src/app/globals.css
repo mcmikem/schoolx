@@ -291,18 +291,18 @@ button {
   --error: #f04444; /* DEPRECATED alias for --red */
 
   /* Spacing & Effects (Soft UI) */
-  --r: 16px;
-  --r2: 24px;
-  --r3: 32px;
+  --r: 2px;
+  --r2: 2px;
+  --r3: 2px;
 
   /* Mobile Spacing Tokens */
   --ms: 16px;
   --mm: 24px;
   --ml: 32px;
 
-  --sh1: 0 1px 2px rgba(16, 24, 40, 0.05);
-  --sh2: 0 12px 30px rgba(16, 24, 40, 0.07);
-  --sh3: 0 24px 54px rgba(16, 24, 40, 0.1);
+  --sh1: 0 0 #0000;
+  --sh2: 0 0 #0000;
+  --sh3: 0 0 #0000;
 
   --ease: cubic-bezier(0.25, 0.46, 0.45, 0.94);
   --dur: 200ms;
@@ -315,7 +315,7 @@ button {
   backdrop-filter: blur(10px) saturate(140%);
   -webkit-backdrop-filter: blur(10px) saturate(140%);
   border: 1px solid rgba(217, 231, 251, 0.85);
-  box-shadow: 0 16px 38px -18px rgba(0, 69, 173, 0.2);
+  box-shadow: none;
 }
 
 /* Base X Motif Pattern — flat edition: the grid lines and color glows were
@@ -605,15 +605,15 @@ button {
   --error: #ff7a7a;
 
   /* Shadows */
-  --sh1: 0 2px 10px rgba(0, 0, 0, 0.4);
-  --sh2: 0 12px 30px rgba(0, 0, 0, 0.45);
-  --sh3: 0 24px 54px rgba(0, 0, 0, 0.55);
+  --sh1: 0 0 #0000;
+  --sh2: 0 0 #0000;
+  --sh3: 0 0 #0000;
 
   /* Dark Mode Premium Overrides */
   .glass-premium {
     background: rgba(15, 20, 25, 0.7) !important;
     border: 1px solid rgba(255, 255, 255, 0.1) !important;
-    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.4) !important;
+    box-shadow: none !important;
   }
 
   .bg-motif {
@@ -959,7 +959,7 @@ button {
 
 .skeleton {
   display: block;
-  border-radius: 0.5rem;
+  border-radius: 2px;
   background-color: var(--surface-container, #e2e8f0);
   animation: skeleton-pulse 1.5s ease-in-out infinite;
 }
@@ -1182,7 +1182,7 @@ table tr {
   }
 
   .btn {
-    @apply inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-[14px] text-[13px] font-semibold cursor-pointer border-none transition-all duration-[var(--dur)] ease-[var(--ease)] tracking-tight whitespace-nowrap active:scale-[0.98];
+    @apply inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-[2px] text-[13px] font-semibold cursor-pointer border-none transition-all duration-[var(--dur)] ease-[var(--ease)] tracking-tight whitespace-nowrap active:scale-[0.98];
     font-family: "DM Sans", sans-serif;
   }
 
@@ -1195,7 +1195,7 @@ table tr {
   }
 
   .btn-sm {
-    @apply px-3 py-2 text-xs rounded-[10px];
+    @apply px-3 py-2 text-xs rounded-[2px];
   }
 
   .btn-ghost {
@@ -1209,23 +1209,23 @@ table tr {
   /* Donezo-inspired pill CTA + card header action (e.g. + New, + Add Member).
      Uses brand tokens — no hardcoded greens. */
   .btn-pill {
-    @apply inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-full text-[13px] font-semibold cursor-pointer transition-all duration-[var(--dur)] ease-[var(--ease)] tracking-tight whitespace-nowrap active:scale-[0.98];
+    @apply inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-[2px] text-[13px] font-semibold cursor-pointer transition-all duration-[var(--dur)] ease-[var(--ease)] tracking-tight whitespace-nowrap active:scale-[0.98];
     font-family: "DM Sans", sans-serif;
   }
 
   .card-action-pill {
-    @apply inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold border border-[var(--border)] bg-[var(--surface)] text-[var(--t2)] transition-all hover:bg-[var(--surface-container-low)] hover:border-[var(--border2)] hover:text-[var(--t1)] active:scale-[0.97] cursor-pointer whitespace-nowrap;
+    @apply inline-flex items-center gap-1 px-3 py-1.5 rounded-[2px] text-xs font-bold border border-[var(--border)] bg-[var(--surface)] text-[var(--t2)] transition-all hover:bg-[var(--surface-container-low)] hover:border-[var(--border2)] hover:text-[var(--t1)] active:scale-[0.97] cursor-pointer whitespace-nowrap;
     font-family: "DM Sans", sans-serif;
     text-decoration: none;
   }
 
   /* Circular icon button (topbar mail/bell/theme) + kbd hint for search */
   .icon-btn-circle {
-    @apply w-11 h-11 rounded-full border border-[var(--border)] bg-[var(--surface)] flex items-center justify-center cursor-pointer relative transition-colors hover:bg-[var(--surface-container-low)];
+    @apply w-11 h-11 rounded-[2px] flex items-center justify-center cursor-pointer relative transition-colors hover:bg-[var(--surface-container-low)];
   }
 
   .search-kbd {
-    @apply hidden sm:inline-flex items-center justify-center px-1.5 py-0.5 rounded-md text-xs font-bold text-[var(--t4)] bg-[var(--surface-container-low)] border border-[var(--border)] ml-auto flex-shrink-0;
+    @apply hidden sm:inline-flex items-center justify-center px-1.5 py-0.5 rounded-[2px] text-xs font-bold text-[var(--t4)] bg-[var(--surface-container-low)] border border-[var(--border)] ml-auto flex-shrink-0;
     font-family: "DM Sans", sans-serif;
   }
 
@@ -1244,7 +1244,7 @@ table tr {
 
   /* Stat card external-link arrow (Donezo ↗ affordance) */
   .stat-link-arrow {
-    @apply w-8 h-8 rounded-full border border-[var(--border)] flex items-center justify-center text-[var(--t3)] transition-all hover:bg-[var(--t1)] hover:text-white hover:border-[var(--t1)] flex-shrink-0;
+    @apply w-8 h-8 rounded-[2px] border border-[var(--border)] flex items-center justify-center text-[var(--t3)] transition-all hover:bg-[var(--t1)] hover:text-white hover:border-[var(--t1)] flex-shrink-0;
     text-decoration: none;
   }
 
@@ -1284,7 +1284,7 @@ table tr {
     @apply text-xs font-bold uppercase text-[var(--t4)];
   }
   .weekbar-val {
-    @apply text-xs font-bold px-1.5 py-0.5 rounded-full bg-[var(--green-soft)] text-[var(--green)] whitespace-nowrap h-5 flex items-center;
+    @apply text-xs font-bold px-1.5 py-0.5 rounded-[2px] bg-[var(--green-soft)] text-[var(--green)] whitespace-nowrap h-5 flex items-center;
     font-family: "DM Sans", sans-serif;
   }
 
@@ -1300,7 +1300,7 @@ table tr {
   }
 
   .card {
-    @apply bg-[var(--surface)] border border-[var(--border)] rounded-[22px] shadow-[var(--sh1)] overflow-hidden;
+    @apply bg-[var(--surface)] border border-[var(--border)] rounded-[2px] shadow-[var(--sh1)] overflow-hidden;
     @apply px-4 py-4 sm:px-5 sm:py-5;
   }
 
@@ -1328,18 +1328,14 @@ table tr {
   }
 
   .stat-card {
-    @apply relative bg-[var(--surface)] border border-[var(--border)] rounded-2xl overflow-hidden flex flex-col transition-all duration-200 ease-out cursor-default;
+    @apply relative bg-[var(--surface)] border border-[var(--border)] rounded-[2px] overflow-hidden flex flex-col transition-all duration-200 ease-out cursor-default;
     @apply px-4 py-3 sm:px-5 sm:py-4;
-    box-shadow:
-      0 1px 3px rgba(15, 23, 42, 0.06),
-      0 4px 12px rgba(15, 23, 42, 0.04);
+    box-shadow: none;
   }
 
   .stat-card:hover {
     transform: translateY(-2px);
-    box-shadow:
-      0 4px 16px rgba(15, 23, 42, 0.1),
-      0 12px 32px rgba(15, 23, 42, 0.07);
+    box-shadow: none;
     @apply border-[var(--border2)];
   }
 
@@ -1361,7 +1357,7 @@ table tr {
   }
 
   .stat-icon-box {
-    @apply w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0;
+    @apply w-10 h-10 rounded-[2px] flex items-center justify-center flex-shrink-0;
   }
 
   .stat-val {
@@ -1386,7 +1382,7 @@ table tr {
   }
 
   .badge {
-    @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold tracking-wider uppercase;
+    @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] text-xs font-bold tracking-wider uppercase;
     font-family: "DM Mono", monospace;
   }
 
@@ -1420,12 +1416,12 @@ table tr {
   }
 
   .qa-item {
-    @apply flex flex-col items-center justify-center p-4 rounded-[20px] border border-[var(--border)] bg-[var(--surface)] transition-all hover:bg-[var(--surface-container-low)] hover:border-[var(--border2)] active:scale-[0.98];
+    @apply flex flex-col items-center justify-center p-4 rounded-[2px] border border-[var(--border)] bg-[var(--surface)] transition-all hover:bg-[var(--surface-container-low)] hover:border-[var(--border2)] active:scale-[0.98];
     text-decoration: none;
   }
 
   .qa-icon {
-    @apply w-10 h-10 rounded-[14px] flex items-center justify-center border mb-2 border-transparent;
+    @apply w-10 h-10 rounded-[2px] flex items-center justify-center border mb-2 border-transparent;
   }
 
   .qa-label {
@@ -1439,12 +1435,12 @@ table tr {
     @apply grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6;
   }
   .qa-large {
-    @apply flex flex-col items-center justify-center gap-2 p-4 sm:p-5 rounded-[22px] border border-[var(--border)] bg-[var(--surface)] transition-all hover:bg-[var(--surface-container-low)] hover:border-[var(--border2)] hover:shadow-[var(--sh2)] active:scale-[0.98] cursor-pointer;
+    @apply flex flex-col items-center justify-center gap-2 p-4 sm:p-5 rounded-[2px] border border-[var(--border)] bg-[var(--surface)] transition-all hover:bg-[var(--surface-container-low)] hover:border-[var(--border2)] hover:shadow-[var(--sh2)] active:scale-[0.98] cursor-pointer;
     text-decoration: none;
     min-height: 88px;
   }
   .qa-large-icon {
-    @apply w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center;
+    @apply w-12 h-12 sm:w-14 sm:h-14 rounded-[2px] flex items-center justify-center;
   }
   .qa-large-label {
     @apply text-[12px] sm:text-[13px] font-bold text-[var(--t1)] text-center tracking-tight;
@@ -1462,7 +1458,7 @@ table tr {
     color: var(--t1);
   }
   .today-overview-badge {
-    @apply ml-auto inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold;
+    @apply ml-auto inline-flex items-center px-2 py-0.5 rounded-[2px] text-xs font-bold;
     background: var(--navy-soft);
     color: var(--navy);
   }
@@ -1470,10 +1466,10 @@ table tr {
     @apply grid grid-cols-1 sm:grid-cols-3 gap-3;
   }
   .today-overview-card {
-    @apply flex items-center gap-3 p-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] transition-all hover:bg-[var(--bg)] active:scale-[0.98];
+    @apply flex items-center gap-3 p-4 rounded-[2px] border border-[var(--border)] bg-[var(--surface)] transition-all hover:bg-[var(--bg)] active:scale-[0.98];
   }
   .today-overview-card-icon {
-    @apply w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0;
+    @apply w-10 h-10 rounded-[2px] flex items-center justify-center flex-shrink-0;
   }
   .today-overview-card-body {
     @apply flex-1 min-w-0;
@@ -1486,7 +1482,7 @@ table tr {
     @apply text-xs text-[var(--t3)] font-medium mt-1 truncate;
   }
   .today-overview-card-link {
-    @apply flex-shrink-0 w-8 h-8 rounded-lg flex items-center justify-center text-[var(--t4)] transition-colors hover:bg-[var(--bg)] hover:text-[var(--t2)];
+    @apply flex-shrink-0 w-8 h-8 rounded-[2px] flex items-center justify-center text-[var(--t4)] transition-colors hover:bg-[var(--bg)] hover:text-[var(--t2)];
     text-decoration: none;
   }
 
@@ -1537,7 +1533,7 @@ table tr {
     @apply flex items-center gap-4 px-5 py-3.5 border-b border-[var(--bg)] last:border-none hover:bg-[var(--bg)] transition-colors;
   }
   .att-pill {
-    @apply flex-shrink-0 w-12 h-8 rounded-lg flex items-center justify-center text-xs font-extrabold tracking-wider;
+    @apply flex-shrink-0 w-12 h-8 rounded-[2px] flex items-center justify-center text-xs font-extrabold tracking-wider;
   }
   .att-info {
     @apply flex-1 min-w-0;
@@ -1586,7 +1582,7 @@ table tr {
 
   /* Alert Boxes */
   .alert-box {
-    @apply flex items-center gap-4 p-4 rounded-2xl mb-3 transition-all active:scale-[0.98] border border-transparent;
+    @apply flex items-center gap-4 p-4 rounded-[2px] mb-3 transition-all active:scale-[0.98] border border-transparent;
     text-decoration: none;
   }
   .alert-box.red {
@@ -1603,7 +1599,7 @@ table tr {
   }
 
   .ab-icon {
-    @apply flex-shrink-0 w-10 h-10 rounded-xl flex items-center justify-center;
+    @apply flex-shrink-0 w-10 h-10 rounded-[2px] flex items-center justify-center;
   }
   .ab-body {
     @apply flex-1 min-w-0;
@@ -1646,14 +1642,13 @@ table tr {
 
   /* Mobile Navigation */
   .mobile-bottom-nav {
-    @apply fixed left-1/2 -translate-x-1/2 bg-[var(--surface)] border border-[var(--border)] flex items-stretch justify-around z-50 sm:hidden;
+    @apply fixed inset-x-0 bg-[var(--surface)] border-t border-[var(--border)] flex items-stretch justify-around z-50 sm:hidden;
     /* viewportFit=cover means the bar owns the bottom edge of the screen, so
        it sits at 0 and pads its CONTENT by the inset. Lifting it by the inset
        *and* padding it by the same inset counted the home indicator twice: the
        bar floated 34px up with 42px of dead space under the icons, which read
        as "raised, with a gap above them". */
     bottom: 0;
-    width: min(96vw, 520px);
     /* Height is the content plus the inset, nothing more. Measured on an iPhone
        frame: this was 104px tall with 60.5px of dead space below the labels,
        against a 34px home indicator. The extra came from stacking an 8px pad on
@@ -1662,12 +1657,9 @@ table tr {
        of padding. All of it is now the single inset, which is the only part that
        is genuinely required. */
     min-height: 0;
-    /* Top corners only: the bar owns the bottom edge of the screen on a notched
-       device, so a pill bottom would float over the home indicator. */
-    border-radius: 20px 20px 0 0;
-    padding: 6px 8px env(safe-area-inset-bottom, 0px);
+    padding: 0 8px env(safe-area-inset-bottom, 0px);
     overflow: visible;
-    box-shadow: var(--sh1);
+    box-shadow: none;
   }
 
   .mobile-nav-item {
@@ -1685,7 +1677,7 @@ table tr {
     -webkit-user-select: none;
     min-width: 0;
     min-height: 52px;
-    border-radius: 18px;
+    border-radius: 2px;
   }
 
   /* Minimum comfortable touch target.
@@ -1710,23 +1702,13 @@ table tr {
     transform: scale(0.9);
     background: var(--bg);
   }
+  /* The current page is marked by a rule along the top edge, not a filled tile. */
   .mobile-nav-item.active {
-    @apply text-[var(--on-primary)] bg-[var(--primary)];
-  }
-  .mobile-nav-item.active .mobile-nav-dot {
-    @apply bg-[var(--on-primary)];
-  }
-  [data-theme="dark"] .mobile-nav-item.active {
-    color: var(--on-primary);
-  }
-  [data-theme="dark"] .mobile-nav-item.active .mobile-nav-dot {
-    background-color: var(--on-primary);
+    @apply text-[var(--primary)];
+    box-shadow: inset 0 3px 0 var(--primary);
   }
   .mobile-nav-dot {
-    @apply absolute bottom-1.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-white;
-  }
-  [data-theme="dark"] .mobile-nav-dot {
-    background-color: currentColor;
+    display: none;
   }
 
   /* Target the label explicitly. A blanket `.mobile-nav-item span` also matched
@@ -1756,7 +1738,7 @@ table tr {
   }
 
   .input {
-    @apply w-full px-4 py-3 rounded-[16px] border border-[var(--border)] bg-[var(--surface-container-lowest)] text-[var(--on-surface)] text-base shadow-none focus:outline-none focus:ring-2 focus:ring-[var(--primary)] focus:border-[var(--primary)] transition-colors;
+    @apply w-full px-4 py-3 rounded-[2px] border border-[var(--border)] bg-[var(--surface-container-lowest)] text-[var(--on-surface)] text-base shadow-none focus:outline-none focus:ring-2 focus:ring-[var(--primary)] focus:border-[var(--primary)] transition-colors;
   }
 
   /* -- LEGACY MODAL SHELL --
@@ -1781,14 +1763,14 @@ table tr {
   }
   .modal {
     background: var(--surface);
-    border-radius: var(--r2, 24px);
+    border-radius: 2px;
     width: 100%;
     max-width: 480px;
     max-height: calc(100vh - 1.5rem);
     max-height: calc(100dvh - 1.5rem);
     overflow-y: auto;
     overscroll-behavior: contain;
-    box-shadow: var(--sh3, 0 8px 32px rgb(0 0 0 / 0.18));
+    box-shadow: none;
   }
   .modal-header {
     @apply px-5 py-4 border-b border-[var(--border)];
@@ -2151,7 +2133,7 @@ table tr {
   .sidebar.desktop-rail.rail-expanded {
     width: var(--sidebar-width) !important;
     min-width: var(--sidebar-width) !important;
-    box-shadow: 0 20px 40px rgba(2, 24, 43, 0.14);
+    box-shadow: none;
   }
   .sidebar:not(.open) + .sidebar-overlay {
     display: none !important;
@@ -2278,7 +2260,7 @@ h6,
 }
 
 .glass-surface {
-  @apply bg-white/40 backdrop-blur-sm border border-white/20 rounded-2xl;
+  @apply bg-white/40 backdrop-blur-sm border border-white/20 rounded-[2px];
 }
 
 .portal-glass {
@@ -2286,17 +2268,13 @@ h6,
   backdrop-filter: blur(16px) saturate(150%);
   -webkit-backdrop-filter: blur(16px) saturate(150%);
   border: 1px solid rgba(255, 255, 255, 0.72);
-  box-shadow:
-    0 18px 40px -22px rgba(0, 69, 173, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  box-shadow: none;
 }
 
 [data-theme="dark"] .portal-glass {
   background: linear-gradient(150deg, rgba(26, 33, 41, 0.8) 0%, rgba(20, 27, 35, 0.55) 100%);
   border-color: rgba(255, 255, 255, 0.12);
-  box-shadow:
-    0 18px 40px -22px rgba(0, 0, 0, 0.6),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  box-shadow: none;
 }
 
 /* ── LIQUID GLASS (Parent Portal) ────────────────────────────
@@ -2319,7 +2297,7 @@ h6,
 .parent-portal-shell .parent-portal-atmosphere::after {
   content: "";
   position: absolute;
-  border-radius: 9999px;
+  border-radius: 2px;
   filter: blur(70px);
   opacity: 0.55;
 }
@@ -2350,16 +2328,12 @@ h6,
   backdrop-filter: blur(16px) saturate(150%);
   -webkit-backdrop-filter: blur(16px) saturate(150%);
   border: 1px solid rgba(255, 255, 255, 0.72);
-  box-shadow:
-    0 18px 40px -22px rgba(0, 69, 173, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.92);
-  border-radius: 26px;
+  box-shadow: none;
+  border-radius: 2px;
 }
 
 .parent-portal-shell .card:hover:not(.no-hover) {
-  box-shadow:
-    0 26px 56px -24px rgba(0, 69, 173, 0.34),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  box-shadow: none;
 }
 
 .parent-portal-shell .card-header {
@@ -2372,15 +2346,11 @@ h6,
 [data-theme="dark"] .parent-portal-shell .card {
   background: linear-gradient(150deg, rgba(26, 33, 41, 0.8) 0%, rgba(20, 27, 35, 0.55) 100%);
   border-color: rgba(255, 255, 255, 0.12);
-  box-shadow:
-    0 18px 40px -22px rgba(0, 0, 0, 0.6),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  box-shadow: none;
 }
 
 [data-theme="dark"] .parent-portal-shell .card:hover:not(.no-hover) {
-  box-shadow:
-    0 26px 56px -24px rgba(0, 0, 0, 0.7),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  box-shadow: none;
 }
 
 [data-theme="dark"] .parent-portal-shell .card-header {
@@ -2498,7 +2468,7 @@ h6,
 }
 
 .inner-shadow {
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.05);
+  box-shadow: none;
 }
 
 .stat-pulse {
@@ -2523,7 +2493,7 @@ h6,
 }
 
 .dashboard-toolbar {
-  @apply bg-[var(--surface)] border border-[var(--border)] rounded-[18px] p-4 sm:p-5 shadow-[var(--sh1)];
+  @apply bg-[var(--surface)] border border-[var(--border)] rounded-[2px] p-4 sm:p-5 shadow-[var(--sh1)];
 }
 
 .dashboard-soft-grid {
@@ -2531,24 +2501,24 @@ h6,
 }
 
 .dashboard-kpi-card {
-  @apply bg-[var(--surface)] border border-[var(--border)] rounded-[18px] p-4 sm:p-5 shadow-[var(--sh1)] transition-all duration-200;
+  @apply bg-[var(--surface)] border border-[var(--border)] rounded-[2px] p-4 sm:p-5 shadow-[var(--sh1)] transition-all duration-200;
 }
 
 .dashboard-kpi-card:hover {
   transform: translateY(-2px);
-  box-shadow: var(--sh3);
+  box-shadow: none;
 }
 
 .dashboard-note-card {
-  @apply rounded-[18px] border border-[var(--border)] bg-[var(--surface-container-low)] p-4;
+  @apply rounded-[2px] border border-[var(--border)] bg-[var(--surface-container-low)] p-4;
 }
 
 .dashboard-table-wrap {
-  @apply overflow-hidden rounded-[18px] border border-[var(--border)] bg-[var(--surface)];
+  @apply overflow-hidden rounded-[2px] border border-[var(--border)] bg-[var(--surface)];
 }
 
 .dashboard-pill {
-  @apply inline-flex items-center rounded-full px-3 py-1 text-xs font-bold uppercase tracking-[0.18em];
+  @apply inline-flex items-center rounded-[2px] px-3 py-1 text-xs font-bold uppercase tracking-[0.18em];
 }
 
 /* ── SIDEBAR BRAND HEADER ─────────────────────────────────────
@@ -2611,7 +2581,7 @@ html.lite .glass-premium {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   background: var(--surface) !important;
-  box-shadow: var(--sh1) !important;
+  box-shadow: none !important;
 }
 
 html.lite .bg-motif {
@@ -2742,64 +2712,34 @@ html.lite [role="button"] {
   }
 }
 
-/* ── Radii: soft and generous ───────────────────────────────────────────
-   Cards, panels, sheets and controls are rounded. The reference look is a
-   dashboard of rounded cards on a pale blue-grey field, with pill-shaped
-   controls, so corners read as soft rather than clipped.
-
-   This used to run the opposite way. A "flat + tight" pass collapsed every
-   radius in the app to 6-8px, including the .card component's own 22px, by
-   matching arbitrary values out of the class attribute. That flattened roughly
-   1,700 call sites -- 1,096 rounded-xl, 434 rounded-2xl and 149 arbitrary
-   radii -- so cards declared at 22px rendered at 8px and the whole app read as
-   boxy next to its own primitives.
-
-   Still unlayered on purpose: plain author rules beat Tailwind's layered
-   utilities at equal specificity, so the whole app retunes from here without
-   touching markup.
-
-   Authored values are snapped onto the scale rather than honoured literally,
-   so a leftover rounded-[8px] cannot reintroduce a tight corner next to a
-   rounded-xl. Circles and pills are functional shapes and stay round. */
-.rounded-lg { border-radius: 10px; }
-.rounded-xl { border-radius: 14px; }
-.rounded-2xl { border-radius: 18px; }
-.rounded-3xl { border-radius: 24px; }
-
-[class*="rounded-[6px]"],
-[class*="rounded-[8px]"],
-[class*="rounded-[10px]"],
-[class*="rounded-[12px]"] { border-radius: 10px; }
-[class*="rounded-[14px]"],
-[class*="rounded-[15px]"],
-[class*="rounded-[16px]"] { border-radius: 14px; }
-[class*="rounded-[18px]"],
-[class*="rounded-[20px]"],
-[class*="rounded-[1.25rem]"] { border-radius: 18px; }
-[class*="rounded-[22px]"],
-[class*="rounded-[24px]"],
-[class*="rounded-[26px]"],
-[class*="rounded-[1.5rem]"] { border-radius: 24px; }
-[class*="rounded-[28px]"],
-[class*="rounded-[30px]"],
-[class*="rounded-[32px]"],
-[class*="rounded-[2rem]"],
-[class*="rounded-[2.5rem]"],
-[class*="rounded-[3rem]"],
-[class*="rounded-[4mm]"] { border-radius: 28px; }
-[class*="rounded-[34px]"],
-[class*="rounded-[36px]"],
-[class*="rounded-[40px]"] { border-radius: 32px; }
-
-/* Directional variants, so a top-rounded sheet matches the scale too. */
-.rounded-t-lg { border-radius: 10px 10px 0 0; }
-.rounded-t-xl { border-radius: 14px 14px 0 0; }
-.rounded-t-2xl { border-radius: 18px 18px 0 0; }
-.rounded-t-3xl { border-radius: 24px 24px 0 0; }
-.rounded-b-lg { border-radius: 0 0 10px 10px; }
-.rounded-b-xl { border-radius: 0 0 14px 14px; }
-.rounded-b-2xl { border-radius: 0 0 18px 18px; }
-.rounded-b-3xl { border-radius: 0 0 24px 24px; }
+/* Flat direction: square surfaces and controls, no drop shadows. Separation
+   comes from hairlines and space. One override block, so the ~1,700 authored
+   radii do not each need editing. Small circles (dots, avatars, spinners,
+   radios) stay round because the shape carries meaning; [data-device] is the
+   marketing picture of a real phone, which keeps its real corners. */
+:is(.rounded, .rounded-sm, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl,
+  [class*="rounded-["], [class*="rounded-t-"], [class*="rounded-b-"], [class*="rounded-l-"], [class*="rounded-r-"],
+  button.rounded-full, a.rounded-full, label.rounded-full, .rounded-full[class*="px-"],
+  .rounded-full.h-full, .rounded-full.w-full.overflow-hidden):not([data-device], [data-device] *) {
+  border-radius: 2px !important;
+}
+[style*="border-radius"]:not([style*="50%"], [style*="999"], [data-device], [data-device] *) {
+  border-radius: 2px !important;
+}
+/* Panels are sections, not cards: one hairline above, no box, no inset. Things
+   that float over the page (menus, dialogs) and coloured notices keep theirs. */
+:is(.card, div[class~="border"]:is(.rounded-2xl, .rounded-3xl, [class*="rounded-[18px]"], [class*="rounded-[20px]"], [class*="rounded-[22px]"], [class*="rounded-[24px]"], [class*="rounded-[28px]"]), section[class~="border"]:is(.rounded-2xl, .rounded-3xl, [class*="rounded-[18px]"], [class*="rounded-[20px]"], [class*="rounded-[22px]"], [class*="rounded-[24px]"], [class*="rounded-[28px]"])):not(
+    .fixed, .absolute, .sticky, [role="dialog"], [role="dialog"] *, [role="menu"], .fixed *, [class*="shadow-lg"],
+    [class*="-soft"], [class*="amber"], [class*="red"], [class*="green"], [class*="primary"], [class*="navy"],
+    .parent-portal-shell *, [data-device] *
+  ) {
+  background-color: transparent;
+  border-width: 1px 0 0;
+  padding-inline: 0;
+}
+[class*="shadow"]:not([data-device], [data-device] *) {
+  --tw-shadow: 0 0 #0000 !important;
+}
 
 /* A dialog owns the screen: the guide's launcher, label pill and panels sit
    above the overlay by design and would otherwise cover the sheet's own

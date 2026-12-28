@@ -374,88 +374,100 @@ function HeadmasterDashboardContent() {
           {/* First while unfinished; it hides itself once setup is complete. */}
           <SetupChecklist autoHide />
 
-          <section aria-label="School at a glance" className="border-y border-[var(--border)] py-4">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-[var(--border)] lg:grid-cols-2 xl:grid-cols-3">
+          <section aria-label="School at a glance" className="border-y border-[var(--border)] sm:py-4">
+            <div className="divide-y divide-[var(--border)] sm:grid sm:divide-y-0 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-[var(--border)] lg:grid-cols-2 xl:grid-cols-3">
               <Link
                 href="/dashboard/students"
                 data-testid="stat-Students"
                 aria-label="Open students"
-                className="group min-w-0 sm:pr-5"
+                className="group grid min-w-0 grid-cols-[1fr_auto] items-center gap-x-4 py-3 sm:block sm:py-0 sm:pr-5"
               >
-                <p className="text-[11px] font-medium text-[var(--t3)] sm:text-xs">Students</p>
-                <p className="mt-1 break-words text-base font-bold tracking-tight text-[var(--t1)] tabular-nums sm:text-2xl">
+                <p className="col-start-1 text-sm font-medium text-[var(--t2)] sm:text-xs sm:text-[var(--t3)]">
+                  Students
+                </p>
+                <p className="col-start-2 row-span-2 row-start-1 text-right text-xl font-bold tracking-tight text-[var(--t1)] tabular-nums sm:mt-1 sm:text-left sm:text-2xl">
                   {statsLoading ? "—" : formatNumber(stats.totalStudents)}
                 </p>
-                <p className="mt-0.5 text-[11px] text-[var(--t3)] sm:text-xs">
+                <p className="col-start-1 mt-0.5 text-xs text-[var(--t3)]">
                   {formatNumber(boysCount)}B · {formatNumber(girlsCount)}G
                 </p>
-                {statTrends.students && <p className="mt-1">{trendChip(statTrends.students)}</p>}
+                {statTrends.students && <p className="col-start-1 mt-1">{trendChip(statTrends.students)}</p>}
               </Link>
               {weekend && stats.presentToday === 0 ? (
-                <Link href="/dashboard/fees" aria-label="Open balances" className="group min-w-0 pl-3 sm:px-5">
-                  <p className="text-[11px] font-medium text-[var(--t3)] sm:text-xs">Fees outstanding</p>
-                  <p className="mt-1 break-words text-base font-bold tracking-tight text-[var(--t1)] tabular-nums sm:text-2xl">
+                <Link
+                  href="/dashboard/fees"
+                  aria-label="Open balances"
+                  className="group grid min-w-0 grid-cols-[1fr_auto] items-center gap-x-4 py-3 sm:block sm:py-0 sm:px-5"
+                >
+                  <p className="col-start-1 text-sm font-medium text-[var(--t2)] sm:text-xs sm:text-[var(--t3)]">
+                    Fees outstanding
+                  </p>
+                  <p className="col-start-2 row-span-2 row-start-1 text-right text-xl font-bold tracking-tight text-[var(--t1)] tabular-nums sm:mt-1 sm:text-left sm:text-2xl">
                     {statsLoading ? "—" : `UGX ${compactMoney.format(stats.feesBalance)}`}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-[var(--t3)] sm:text-xs">Weekend · no register due</p>
+                  <p className="col-start-1 mt-0.5 text-xs text-[var(--t3)]">Still to collect this term</p>
                 </Link>
               ) : (
                 <Link
                   href="/dashboard/attendance"
                   data-testid="stat-Attendance today"
                   aria-label="Open attendance"
-                  className="group min-w-0 pl-3 sm:px-5"
+                  className="group grid min-w-0 grid-cols-[1fr_auto] items-center gap-x-4 py-3 sm:block sm:py-0 sm:px-5"
                 >
-                  <p className="text-[11px] font-medium text-[var(--t3)] sm:text-xs">Attendance today</p>
-                  <p className="mt-1 break-words text-base font-bold tracking-tight text-[var(--t1)] tabular-nums sm:text-2xl">
+                  <p className="col-start-1 text-sm font-medium text-[var(--t2)] sm:text-xs sm:text-[var(--t3)]">
+                    Attendance today
+                  </p>
+                  <p className="col-start-2 row-span-2 row-start-1 text-right text-xl font-bold tracking-tight text-[var(--t1)] tabular-nums sm:mt-1 sm:text-left sm:text-2xl">
                     {statsLoading || !attendanceKnown
                       ? "—"
                       : stats.presentToday > 0
                         ? `${attendanceRate}%`
                         : "Not recorded"}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-[var(--t3)] sm:text-xs">
+                  <p className="col-start-1 mt-0.5 text-xs text-[var(--t3)]">
                     {statsLoading || !attendanceKnown
                       ? "Updating…"
                       : stats.presentToday > 0
                         ? `${stats.presentToday} present`
                         : "Not taken yet"}
                   </p>
-                  {statTrends.attendance && <p className="mt-1">{trendChip(statTrends.attendance)}</p>}
+                  {statTrends.attendance && <p className="col-start-1 mt-1">{trendChip(statTrends.attendance)}</p>}
                 </Link>
               )}
               <Link
                 href="/dashboard/fees"
                 data-testid="stat-Fees collected"
                 aria-label="Open fees"
-                className="group min-w-0 pl-3 sm:px-5 sm:last:pr-0 border-l-2 border-l-[var(--primary)] bg-[var(--primary-50)]/50"
+                className="group grid min-w-0 grid-cols-[1fr_auto] items-center gap-x-4 py-3 sm:block sm:py-0 sm:px-5 sm:last:pr-0 sm:border-l-2 sm:border-l-[var(--primary)] sm:bg-[var(--primary-50)]/50"
               >
-                <p className="text-[11px] font-medium text-[var(--t3)] sm:text-xs">Fees collected</p>
-                <p className="mt-1 break-words text-base font-bold tracking-tight text-[var(--t1)] tabular-nums sm:text-2xl">
+                <p className="col-start-1 text-sm font-medium text-[var(--t2)] sm:text-xs sm:text-[var(--t3)]">
+                  Fees collected
+                </p>
+                <p className="col-start-2 row-span-2 row-start-1 text-right text-xl font-bold tracking-tight text-[var(--t1)] tabular-nums sm:mt-1 sm:text-left sm:text-2xl">
                   {statsLoading ? (
                     "—"
                   ) : totalExpected > 0 ? (
                     <>
-                      <span className="text-[11px] font-medium text-[var(--t3)] sm:text-xl">UGX</span>{" "}
+                      <span className="text-xs font-medium text-[var(--t3)] sm:text-xl">UGX</span>{" "}
                       {compactFeesCollected}
                     </>
                   ) : (
                     "Not set"
                   )}
                 </p>
-                <p className="mt-0.5 text-[11px] text-[var(--t3)] sm:text-xs">
+                <p className="col-start-1 mt-0.5 text-xs text-[var(--t3)]">
                   {statsLoading ? (
                     "Updating…"
                   ) : totalExpected > 0 ? (
                     <>
-                      {collectionRate}%<span className="hidden sm:inline"> of expected</span>
+                      {collectionRate}%<span className="hidden sm:inline"> of expected</span> this term
                       {overdueFeeCount > 0 ? ` · ${overdueFeeCount} overdue` : ""}
                     </>
                   ) : (
                     "No fees set"
                   )}
                 </p>
-                {statTrends.fees && <p className="mt-1">{trendChip(statTrends.fees)}</p>}
+                {statTrends.fees && <p className="col-start-1 mt-1">{trendChip(statTrends.fees)}</p>}
               </Link>
             </div>
           </section>

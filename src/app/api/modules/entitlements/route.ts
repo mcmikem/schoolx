@@ -7,7 +7,13 @@ import {
   assertUserRoleOrDeny,
   createServiceRoleClientOrThrow,
 } from "@/lib/api-utils";
-import { getAnnualModulePrice, resolveModuleKey, type ModuleKey } from "@/lib/modules/catalog";
+import {
+  getAnnualModulePrice,
+  getModuleDefinition,
+  isModuleInCoreBySize,
+  resolveModuleKey,
+  type ModuleKey,
+} from "@/lib/modules/catalog";
 import { generateWhatsAppShareLink } from "@/lib/whatsapp";
 import { PLATFORM_SUPPORT_PHONE } from "@/lib/support-contact";
 import { logger } from "@/lib/logger";
@@ -125,10 +131,17 @@ export async function GET(request: NextRequest) {
     }
 
     const sizeBand = normalizeSizeBand((school as Record<string, unknown>).school_size_band);
-    const normalizedCatalog = (catalog || []).map((item: any) => ({
-      ...item,
-      annual_price_ugx: getAnnualModulePrice(item, sizeBand),
-    }));
+    // Show the price checkout actually charges (the code catalogue), not the table's copy.
+    const normalizedCatalog = (catalog || []).map((item: any) => {
+      const key = resolveModuleKey(item.module_key);
+      const definition = getModuleDefinition(key);
+      const isCore = isModuleInCoreBySize(sizeBand, key);
+      return {
+        ...item,
+        is_core: isCore,
+        annual_price_ugx: isCore ? 0 : getAnnualModulePrice(definition ?? item, sizeBand),
+      };
+    });
 
     return apiSuccess({
       school: {

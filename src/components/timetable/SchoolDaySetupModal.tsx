@@ -273,7 +273,7 @@ export default function SchoolDaySetupModal({
               type="time"
               value={config.startTime}
               onChange={(e) => update({ startTime: e.target.value })}
-              className="input h-10 text-sm"
+              className="input h-11 !py-0 text-sm"
             />
           </label>
           <label className="block">
@@ -283,7 +283,7 @@ export default function SchoolDaySetupModal({
             <select
               value={config.lessonMinutes}
               onChange={(e) => updateNumber("lessonMinutes", e.target.value)}
-              className="input h-10 text-sm"
+              className="input h-11 !py-0 text-sm"
             >
               {LESSON_LENGTHS.map((minutes) => (
                 <option key={minutes} value={minutes}>
@@ -297,7 +297,7 @@ export default function SchoolDaySetupModal({
             <select
               value={config.assemblyMinutes}
               onChange={(e) => updateNumber("assemblyMinutes", e.target.value)}
-              className="input h-10 text-sm"
+              className="input h-11 !py-0 text-sm"
             >
               <option value={0}>None</option>
               <option value={10}>10 min</option>
@@ -316,7 +316,7 @@ export default function SchoolDaySetupModal({
               max={5}
               value={config.lessonsBeforeBreak}
               onChange={(e) => updateNumber("lessonsBeforeBreak", e.target.value)}
-              className="input h-10 text-sm"
+              className="input h-11 !py-0 text-sm"
             />
           </label>
           <label className="block">
@@ -330,7 +330,7 @@ export default function SchoolDaySetupModal({
               step={5}
               value={config.breakMinutes}
               onChange={(e) => updateNumber("breakMinutes", e.target.value)}
-              className="input h-10 text-sm"
+              className="input h-11 !py-0 text-sm"
             />
           </label>
           <label className="block">
@@ -343,7 +343,7 @@ export default function SchoolDaySetupModal({
               max={5}
               value={config.lessonsBeforeLunch}
               onChange={(e) => updateNumber("lessonsBeforeLunch", e.target.value)}
-              className="input h-10 text-sm"
+              className="input h-11 !py-0 text-sm"
             />
           </label>
           <label className="block">
@@ -357,7 +357,7 @@ export default function SchoolDaySetupModal({
               step={5}
               value={config.lunchMinutes}
               onChange={(e) => updateNumber("lunchMinutes", e.target.value)}
-              className="input h-10 text-sm"
+              className="input h-11 !py-0 text-sm"
             />
           </label>
           <label className="block">
@@ -370,7 +370,7 @@ export default function SchoolDaySetupModal({
               max={5}
               value={config.lessonsAfterLunch}
               onChange={(e) => updateNumber("lessonsAfterLunch", e.target.value)}
-              className="input h-10 text-sm"
+              className="input h-11 !py-0 text-sm"
             />
           </label>
           <label className="block">
@@ -380,7 +380,7 @@ export default function SchoolDaySetupModal({
             <select
               value={config.coCurricularMinutes}
               onChange={(e) => updateNumber("coCurricularMinutes", e.target.value)}
-              className="input h-10 text-sm"
+              className="input h-11 !py-0 text-sm"
             >
               <option value={60}>60 min</option>
               <option value={90}>90 min</option>
@@ -395,7 +395,7 @@ export default function SchoolDaySetupModal({
             <select
               value={config.prepMinutes}
               onChange={(e) => updateNumber("prepMinutes", e.target.value)}
-              className="input h-10 text-sm"
+              className="input h-11 !py-0 text-sm"
             >
               <option value={0}>Day school</option>
               <option value={60}>60 min</option>

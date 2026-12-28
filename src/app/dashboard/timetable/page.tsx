@@ -1111,7 +1111,7 @@ export default function TimetablePage() {
                   <select
                     value={selectedClassId}
                     onChange={(e) => setSelectedClassId(e.target.value)}
-                    className="input h-10 text-sm font-medium"
+                    className="input h-11 !py-0 text-sm font-medium"
                   >
                     <option value="">Select a class...</option>
                     {classes.map((c) => (

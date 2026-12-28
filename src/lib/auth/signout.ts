@@ -2,6 +2,7 @@
 // Force-clears cookies and storage even if the signOut API call fails.
 import { OFFLINE_USER_KEY, OFFLINE_SCHOOL_KEY } from "../auth-context-types";
 import { clearDemoStorage } from "../auth-demo";
+import { clearAllCache } from "../hooks/queryCache";
 import { logger } from "../logger";
 import { supabase } from "../supabase";
 
@@ -20,6 +21,9 @@ export async function doSignOut(params: {
   } catch {
     logger.warn("signOut API call failed, clearing session locally");
   }
+  // Figures held in memory survive the move to /login, so the next account on
+  // this tab would otherwise start from the last person's.
+  clearAllCache();
   try {
     // Clear private cached school rows on shared devices. Pending writes are
     // preserved in the queue and are tagged to their original user/school, so

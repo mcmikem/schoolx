@@ -23,6 +23,24 @@ export type ProviderSecrets = MtnProviderSecrets | AirtelProviderSecrets;
 
 export interface ProviderPaymentStatus extends VerifiedMobileMoneyStatus {}
 
+/**
+ * Airtel's status reply can carry only an id and a status. The id is one we
+ * made for an amount we set, so a missing figure means the one we asked for.
+ * MTN always reports both, and nothing is assumed for it.
+ */
+export function withRequestedCharge(
+  provider: ParentMobileMoneyProvider,
+  verified: ProviderPaymentStatus,
+  requested: { amount: number; currency: string },
+): ProviderPaymentStatus {
+  if (provider !== "airtel") return verified;
+  return {
+    ...verified,
+    amount: verified.amount ?? requested.amount,
+    currency: verified.currency ?? requested.currency,
+  };
+}
+
 export interface ParentMobileMoneyProviderClient {
   testConnection(): Promise<void>;
   requestPayment(params: {

@@ -1,18 +1,16 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-// Visual direction: no gradient washes, and one consistent rounded scale.
+// Visual direction: flat. No gradient washes, square corners, no drop shadows.
 //
 // The gradient half of this file is unchanged and still enforced: new gradient
 // washes must not creep back in unnoticed. Deliberate exceptions (documented
 // below): the ID-card barcode, the kente identity stripe, empty-chart hatch,
 // and the loading shimmer — all functional textures/motion, not decoration.
 //
-// The radius half used to pin a "flat + tight" direction that collapsed every
-// corner in the app to 6-8px, including .card's own 22px. That is now inverted:
-// the reference design is rounded cards on a pale field, so the scale is
-// generous and every authored radius snaps onto it. Leaving the old assertions
-// would have left the app free to drift back into clipped corners.
+// The radius half now pins square surfaces and controls with no drop shadows:
+// hairlines and space separate things. Small circles (dots, avatars, spinners)
+// stay round, and the marketing phone pictures keep real device corners.
 
 const ROOT = path.join(__dirname, "..", "..");
 const SRC = path.join(ROOT, "src");
@@ -60,43 +58,23 @@ describe("flat design: no gradients in markup", () => {
   });
 });
 
-describe("design direction: rounded radius scale", () => {
+describe("design direction: square and unshadowed", () => {
   const css = fs.readFileSync(path.join(ROOT, "src/app/globals.css"), "utf8");
 
-  it("retunes radii up through one override block", () => {
-    expect(css).toContain(".rounded-xl { border-radius: 14px; }");
-    expect(css).toContain(".rounded-2xl { border-radius: 18px; }");
-    expect(css).toContain(".rounded-3xl { border-radius: 24px; }");
+  it("squares every authored radius through one override block", () => {
+    expect(css).toMatch(/\.rounded-xl, \.rounded-2xl, \.rounded-3xl,[\s\S]*?border-radius: 2px !important;/);
+    expect(css).not.toMatch(/\.rounded-(lg|xl|2xl|3xl) \{ border-radius/);
   });
 
-  it("keeps the scale monotonically increasing", () => {
-    // The old block mapped 2xl and 3xl to 8px and 10px, so a "bigger" element
-    // was barely more rounded than a small one.
-    const px = (cls: string) => Number(css.match(new RegExp(`\\.${cls} \\{ border-radius: (\\d+)px; \\}`))?.[1] ?? -1);
-    const lg = px("rounded-lg");
-    const xl = px("rounded-xl");
-    const xxl = px("rounded-2xl");
-    const xxxl = px("rounded-3xl");
-    expect(lg).toBeGreaterThan(0);
-    expect(xl).toBeGreaterThan(lg);
-    expect(xxl).toBeGreaterThan(xl);
-    expect(xxxl).toBeGreaterThan(xxl);
+  it("gives .card square corners and no shadow", () => {
+    expect(css).toMatch(/\.card \{[^}]*rounded-\[2px\]/);
+    expect(css).toMatch(/--sh1: 0 0 #0000;/);
+    expect(css).toContain("--tw-shadow: 0 0 #0000 !important;");
   });
 
-  it("no longer collapses authored radii to a single tight value", () => {
-    // Every radius collapsing to 8px is what made the app read as boxy next to
-    // its own 22px .card component.
-    const collapses = css.match(/border-radius: 8px; \}/g) ?? [];
-    expect(collapses).toHaveLength(0);
-  });
-
-  it("gives .card a radius that matches the scale", () => {
-    expect(css).toMatch(/\.card \{[^}]*rounded-\[22px\]/);
-  });
-
-  it("keeps circles and pills alone (functional shapes)", () => {
-    // No override may touch rounded-full: avatars, dots, pills stay round.
-    expect(css).not.toMatch(/\.rounded-full\s*\{[^}]*border-radius(?!:\s*(50%|9999px|999px|100%))/);
+  it("leaves small circles and device pictures alone", () => {
+    expect(css).not.toMatch(/(?<![\w-])\.rounded-full\s*,/);
+    expect(css).toContain(":not([data-device], [data-device] *)");
   });
 
   it("flattens the motif washes but keeps the kente identity stripe", () => {

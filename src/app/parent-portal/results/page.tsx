@@ -176,14 +176,14 @@ export default function ParentResultsPage() {
         <Card>
           <CardBody>
             <div className="flex items-center gap-3 flex-wrap">
-              <span className="text-xs font-black uppercase tracking-widest text-[var(--on-surface-variant)]">
+              <span className="text-xs font-black uppercase tracking-widest text-[var(--on-surface-variant)] max-sm:w-full">
                 Academic Year:
               </span>
               {["all", ...years].map((yr) => (
                 <button
                   key={yr}
                   onClick={() => setSelectedYear(yr)}
-                  className={`px-4 py-1.5 rounded-full text-xs font-semibold capitalize transition-all border ${
+                  className={`min-h-11 px-4 py-1.5 rounded-full text-xs font-semibold capitalize transition-all border ${
                     selectedYear === yr
                       ? "bg-[var(--primary)] text-[var(--on-primary)] border-transparent"
                       : "bg-white text-[var(--on-surface-variant)] border-[var(--border)] hover:bg-[var(--surface-container-low)]"
@@ -192,14 +192,14 @@ export default function ParentResultsPage() {
                   {yr === "all" ? "All" : yr}
                 </button>
               ))}
-              <span className="text-xs font-black uppercase tracking-widest text-[var(--on-surface-variant)] ml-4">
+              <span className="text-xs font-black uppercase tracking-widest text-[var(--on-surface-variant)] max-sm:w-full sm:ml-4">
                 Term:
               </span>
               {["all", "1", "2", "3"].map((t) => (
                 <button
                   key={t}
                   onClick={() => setSelectedTerm(t)}
-                  className={`px-4 py-1.5 rounded-full text-xs font-semibold capitalize transition-all border ${
+                  className={`min-h-11 px-4 py-1.5 rounded-full text-xs font-semibold capitalize transition-all border ${
                     selectedTerm === t
                       ? "bg-[var(--primary)] text-[var(--on-primary)] border-transparent"
                       : "bg-white text-[var(--on-surface-variant)] border-[var(--border)] hover:bg-[var(--surface-container-low)]"

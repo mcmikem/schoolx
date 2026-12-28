@@ -18,7 +18,6 @@ interface Course {
   id: string;
   name: string;
   code: string;
-  description: string;
   category: string;
   is_active: boolean;
   is_elective: boolean;
@@ -70,7 +69,6 @@ const mapSubjectToCourse = (subject: any): Course => ({
   id: subject.id,
   name: subject.name,
   code: subject.code,
-  description: "",
   category: subject.level === "secondary" ? "core" : "language",
   is_active: true,
   is_elective: !subject.is_compulsory,
@@ -96,7 +94,6 @@ export default function CoursesPage() {
   const [formData, setFormData] = useState({
     name: "",
     code: "",
-    description: "",
     category: "core",
     is_elective: false,
     is_laboratory: false,
@@ -215,7 +212,6 @@ export default function CoursesPage() {
         code: formData.code,
         level: "both",
         is_compulsory: !formData.is_elective,
-        description: formData.description || null,
       };
 
       const fallbackQuery = editingCourse
@@ -285,7 +281,6 @@ export default function CoursesPage() {
                 setFormData({
                   name: "",
                   code: "",
-                  description: "",
                   category: "core",
                   is_elective: false,
                   is_laboratory: false,
@@ -305,7 +300,8 @@ export default function CoursesPage() {
         />
 
         <div className="flex gap-4 mb-6">
-          <select aria-label="Filter by category"
+          <select
+            aria-label="Filter by category"
             value={filterCategory}
             onChange={(e) => setFilterCategory(e.target.value)}
             className="px-4 py-2 border border-[var(--border)] rounded-xl"
@@ -354,10 +350,6 @@ export default function CoursesPage() {
 
                 <h3 className="font-semibold text-[var(--t1)] mb-1">{course.name}</h3>
                 <p className="text-sm text-[var(--t3)] mb-2">{course.code}</p>
-
-                {course.description && (
-                  <p className="text-sm text-[var(--t3)] mb-3 line-clamp-2">{course.description}</p>
-                )}
 
                 <div className="flex flex-wrap gap-2 mb-3">
                   {course.is_elective && (
@@ -412,8 +404,11 @@ export default function CoursesPage() {
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="course-name">Course Name</label>
-                <input id="course-name"
+                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="course-name">
+                  Course Name
+                </label>
+                <input
+                  id="course-name"
                   type="text"
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
@@ -422,8 +417,11 @@ export default function CoursesPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="code">Code</label>
-                <input id="code"
+                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="code">
+                  Code
+                </label>
+                <input
+                  id="code"
                   type="text"
                   value={formData.code}
                   onChange={(e) =>
@@ -438,21 +436,13 @@ export default function CoursesPage() {
               </div>
             </div>
 
-            <div>
-              <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="description">Description</label>
-              <textarea id="description"
-                value={formData.description}
-                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                className="w-full px-4 py-2 border border-[var(--border)] rounded-xl"
-                rows={2}
-                placeholder="Course description..."
-              />
-            </div>
-
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="category">Category</label>
-                <select id="category"
+                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="category">
+                  Category
+                </label>
+                <select
+                  id="category"
                   value={formData.category}
                   onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                   className="w-full px-4 py-2 border border-[var(--border)] rounded-xl"
@@ -465,8 +455,11 @@ export default function CoursesPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="icon">Icon</label>
-                <select id="icon"
+                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="icon">
+                  Icon
+                </label>
+                <select
+                  id="icon"
                   value={formData.icon}
                   onChange={(e) => setFormData({ ...formData, icon: e.target.value })}
                   className="w-full px-4 py-2 border border-[var(--border)] rounded-xl"
@@ -482,8 +475,11 @@ export default function CoursesPage() {
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="color">Color</label>
-                <input id="color"
+                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="color">
+                  Color
+                </label>
+                <input
+                  id="color"
                   type="color"
                   value={formData.color}
                   onChange={(e) => setFormData({ ...formData, color: e.target.value })}
@@ -491,8 +487,11 @@ export default function CoursesPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="credit-hours">Credit Hours</label>
-                <input id="credit-hours"
+                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="credit-hours">
+                  Credit Hours
+                </label>
+                <input
+                  id="credit-hours"
                   type="number"
                   inputMode="numeric"
                   value={formData.credit_hours}
@@ -509,8 +508,11 @@ export default function CoursesPage() {
 
             <div className="grid grid-cols-3 gap-4">
               <div>
-                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="max-score">Max Score</label>
-                <input id="max-score"
+                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="max-score">
+                  Max Score
+                </label>
+                <input
+                  id="max-score"
                   type="number"
                   inputMode="numeric"
                   value={formData.max_score}
@@ -524,8 +526,11 @@ export default function CoursesPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="pass-score">Pass Score</label>
-                <input id="pass-score"
+                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="pass-score">
+                  Pass Score
+                </label>
+                <input
+                  id="pass-score"
                   type="number"
                   inputMode="numeric"
                   value={formData.passing_score}

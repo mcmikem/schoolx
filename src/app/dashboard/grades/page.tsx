@@ -557,7 +557,10 @@ export default function GradesPage() {
       }
     }
     // The waiting ones first: that is the list the headmaster came for.
-    return sortGradeSheetsForReview([...bySheet.values()], isReviewer);
+    const sorted = sortGradeSheetsForReview([...bySheet.values()], isReviewer);
+    // A teacher's own sheets come before the ones colleagues recorded.
+    const mine = (sheet: SubmittedSheet) => Number(sheet.teacherName === user?.full_name);
+    return isReviewer ? sorted : sorted.sort((a, b) => mine(b) - mine(a));
   }, [existingGrades, classes, subjects, staff, currentTerm, academicYear, isReviewer]);
 
   const sheetNextAction = (sheet: SubmittedSheet) => {
@@ -1925,7 +1928,11 @@ export default function GradesPage() {
             </Button>
           </ModalFooter>
         </Modal>
-        <div role="status" aria-live="polite" className="mb-3 text-sm text-[var(--t2)]">
+        <div
+          role="status"
+          aria-live="polite"
+          className={`mb-3 text-sm text-[var(--t2)] ${selectedSubject ? "" : "sr-only"}`}
+        >
           {Object.values(saveStatuses).some((status) => status === "error")
             ? "Some marks could not be saved. Your draft is kept on this phone; use Save draft to retry."
             : Object.values(saveStatuses).some((status) => status === "queued")

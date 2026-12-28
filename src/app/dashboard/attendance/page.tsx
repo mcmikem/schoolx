@@ -1223,15 +1223,9 @@ export default function AttendancePage() {
                       Notify Parents ({absentCount})
                     </Button>
                   )}
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => router.push("/dashboard/attendance/history/")}
-                    icon={<MaterialIcon icon="history" />}
-                  >
-                    History & Records
-                  </Button>
-                  <VideoLessonButton lesson="attendance" />
+                  <span className="hidden sm:contents">
+                    <VideoLessonButton lesson="attendance" />
+                  </span>
                   <Button
                     onClick={() => saveAttendance()}
                     disabled={saving || !selectedClass || !hasAttendanceRecords}
@@ -1244,79 +1238,96 @@ export default function AttendancePage() {
                     Save
                   </Button>
                   <SavedIndicator savedAt={savedAt} />
-                  {canExport && (
+                  <div className="relative">
                     <Button
-                      onClick={exportAttendance}
-                      disabled={!selectedClass || students.length === 0}
+                      onClick={() => setShowTools((v) => !v)}
                       variant="secondary"
                       size="sm"
-                      icon={<MaterialIcon icon="download" />}
-                    >
-                      Export
-                    </Button>
-                  )}
-                  <Button
-                    onClick={handleCopyYesterday}
-                    disabled={!selectedClass || copyingYesterday}
-                    variant="secondary"
-                    size="sm"
-                    loading={copyingYesterday}
-                    icon={<MaterialIcon icon="content_copy" />}
-                  >
-                    Copy Yesterday
-                  </Button>
-                  {(canManageSmsAutomation || selectedClass) && (
-                    <div className="relative">
-                      <Button
-                        onClick={() => setShowTools((v) => !v)}
-                        variant="secondary"
-                        size="sm"
-                        icon={<MaterialIcon icon="more_horiz" />}
-                        aria-expanded={showTools}
-                        aria-haspopup="menu"
-                        aria-label="More attendance tools"
-                      />
-                      {showTools && (
-                        <>
+                      icon={<MaterialIcon icon="more_horiz" />}
+                      aria-expanded={showTools}
+                      aria-haspopup="menu"
+                      aria-label="More attendance tools"
+                    />
+                    {showTools && (
+                      <>
+                        <button
+                          type="button"
+                          className="fixed inset-0 z-10 cursor-default"
+                          aria-label="Close menu"
+                          onClick={() => setShowTools(false)}
+                        />
+                        <div
+                          role="menu"
+                          className="absolute right-0 z-20 mt-1 w-64 rounded-xl border border-outline-variant bg-surface-container-lowest p-1.5 shadow-lg"
+                        >
                           <button
+                            role="menuitem"
                             type="button"
-                            className="fixed inset-0 z-10 cursor-default"
-                            aria-label="Close menu"
-                            onClick={() => setShowTools(false)}
-                          />
-                          <div
-                            role="menu"
-                            className="absolute right-0 z-20 mt-1 w-64 rounded-xl border border-outline-variant bg-surface-container-lowest p-1.5 shadow-lg"
+                            disabled={false}
+                            onClick={() => {
+                              setShowTools(false);
+                              router.push("/dashboard/attendance/history/");
+                            }}
+                            className="w-full text-left px-3 py-2.5 min-h-[44px] text-sm font-medium text-on-surface hover:bg-surface-container disabled:opacity-50"
                           >
+                            History & Records
+                          </button>
+                          {selectedClass && (
+                            <button
+                              role="menuitem"
+                              type="button"
+                              disabled={copyingYesterday}
+                              onClick={() => {
+                                setShowTools(false);
+                                handleCopyYesterday();
+                              }}
+                              className="w-full text-left px-3 py-2.5 min-h-[44px] text-sm font-medium text-on-surface hover:bg-surface-container disabled:opacity-50"
+                            >
+                              Copy Yesterday
+                            </button>
+                          )}
+                          {canExport && selectedClass && (
+                            <button
+                              role="menuitem"
+                              type="button"
+                              disabled={students.length === 0}
+                              onClick={() => {
+                                setShowTools(false);
+                                exportAttendance();
+                              }}
+                              className="w-full text-left px-3 py-2.5 min-h-[44px] text-sm font-medium text-on-surface hover:bg-surface-container disabled:opacity-50"
+                            >
+                              Export
+                            </button>
+                          )}
+                          <button
+                            role="menuitem"
+                            type="button"
+                            onClick={() => {
+                              setShowTools(false);
+                              setBulkMode(true);
+                            }}
+                            className="w-full text-left rounded-lg px-3 py-2.5 min-h-[44px] text-sm font-medium text-on-surface hover:bg-surface-container"
+                          >
+                            Bulk date-range marking
+                          </button>
+                          {canManageSmsAutomation && (
                             <button
                               role="menuitem"
                               type="button"
                               onClick={() => {
                                 setShowTools(false);
-                                setBulkMode(true);
+                                setShowSmsSettings((v) => !v);
                               }}
                               className="w-full text-left rounded-lg px-3 py-2.5 min-h-[44px] text-sm font-medium text-on-surface hover:bg-surface-container"
                             >
-                              Bulk date-range marking
+                              {showSmsSettings ? "Hide" : "Show"} Absentee SMS Alerts
                             </button>
-                            {canManageSmsAutomation && (
-                              <button
-                                role="menuitem"
-                                type="button"
-                                onClick={() => {
-                                  setShowTools(false);
-                                  setShowSmsSettings((v) => !v);
-                                }}
-                                className="w-full text-left rounded-lg px-3 py-2.5 min-h-[44px] text-sm font-medium text-on-surface hover:bg-surface-container"
-                              >
-                                {showSmsSettings ? "Hide" : "Show"} Absentee SMS Alerts
-                              </button>
-                            )}
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  )}
+                          )}
+                        </div>
+                      </>
+                    )}
+                  </div>
                 </div>
                 {saveDisabledReason && <p className="text-xs text-on-surface-variant">{saveDisabledReason}</p>}
               </div>
@@ -1417,7 +1428,7 @@ export default function AttendancePage() {
                       scrollToRegisterRef.current = true;
                       setSelectedClass(e.target.value || null);
                     }}
-                    className="input h-10 text-sm font-medium"
+                    className="input h-11 !py-0 text-sm font-medium"
                   >
                     <option value="">Select a class</option>
                     {filteredClasses.map((c) => (
@@ -1444,7 +1455,7 @@ export default function AttendancePage() {
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
                     disabled={bulkMode}
-                    className="input h-10 text-sm font-medium disabled:opacity-40"
+                    className="input h-11 !py-0 text-sm font-medium disabled:opacity-40"
                   />
                 </div>
               </div>
@@ -1559,7 +1570,7 @@ export default function AttendancePage() {
                 className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
               >
                 <MaterialIcon icon="event_busy" />
-                <span className="flex-1">
+                <span className="min-w-[14rem] flex-1">
                   School is on break
                   {termBreak.lastTermEnd ? ` (term ended ${formatBreakDate(termBreak.lastTermEnd)})` : ""}. Registers
                   are for school days.
@@ -1733,46 +1744,39 @@ export default function AttendancePage() {
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] py-2">
-                <div className="flex items-center gap-3">
-                  <h2 className="text-sm font-bold text-[var(--t1)]">Register</h2>
-                  <span className="text-xs font-medium text-[var(--t3)]">
-                    {effectivePresentCount} present (incl. unmarked) · {absentCount} absent · {lateCount} late ·{" "}
-                    {excusedCount} excused
-                  </span>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    variant="secondary"
-                    onClick={handleMarkAllPresent}
-                    icon={<MaterialIcon icon="check_circle" />}
-                    size="sm"
-                  >
-                    Mark All Present
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    onClick={() => setShowQuickAbsentModal(true)}
-                    icon={<MaterialIcon icon="person_remove" />}
-                    size="sm"
-                  >
-                    Quick Absent
-                  </Button>
-                </div>
+              <div className="flex flex-wrap items-center gap-x-5 border-b border-[var(--border)]">
+                <button
+                  type="button"
+                  onClick={handleMarkAllPresent}
+                  className="min-h-11 text-sm font-semibold text-[var(--primary)] hover:underline"
+                >
+                  Mark All Present
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowQuickAbsentModal(true)}
+                  className="min-h-11 text-sm font-semibold text-[var(--primary)] hover:underline"
+                >
+                  Quick Absent
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFocusStudentId(visibleStudents[0]?.id ?? null)}
+                  className="ml-auto min-h-11 text-sm font-semibold text-[var(--primary)] hover:underline"
+                >
+                  One pupil at a time
+                </button>
               </div>
 
               <div className="flex flex-col gap-3 border-b border-[var(--border)] py-3 sm:flex-row sm:items-end">
                 <div className="min-w-[220px] flex-1">
-                  <label
-                    htmlFor="attendance-student-search"
-                    className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--t3)]"
-                  >
+                  <label htmlFor="attendance-student-search" className="sr-only">
                     Find a pupil
                   </label>
                   <input
                     id="attendance-student-search"
                     type="search"
-                    placeholder="Name or student number"
+                    placeholder="Find a pupil by name or number"
                     className="input h-10 text-sm"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
@@ -1832,22 +1836,9 @@ export default function AttendancePage() {
                 )}
               </div>
 
-              {/* The gesture legend used to live here as permanent copy. Owly
-                  now owns the explanation; the functional "one pupil at a
-                  time" shortcut stays because it changes the register itself. */}
-              <div className="mb-2 flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setFocusStudentId(visibleStudents[0]?.id ?? null)}
-                  className="ml-auto min-h-11 px-2 text-xs font-semibold text-[var(--primary)] hover:underline"
-                >
-                  One pupil at a time
-                </button>
-              </div>
-
               <div
                 ref={attendanceListRef}
-                className={shouldVirtualizeAttendance ? "relative" : "space-y-2.5 lg:space-y-0"}
+                className={shouldVirtualizeAttendance ? "relative" : "border-t border-[var(--border)]"}
                 style={shouldVirtualizeAttendance ? { height: attendanceVirtualizer.getTotalSize() } : undefined}
                 data-attendance-virtualized={shouldVirtualizeAttendance ? "true" : undefined}
               >

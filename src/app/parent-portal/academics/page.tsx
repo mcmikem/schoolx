@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { withTimeout, timeoutFallback } from "@/lib/hooks/utils";
 import MaterialIcon from "@/components/MaterialIcon";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { StatStrip } from "@/components/ui/StatStrip";
 import { Card, CardBody } from "@/components/ui/Card";
 import ParentPortalShell from "@/components/parent-portal/ParentPortalShell";
 import { ChildSelector } from "@/components/parent-portal/ChildSelector";
@@ -101,26 +102,14 @@ export default function ParentAcademicsPage() {
 
         <ChildSelector />
 
-        <div className="grid grid-cols-2 gap-4">
-          <Card>
-            <CardBody className="text-center bg-[var(--portal-surface-tint)]">
-              <p className={`text-4xl font-black ${gradeColor(avgScore)}`}>{avgScore}%</p>
-              <p className="text-xs font-bold uppercase tracking-widest text-[var(--on-surface-variant)] mt-1">
-                Average Score
-              </p>
-            </CardBody>
-          </Card>
-          <Card>
-            <CardBody className="text-center bg-[var(--portal-surface-tint)]">
-              <p className="text-4xl font-black text-[var(--on-surface)]">
-                {new Set(filtered.map((grade) => grade.subject_name)).size}
-              </p>
-              <p className="text-xs font-bold uppercase tracking-widest text-[var(--on-surface-variant)] mt-1">
-                Subjects Recorded
-              </p>
-            </CardBody>
-          </Card>
-        </div>
+        <StatStrip
+          variant="flat"
+          columns={2}
+          items={[
+            { label: "Average Score", value: `${avgScore}%` },
+            { label: "Subjects Recorded", value: new Set(filtered.map((grade) => grade.subject_name)).size },
+          ]}
+        />
 
         <Card>
           <CardBody>
@@ -132,7 +121,7 @@ export default function ParentAcademicsPage() {
                 <button
                   key={term}
                   onClick={() => setSelectedTerm(term)}
-                  className={`px-4 py-1.5 rounded-full text-xs font-semibold capitalize transition-all border ${
+                  className={`min-h-11 px-4 py-1.5 rounded-full text-xs font-semibold capitalize transition-all border ${
                     selectedTerm === term
                       ? "bg-[var(--primary)] text-[var(--on-primary)] border-transparent"
                       : "bg-white text-[var(--on-surface-variant)] border-[var(--border)] hover:bg-[var(--surface-container-low)]"

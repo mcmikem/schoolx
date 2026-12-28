@@ -1,5 +1,7 @@
 "use client";
 import { PageErrorBoundary } from "@/components/PageErrorBoundary";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { useToast } from "@/components/Toast";
@@ -16,7 +18,8 @@ import { Asset } from "@/types";
 export default function InventoryPage() {
   const { school, user } = useAuth();
   const toast = useToast();
-  const { assets, loading: loadingAssets } = useAssets(school?.id);
+  const router = useRouter();
+  const { assets, loading: loadingAssets, refetch: refetchAssets } = useAssets(school?.id);
   const { transactions, loading: loadingTx, recordTransaction } = useInventory(school?.id);
 
   const [showTransactionModal, setShowTransactionModal] = useState(false);
@@ -51,6 +54,7 @@ export default function InventoryPage() {
       if (result.success) {
         toast.success(`Inventory updated: ${selectedAsset.name}`);
         setShowTransactionModal(false);
+        await refetchAssets();
       } else {
         toast.error("Transaction failed");
       }
@@ -86,17 +90,22 @@ export default function InventoryPage() {
           title="Inventory & Supplies"
           subtitle="Track school assets and consumable supplies"
           actions={
-            lowStockItems.length > 0 && (
-              <div className="flex items-center gap-3 px-4 py-2 bg-[var(--red-soft)] rounded-xl border border-[var(--red)]/20">
-                <MaterialIcon icon="warning" className="text-[var(--red)]" />
-                <div>
-                  <p className="text-xs text-[var(--red)] font-bold uppercase tracking-wider">Low Stock Alert</p>
-                  <p className="text-sm text-[var(--on-surface)] font-medium">
-                    {lowStockItems.length} items need restocking
-                  </p>
+            <>
+              <Link href="/dashboard/store/inventory" className="btn btn-primary">
+                Add item
+              </Link>
+              {lowStockItems.length > 0 && (
+                <div className="flex items-center gap-3 px-4 py-2 bg-[var(--red-soft)] rounded-xl border border-[var(--red)]/20">
+                  <MaterialIcon icon="warning" className="text-[var(--red)]" />
+                  <div>
+                    <p className="text-xs text-[var(--red)] font-bold uppercase tracking-wider">Low Stock Alert</p>
+                    <p className="text-sm text-[var(--on-surface)] font-medium">
+                      {lowStockItems.length} items need restocking
+                    </p>
+                  </div>
                 </div>
-              </div>
-            )
+              )}
+            </>
           }
         />
 
@@ -108,7 +117,8 @@ export default function InventoryPage() {
               <EmptyState
                 icon="inventory"
                 title="No consumable items"
-                description="Add consumable assets to track inventory"
+                description="Add an item and tick it as consumable to track its stock here"
+                action={{ label: "Add item", onClick: () => router.push("/dashboard/store/inventory") }}
               />
             </Card>
           ) : (
@@ -247,8 +257,11 @@ export default function InventoryPage() {
               <CardBody>
                 <form onSubmit={handleTransactionSubmit} className="space-y-4">
                   <div className="space-y-2">
-                    <label className="text-sm font-medium text-[var(--on-surface)]" htmlFor="quantity">Quantity</label>
-                    <input id="quantity"
+                    <label className="text-sm font-medium text-[var(--on-surface)]" htmlFor="quantity">
+                      Quantity
+                    </label>
+                    <input
+                      id="quantity"
                       name="quantity"
                       type="number"
                       inputMode="numeric"
@@ -259,8 +272,11 @@ export default function InventoryPage() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <label className="text-sm font-medium text-[var(--on-surface)]" htmlFor="notes">Notes</label>
-                    <textarea id="notes"
+                    <label className="text-sm font-medium text-[var(--on-surface)]" htmlFor="notes">
+                      Notes
+                    </label>
+                    <textarea
+                      id="notes"
                       name="notes"
                       rows={3}
                       className="w-full px-4 py-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--on-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/20"

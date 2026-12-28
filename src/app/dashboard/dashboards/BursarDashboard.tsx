@@ -443,7 +443,7 @@ function BursarDashboardContent() {
                     const height = barMax > 0 ? Math.max(8, Math.round((value / barMax) * 100)) : 8;
                     const isCurrent = index === currentBar;
                     return (
-                      <div key={barLabels[index]} className="flex flex-1 flex-col items-center gap-2">
+                      <div key={index} className="flex flex-1 flex-col items-center gap-2">
                         <div className="flex h-24 w-full items-end">
                           <div
                             title={`${barLabels[index]}: UGX ${value.toLocaleString()}`}

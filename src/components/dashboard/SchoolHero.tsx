@@ -33,7 +33,7 @@ export default function SchoolHero({
   const resolvedDateLabel = dateLabel ?? todayLabelFor();
 
   return (
-    <div className="relative mb-5 overflow-hidden rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 shadow-[var(--sh1)]">
+    <div className="relative mb-0 overflow-hidden sm:mb-5 rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 shadow-[var(--sh1)]">
       <div className="relative z-10 flex items-center gap-3 sm:gap-4">
         {school?.logo_url ? (
           <Image
@@ -69,9 +69,7 @@ export default function SchoolHero({
               {resolvedGreeting}, {userName}
             </h1>
           )}
-          <p className="text-[13px] text-[var(--t3)] mt-1 break-words leading-relaxed">
-            {subtitle || school?.name}
-          </p>
+          <p className="text-[13px] text-[var(--t3)] mt-1 break-words leading-relaxed">{subtitle || school?.name}</p>
         </div>
         {rightSection && <div className="hidden sm:block flex-shrink-0">{rightSection}</div>}
       </div>

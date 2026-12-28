@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createPayPalOrder } from "@/lib/payments/paypal";
-import { createMobileMoneyPaymentLink } from "@/lib/payments/mobile-money";
+import { subscriptionPaymentMethods } from "@/lib/payments/availability";
+import { startSubscriptionMomo } from "@/lib/payments/subscription-momo";
 import { getExchangeRate } from "@/lib/payments/exchange-rate";
 import { apiError, handleApiError, requireUserWithSchool, assertUserRoleOrDeny, rateLimit } from "@/lib/api-utils";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -118,32 +119,19 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Invalid phone number" }, { status: 400 });
       }
 
-      const paymentLink = await createMobileMoneyPaymentLink({
+      const started = await startSubscriptionMomo(admin, {
+        schoolId: school.id,
         provider,
-        amount,
         phone: normalizedPhone,
-        email: school.email || auth.context.user.email || "pay@omuto.org",
-        name: school.name,
-        schoolId: school.id,
-        plan: "module",
-        returnUrl: `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/dashboard/settings?tab=subscription&success=true&provider=${provider}&reference={reference}`,
-      });
-
-      await createPendingSubscriptionPayment(admin, {
-        schoolId: school.id,
-        provider,
         quote: built.quote,
         intent: built.intent,
-        transactionId: paymentLink.txRef,
         createdById: auth.context.user.id,
       });
 
       return NextResponse.json({
         success: true,
-        paymentLink: paymentLink.link,
-        txRef: paymentLink.txRef,
+        reference: started.reference,
         amount,
-        provider: provider.toUpperCase(),
         instructions:
           provider === "mtn"
             ? "Check your phone for the MTN MoMo prompt and enter your PIN."
@@ -153,6 +141,7 @@ export async function POST(request: NextRequest) {
 
     // ── PayPal ───────────────────────────────────────────────────────────
     if (provider === "paypal") {
+      if (!subscriptionPaymentMethods().paypal) return apiError("Card payments are not set up yet.", 503);
       const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
       const rate = await getExchangeRate("USD", "UGX");
       const orderAmount = Math.round((amount / rate) * 100) / 100;

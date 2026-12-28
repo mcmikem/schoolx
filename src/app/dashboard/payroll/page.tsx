@@ -204,7 +204,7 @@ export default function PayrollPage() {
           paye_tax: pay.paye,
           other_deductions: payroll[s.id]?.deductions || 0,
           net_pay: pay.net,
-          status: "processed",
+          status: "pending",
           processed_by: user?.id,
         };
         const { error } = await withTimeout(

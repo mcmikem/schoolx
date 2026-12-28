@@ -274,11 +274,16 @@ async function computeStats(
 export function useDashboardStats(schoolId?: string, options?: { term?: number | null; academicYear?: string | null }) {
   const term = options?.term ?? null;
   const academicYear = options?.academicYear ?? null;
-  const { isDemo } = useAuth();
+  const { isDemo, user } = useAuth();
+  // Scoped to the person, because the database only counts what they are
+  // allowed to see: a teacher's figures cover their own class. Keyed by school
+  // alone, the next person on a shared device was shown those as the school's.
   // Scoped to the term, because fee_summary() is: the same school in Term 1
   // and Term 3 owes different amounts, and one cache entry for both would show
   // the previous term's collection rate after a switch.
-  const cacheKey = schoolId ? `${STATS_CACHE_PREFIX}${schoolId}:${term ?? "all"}:${academicYear ?? "all"}` : "";
+  const cacheKey = schoolId
+    ? `${STATS_CACHE_PREFIX}${schoolId}:${user?.id ?? "anon"}:${term ?? "all"}:${academicYear ?? "all"}`
+    : "";
   // Synchronous memory seed. The IndexedDB seed below is async, so without
   // this every revisit flashes skeletons until it lands. The memory cache
   // mirrors every successful fetch with the same 5-minute TTL, so a fresh
@@ -540,7 +545,7 @@ export function useAnalytics(schoolId?: string) {
         // Use proper joins - attendance and grades don't have school_id directly
         const [
           { data: students },
-          { data: feeStructure },
+          { data: feeRow, error: feeError },
           { data: attendance },
           { data: grades },
           rosterCount,
@@ -552,7 +557,8 @@ export function useAnalytics(schoolId?: string) {
             .select("id, first_name, last_name, gender, class_id, classes(name)")
             .eq("school_id", schoolId)
             .eq("status", "active"),
-          supabase.from("fee_structure").select("id, amount").eq("school_id", schoolId),
+          // The same money figures the Fees page shows, across every period.
+          supabase.rpc("fee_summary", { p_school_id: schoolId, p_term: null, p_academic_year: null }).maybeSingle(),
           supabase
             .from("attendance")
             .select("student_id, status, date, students!inner(school_id)")
@@ -586,13 +592,10 @@ export function useAnalytics(schoolId?: string) {
           { name: "Girls", value: genderLevels.F, color: "#ec4899" },
         ];
 
-        const feeIds = feeStructure?.map((f: any) => f.id) || [];
-        let totalCollected = 0;
-        if (feeIds.length > 0) {
-          const { data: payments } = await supabase.from("fee_payments").select("amount_paid").in("fee_id", feeIds);
-          totalCollected = payments?.reduce((acc, p) => acc + (p.amount_paid || 0), 0) || 0;
-        }
-        const totalExpected = feeStructure?.reduce((acc: number, f: any) => acc + (f.amount || 0), 0) || 0;
+        const feeTotals = feeError ? null : normalizeFeeSummary(feeRow);
+        if (!feeTotals) throw feeError || new Error("fee_summary() returned no row");
+        const totalCollected = feeTotals.collectedTotal;
+        const totalExpected = feeTotals.expectedTotal;
         const revenueProjections = [
           { name: "Collected", value: totalCollected },
           { name: "Outstanding", value: Math.max(0, totalExpected - totalCollected) },
@@ -620,7 +623,7 @@ export function useAnalytics(schoolId?: string) {
               return {
                 student_id: s.id,
                 full_name: `${s.first_name} ${s.last_name}`,
-                class_name: s.classes?.[0]?.name || "N/A",
+                class_name: s.classes?.name || s.classes?.[0]?.name || "No class",
                 risk_reason: attRate < 75 && avgScore < 50 ? "both" : attRate < 75 ? "low_attendance" : "low_grades",
                 attendance_rate: attRate,
                 avg_score: avgScore,
@@ -629,10 +632,9 @@ export function useAnalytics(schoolId?: string) {
           })
           .filter((s: any) => s !== null);
 
-        // Compute real average attendance rate across all students with records
-        const allAttRates = Object.values(attendanceMap).map((a) => (a.present / a.total) * 100);
-        const realAvgAttendance =
-          allAttRates.length > 0 ? Math.round(allAttRates.reduce((s, v) => s + v, 0) / allAttRates.length) : 0;
+        // Share of register entries marked present or late, as Trend Analytics counts it
+        const attended = (attendance || []).filter((x: any) => x.status === "present" || x.status === "late").length;
+        const realAvgAttendance = attendance?.length ? Math.round((attended / attendance.length) * 100) : 0;
 
         // Compute real average grade across all students with grades
         const allGradeAvgs = Object.values(gradesMap).map((g) => g.sum / g.count);

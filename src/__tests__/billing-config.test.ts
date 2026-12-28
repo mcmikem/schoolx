@@ -132,44 +132,30 @@ describe("prorationCreditForUpgrade", () => {
 });
 
 describe("quoteAddOnPurchase", () => {
-  test("quotes billable modules at size-band price", () => {
+  test("charges once for a pack, at the size-band price", () => {
     const quote = quoteAddOnPurchase({
-      moduleKeys: ["library", "transport"],
+      moduleKeys: ["library", "transport", "library"],
       sizeBand: "small",
       billingMode: "modular",
     });
-    // small band: library 50k + transport 50k
-    expect(quote.totalDue).toBe(100000);
-    expect(quote.lines).toHaveLength(2);
-  });
-
-  test("does not charge twice when a module key is repeated", () => {
-    const quote = quoteAddOnPurchase({
-      moduleKeys: ["library", "library"],
-      sizeBand: "small",
-      billingMode: "modular",
-    });
-
-    expect(quote.totalDue).toBe(50000);
+    // both sit in the Administration pack
+    expect(quote.totalDue).toBe(150000);
     expect(quote.lines).toHaveLength(1);
   });
 
-  test("plan-included modules are not charged", () => {
+  test("plan-included packs are not charged", () => {
     const quote = quoteAddOnPurchase({
-      moduleKeys: ["marks", "finance"],
+      moduleKeys: ["marks", "exams", "reports", "finance"],
       sizeBand: "small",
-      plan: "growth", // academic stage includes marks
+      plan: "enterprise",
       billingMode: "full_suite",
     });
-    expect(quote.lines.find((l) => l.id === "module:finance")).toBeTruthy();
-    expect(quote.lines.find((l) => l.id === "module:marks")).toBeUndefined();
-    expect(quote.credits.find((c) => c.id === "included:marks")).toBeUndefined();
-    expect(quote.totalDue).toBe(200000); // finance small = 200k
+    expect(quote.totalDue).toBe(0);
   });
 
   test("free modules produce nothing to pay", () => {
     const quote = quoteAddOnPurchase({
-      moduleKeys: ["dashboard", "attendance"],
+      moduleKeys: ["dashboard", "attendance", "staff", "operations"],
       sizeBand: "small",
       billingMode: "modular",
     });

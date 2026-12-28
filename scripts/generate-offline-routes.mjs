@@ -44,6 +44,8 @@ const routes = walk(APP_DIR)
     if (route.includes("[")) return false;
     // Development-only demo entries must never be cached for real users.
     if (route === "/demo/" || route === "/demo-login/" || route === "/demo-student/") return false;
+    // Closed on production servers: nothing to download.
+    if (route === "/design-demo/" || route === "/setup-admin/") return false;
     return true;
   })
   .sort();
