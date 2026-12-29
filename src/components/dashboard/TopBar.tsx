@@ -10,6 +10,7 @@ import { useSidebar } from "@/contexts/SidebarContext";
 import { useAcademic } from "@/lib/academic-context";
 import { useAuth } from "@/lib/auth-context";
 import { logger } from "@/lib/logger";
+import { askOwly } from "@/lib/owly-bus";
 import { useNotifications } from "@/lib/notifications";
 import { usePerformanceMode } from "@/lib/performance-mode";
 import { canOpenSettingsPage } from "@/lib/role-tab-access";
@@ -627,6 +628,16 @@ export default function TopBar({ pageTitle, onSignOut }: { pageTitle: string; on
             onDismiss={(id) => markAsRead(id)}
           />
         </div>
+
+        {/* On a phone Owly lives here; floating, it sat on top of names and buttons. */}
+        <button
+          type="button"
+          onClick={() => askOwly({ kind: "open" })}
+          className="icon-btn-circle flex bg-[var(--surface)] sm:hidden"
+          aria-label="Ask Owly for help"
+        >
+          <MaterialIcon icon="help" style={{ fontSize: 18, color: "var(--t2)" }} />
+        </button>
 
         <button
           onClick={toggleTheme}

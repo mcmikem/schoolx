@@ -69,14 +69,15 @@ describe("progress is reported once, not four times", () => {
 });
 
 describe("one save action, in one reachable place", () => {
-  it("renders one draft save and one submit, both in the sticky bar", () => {
+  it("saves automatically, offering one retry only after a failure", () => {
     // Two "Save Grades" buttons used to exist, calling different handlers --
     // handleSaveGrades in the header and handleSaveDraft in the sticky bar --
     // so the outcome depended on which button the teacher happened to press.
     // The flat workspace moved to per-cell saves plus a sticky bar with two
     // distinct actions: keeping marks as a draft, and submitting the sheet
     // for approval. Each may appear once.
-    const saveButtons = live.match(/Save draft\s*<\/?/g) ?? [];
+    expect(live).not.toMatch(/Save draft\s*<\/?/);
+    const saveButtons = live.match(/Retry save\s*<\/?/g) ?? [];
     expect(saveButtons.length).toBe(1);
     const submitButtons = live.match(/Submit to HM/g) ?? [];
     expect(submitButtons.length).toBe(1);

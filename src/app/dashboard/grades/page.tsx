@@ -592,6 +592,10 @@ export default function GradesPage() {
     Map<string, { subjectId: string; classId: string; studentId: string; assessmentType: string }>
   >(new Map());
   const sheetMarksCacheRef = useRef<Record<string, StudentMarks>>({});
+  // What was typed in cells that are out of range. Shown, never stored.
+  const [rejectedMarks, setRejectedMarks] = useState<Record<string, string>>({});
+  // The mark a cell held before the current edit, so "150" does not leave "15".
+  const markBeforeEditRef = useRef<Record<string, number | null>>({});
   const sheetMarkMaxCacheRef = useRef<Record<string, Record<string, number>>>({});
   const activeSheetKey =
     selectedClass && selectedSubject ? `${selectedClass}:${selectedSubject}:${currentTerm}:${academicYear}` : "";
@@ -916,6 +920,14 @@ export default function GradesPage() {
     setConfirmOpen(true);
   };
 
+  const clearRejectedMark = (cellKey: string) =>
+    setRejectedMarks((prev) => {
+      if (!(cellKey in prev)) return prev;
+      const next = { ...prev };
+      delete next[cellKey];
+      return next;
+    });
+
   const handleMarkChange = (studentId: string, type: string, value: string) => {
     if (caLocked && type.startsWith("ca")) {
       toast.error("CA marks are locked. Contact DOS to unlock.");
@@ -926,6 +938,7 @@ export default function GradesPage() {
       return;
     }
     if (value === "") {
+      clearRejectedMark(`${studentId}_${type}`);
       setMarks((prev) => {
         const next = { ...prev, [`${studentId}_${type}`]: null };
         if (activeSheetKey) {
@@ -941,19 +954,38 @@ export default function GradesPage() {
       });
     } else {
       const maxVal = type === "competency" ? 3 : getAssessmentMaximum(type);
-      const num = Math.min(maxVal, Math.max(0, Number(value)));
-      // The clamp itself is deliberate -- never store a mark the report cannot
-      // render. What was missing was any signal that it had happened: a teacher
-      // who transposed 18 as 80, or 50 as 15, watched the field snap to the
-      // boundary value with no message and a green "saved" tick beside it, and
-      // the discrepancy only surfaced months later at results time. Say what was
-      // written, naming the pupil and the assessment.
-      if (Number.isFinite(num) && Number(value) !== num) {
-        const pupil = filteredStudents.find((s) => s.id === studentId);
-        const who = pupil ? `${pupil.first_name} ${pupil.last_name}` : "this pupil";
-        const label = assessmentLabels[type] ?? type.toUpperCase();
-        toast.error(`${label} for ${who} is out of range (max ${maxVal}). Saved as ${num}.`);
+      const num = Number(value);
+      const cellKey = `${studentId}_${type}`;
+      if (!(cellKey in markBeforeEditRef.current)) markBeforeEditRef.current[cellKey] = marks[cellKey] ?? null;
+      // Never change what a teacher typed into a different mark. A slip such as
+      // 150 used to be stored as 100; now the cell stays red and keeps what it
+      // held before, until the number is corrected.
+      if (!Number.isFinite(num) || num < 0 || num > maxVal) {
+        if (!(cellKey in rejectedMarks)) {
+          const pupil = filteredStudents.find((s) => s.id === studentId);
+          const who = pupil ? `${pupil.first_name} ${pupil.last_name}` : "this pupil";
+          const label = assessmentLabels[type] ?? type.toUpperCase();
+          toast.error(`${label} for ${who} must be 0 to ${maxVal}. Not saved.`);
+        }
+        setRejectedMarks((prev) => ({ ...prev, [cellKey]: value }));
+        const before = markBeforeEditRef.current[cellKey];
+        setMarks((prev) => {
+          const next = { ...prev, [cellKey]: before };
+          if (activeSheetKey) sheetMarksCacheRef.current[activeSheetKey] = next;
+          return next;
+        });
+        const draftKey = gradeDraftKey(activeSheetKey);
+        const draft = readDraft<GradeDraft>(draftKey) || {};
+        if (before === null) {
+          delete draft[cellKey];
+          dirtyCellsRef.current.delete(`${activeSheetKey}:${cellKey}`);
+        } else {
+          draft[cellKey] = { score: before, max: getAssessmentMaximum(type) };
+        }
+        setDraftWarning(!writeDraft(draftKey, draft));
+        return;
       }
+      clearRejectedMark(cellKey);
       const pupilForUndo = filteredStudents.find((st) => st.id === studentId);
       pushUndo(
         { [`${studentId}_${type}`]: marks[`${studentId}_${type}`] ?? null },
@@ -1225,6 +1257,7 @@ export default function GradesPage() {
 
   const handleInlineBlur = useCallback(
     (studentId: string, type: string) => {
+      delete markBeforeEditRef.current[`${studentId}_${type}`];
       debouncedAutoSave(studentId, type);
     },
     [debouncedAutoSave],
@@ -1394,6 +1427,7 @@ export default function GradesPage() {
 
   const getInputBorderClass = useCallback(
     (studentId: string, type: string): string => {
+      if (`${studentId}_${type}` in rejectedMarks) return "ring-2 ring-red-500 !bg-red-50 !text-red-700";
       const status = getSaveStatusForInput(studentId, type);
       if (status === "error") return "ring-2 ring-red-500 bg-red-50/30";
       if (status === "queued") return "ring-2 ring-amber-400 bg-amber-50/30";
@@ -1402,8 +1436,13 @@ export default function GradesPage() {
       if (status === "saved") return "ring-2 ring-green-400 bg-green-50/30";
       return "";
     },
-    [getSaveStatusForInput],
+    [getSaveStatusForInput, rejectedMarks],
   );
+
+  useEffect(() => {
+    setRejectedMarks({});
+    markBeforeEditRef.current = {};
+  }, [activeSheetKey]);
 
   // Completion stats
   const completionStats = useMemo(() => {
@@ -1419,6 +1458,10 @@ export default function GradesPage() {
 
   const handleSaveGrades = async (status: GradeWorkflowStatus = "draft") => {
     if (!selectedClass || !selectedSubject) return;
+    if (Object.keys(rejectedMarks).length > 0) {
+      toast.error("Correct the marks shown in red first.");
+      return;
+    }
     // The per-cell autosave checks these; the bulk path did not, so it would
     // happily write an unassigned subject or a locked term's exam marks.
     if (user?.role === "teacher") {
@@ -1934,10 +1977,10 @@ export default function GradesPage() {
           className={`mb-3 text-sm text-[var(--t2)] ${selectedSubject ? "" : "sr-only"}`}
         >
           {Object.values(saveStatuses).some((status) => status === "error")
-            ? "Some marks could not be saved. Your draft is kept on this phone; use Save draft to retry."
+            ? "Some marks could not be saved. Your draft is kept on this phone; tap Retry save."
             : Object.values(saveStatuses).some((status) => status === "queued")
               ? "Saved on this phone — waiting to sync."
-              : "Marks save automatically. Use Save draft to save or retry the whole sheet."}
+              : "Marks save automatically."}
         </div>
         {draftWarning && (
           <p role="alert" className="mb-3 text-sm text-[var(--red)]">
@@ -2877,10 +2920,8 @@ export default function GradesPage() {
                                           max={getAssessmentMaximum(type)}
                                           placeholder="—"
                                           value={
-                                            marks[`${student.id}_${type}`] !== null &&
-                                            marks[`${student.id}_${type}`] !== undefined
-                                              ? String(marks[`${student.id}_${type}`])
-                                              : ""
+                                            rejectedMarks[`${student.id}_${type}`] ??
+                                            String(marks[`${student.id}_${type}`] ?? "")
                                           }
                                           onChange={(e) => handleMarkChange(student.id, type, e.target.value)}
                                           onBlur={() => handleInlineBlur(student.id, type)}
@@ -3052,10 +3093,8 @@ export default function GradesPage() {
                                         max={getAssessmentMaximum(type)}
                                         placeholder="—"
                                         value={
-                                          marks[`${student.id}_${type}`] !== null &&
-                                          marks[`${student.id}_${type}`] !== undefined
-                                            ? String(marks[`${student.id}_${type}`])
-                                            : ""
+                                          rejectedMarks[`${student.id}_${type}`] ??
+                                          String(marks[`${student.id}_${type}`] ?? "")
                                         }
                                         onChange={(e) => handleMarkChange(student.id, type, e.target.value)}
                                         onBlur={() => handleInlineBlur(student.id, type)}
@@ -3221,7 +3260,7 @@ export default function GradesPage() {
                               min={0}
                               max={getAssessmentMaximum(type)}
                               placeholder="—"
-                              value={val !== null ? String(val) : ""}
+                              value={rejectedMarks[`${studentId}_${type}`] ?? (val !== null ? String(val) : "")}
                               onChange={(e) => handleMarkChange(studentId, type, e.target.value)}
                               onBlur={() => handleInlineBlur(studentId, type)}
                               disabled={
@@ -3378,42 +3417,50 @@ export default function GradesPage() {
             Select a class and subject to open the marks register.
           </p>
         )}
-        {/* Room under the list so the fixed action bar never hides the last row. */}
-        <div aria-hidden="true" className="h-24 md:h-14" />
-        {/* Sticky Action Bar */}
-        <div
-          data-page-action-bar=""
-          data-sticky-actions
-          className="fixed bottom-[calc(84px+env(safe-area-inset-bottom,0px))] left-1/2 z-40 flex w-[calc(100%-24px)] max-w-2xl -translate-x-1/2 items-center justify-between gap-2 rounded-2xl border border-[var(--border)]/50 bg-[var(--surface)] px-3 py-3 shadow-2xl sm:w-auto sm:gap-4 sm:px-6 sm:py-4 sm:rounded-full md:bottom-0 md:left-0 md:w-full md:max-w-none md:translate-x-0 md:justify-end md:rounded-none md:border-x-0 md:border-b-0 md:border-t md:bg-[var(--bg)]/95 md:px-6 md:py-2 md:shadow-none"
-        >
-          {/*
+        {/* Nothing to save or submit until a sheet is open. */}
+        {selectedClass && selectedSubject && (
+          <>
+            {/* Room under the list so the fixed action bar never hides the last row. */}
+            <div aria-hidden="true" className="h-24 md:h-14" />
+            {/* Sticky Action Bar */}
+            <div
+              data-page-action-bar=""
+              data-sticky-actions
+              className="fixed bottom-[calc(84px+env(safe-area-inset-bottom,0px))] left-1/2 z-40 flex w-[calc(100%-24px)] max-w-2xl -translate-x-1/2 items-center justify-between gap-2 rounded-2xl border border-[var(--border)]/50 bg-[var(--surface)] px-3 py-3 shadow-2xl sm:w-auto sm:gap-4 sm:px-6 sm:py-4 sm:rounded-full md:bottom-0 md:left-0 md:w-full md:max-w-none md:translate-x-0 md:justify-end md:rounded-none md:border-x-0 md:border-b-0 md:border-t md:bg-[var(--bg)]/95 md:px-6 md:py-2 md:shadow-none"
+            >
+              {/*
               "Sync Active" was a permanent green light that read the same whether
               or not anything had synced, and it was passing the icon as children
               instead of the `icon` prop, so it rendered the literal text
               "cloud_done". Removed: a status that cannot change is decoration.
             */}
-          <button
-            onClick={handleSaveDraft}
-            disabled={isSubmitted || saving || !selectedClass || !selectedSubject}
-            className="min-h-11 flex flex-1 sm:flex-none items-center justify-center gap-2 px-3 py-2 hover:bg-[var(--surface-container)] rounded-full transition-colors font-semibold text-sm disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            <MaterialIcon>save</MaterialIcon>
-            Save draft
-          </button>
-          <button
-            onClick={handleSubmitToDean}
-            disabled={isSubmitted || saving || !selectedClass || !selectedSubject}
-            className="min-h-11 flex-1 sm:flex-none bg-primary text-white px-3 sm:px-8 py-2.5 rounded-full font-bold text-sm hover:shadow-lg hover:shadow-primary/30 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            {isSubmitted
-              ? "Submitted ✓"
-              : /* Not every school has a dean of studies, and plenty of them
+              {/* Marks save on their own; a second "save" only made people doubt it. */}
+              {Object.values(saveStatuses).some((status) => status === "error") && (
+                <button
+                  onClick={handleSaveDraft}
+                  disabled={isSubmitted || saving || !selectedClass || !selectedSubject}
+                  className="min-h-11 flex flex-1 sm:flex-none items-center justify-center gap-2 px-3 py-2 hover:bg-[var(--surface-container)] rounded-full transition-colors font-semibold text-sm disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <MaterialIcon>save</MaterialIcon>
+                  Retry save
+                </button>
+              )}
+              <button
+                onClick={handleSubmitToDean}
+                disabled={isSubmitted || saving || !selectedClass || !selectedSubject}
+                className="min-h-11 flex-1 sm:flex-none bg-primary text-white px-3 sm:px-8 py-2.5 rounded-full font-bold text-sm hover:shadow-lg hover:shadow-primary/30 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                {isSubmitted
+                  ? "Submitted ✓"
+                  : /* Not every school has a dean of studies, and plenty of them
                    call the role something else. The workflow knows where the
                    marks go; the button should just say what the teacher is
                    doing. */
-                "Submit to HM"}
-          </button>
-        </div>
+                    "Submit to HM"}
+              </button>
+            </div>
+          </>
+        )}
       </div>
       <ConfirmDialog
         isOpen={confirmOpen}

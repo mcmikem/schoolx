@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import AppSplash from "@/components/AppSplash";
 import { useAuth } from "@/lib/auth-context";
 
 function getSavedDashboardPath(): string {
@@ -37,19 +38,5 @@ export default function StartPage() {
     }
   }, [authInitialized, isDemo, loading, router, user]);
 
-  return (
-    <main
-      className="flex min-h-[100dvh] items-center justify-center bg-[var(--bg)] px-6"
-      aria-busy="true"
-      aria-label="Opening SkoolMate"
-    >
-      <div className="flex flex-col items-center gap-3 text-center">
-        <span
-          className="h-9 w-9 animate-spin rounded-full border-[3px] border-[var(--border)] border-t-[var(--primary)]"
-          aria-hidden="true"
-        />
-        <p className="text-sm font-medium text-[var(--t2)]">Opening SkoolMate…</p>
-      </div>
-    </main>
-  );
+  return <AppSplash />;
 }

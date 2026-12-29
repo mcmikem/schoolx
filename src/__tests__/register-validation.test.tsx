@@ -11,6 +11,15 @@ import RegisterPage from "@/app/register/page";
 
 // supabase, useRouter, and localStorage are mocked via jest.setup.ts
 
+// The location lists are downloaded files; give the form a small one.
+jest.mock("@/lib/uganda-geo", () => ({
+  useUgandaAreas: () => ({
+    districts: ["Kampala"],
+    tree: { "Central Division": { Nakasero: ["Zone A"] } },
+    failed: false,
+  }),
+}));
+
 // ─── helpers ────────────────────────────────────────────────────────────────
 
 function advanceToStep2() {
@@ -53,9 +62,7 @@ describe("RegisterPage – step 1 (School Info)", () => {
   it("shows an error when school name is empty", () => {
     render(<RegisterPage />);
     fireEvent.click(screen.getByRole("button", { name: /next.*where/i }));
-    expect(
-      screen.getByText(/school name is required/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/school name is required/i)).toBeInTheDocument();
   });
 
   it("shows an error when school name has fewer than 3 characters", () => {
@@ -64,24 +71,18 @@ describe("RegisterPage – step 1 (School Info)", () => {
       target: { value: "AB" },
     });
     fireEvent.click(screen.getByRole("button", { name: /next.*where/i }));
-    expect(
-      screen.getByText(/at least 3 characters/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/at least 3 characters/i)).toBeInTheDocument();
   });
 
   it("clears the error message when the user starts typing after an error", () => {
     render(<RegisterPage />);
     fireEvent.click(screen.getByRole("button", { name: /next.*where/i }));
-    expect(
-      screen.getByText(/school name is required/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/school name is required/i)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/school name/i), {
       target: { value: "X" },
     });
-    expect(
-      screen.queryByText(/school name is required/i),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/school name is required/i)).not.toBeInTheDocument();
   });
 
   it("advances to step 2 with a valid school name", () => {
@@ -105,9 +106,7 @@ describe("RegisterPage – step 2 (Location)", () => {
   it("shows an error when district is not selected", () => {
     advanceToStep2();
     fireEvent.click(screen.getByRole("button", { name: /next.*account/i }));
-    expect(
-      screen.getByText(/please select a district/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/please select a district/i)).toBeInTheDocument();
   });
 
   it("shows an error when sub-county is empty", () => {
@@ -116,18 +115,14 @@ describe("RegisterPage – step 2 (Location)", () => {
       target: { value: "Kampala" },
     });
     fireEvent.click(screen.getByRole("button", { name: /next.*account/i }));
-    expect(
-      screen.getByText(/sub-county is required/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/sub-county is required/i)).toBeInTheDocument();
   });
 
   it("back button returns to step 1 and preserves the school name", () => {
     advanceToStep2();
     fireEvent.click(screen.getByRole("button", { name: /back/i }));
     expect(screen.getByText(/step 1 of 3/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/school name/i)).toHaveValue(
-      "Test School Alpha",
-    );
+    expect(screen.getByLabelText(/school name/i)).toHaveValue("Test School Alpha");
   });
 
   it("advances to step 3 with valid district and sub-county", () => {
@@ -149,20 +144,14 @@ describe("RegisterPage – step 3 (Account Setup)", () => {
     expect(screen.getByText(/step 3 of 3/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/your full name/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/your phone number/i)).toBeInTheDocument();
-    expect(
-      screen.getByPlaceholderText(/min 8 characters/i),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByPlaceholderText(/enter password again/i),
-    ).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/min 8 characters/i)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/enter password again/i)).toBeInTheDocument();
   });
 
   it("shows an error when admin name is missing", () => {
     advanceToStep3();
     submitStep3();
-    expect(
-      screen.getByText(/enter a valid name/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/enter a valid name/i)).toBeInTheDocument();
   });
 
   it("shows an error when admin name is too short", () => {
@@ -171,9 +160,7 @@ describe("RegisterPage – step 3 (Account Setup)", () => {
       target: { value: "A" },
     });
     submitStep3();
-    expect(
-      screen.getByText(/enter a valid name/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/enter a valid name/i)).toBeInTheDocument();
   });
 
   it("shows an error when admin phone is missing", () => {
@@ -182,9 +169,7 @@ describe("RegisterPage – step 3 (Account Setup)", () => {
       target: { value: "John Admin" },
     });
     submitStep3();
-    expect(
-      screen.getByText(/enter a valid phone/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/enter a valid phone/i)).toBeInTheDocument();
   });
 
   it("shows an error when password is fewer than 8 characters", async () => {
@@ -199,15 +184,10 @@ describe("RegisterPage – step 3 (Account Setup)", () => {
       target: { value: "abc" },
     });
     fireEvent.blur(screen.getByPlaceholderText(/min 8 characters/i));
-    fireEvent.change(
-      screen.getByPlaceholderText(/enter password again/i),
-      { target: { value: "abc" } },
-    );
+    fireEvent.change(screen.getByPlaceholderText(/enter password again/i), { target: { value: "abc" } });
     fireEvent.blur(screen.getByPlaceholderText(/enter password again/i));
     submitStep3();
-    expect(
-      await screen.findByText(/password must be at least 8/i),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/password must be at least 8/i)).toBeInTheDocument();
   });
 
   it("shows an error when passwords do not match", () => {
@@ -221,14 +201,9 @@ describe("RegisterPage – step 3 (Account Setup)", () => {
     fireEvent.change(screen.getByPlaceholderText(/min 8 characters/i), {
       target: { value: "SecretPass1" },
     });
-    fireEvent.change(
-      screen.getByPlaceholderText(/enter password again/i),
-      { target: { value: "Different456" } },
-    );
+    fireEvent.change(screen.getByPlaceholderText(/enter password again/i), { target: { value: "Different456" } });
     submitStep3();
-    expect(
-      screen.getByText(/passwords do not match/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/passwords do not match/i)).toBeInTheDocument();
   });
 
   it("back button returns to step 2", () => {
@@ -246,4 +221,3 @@ describe("RegisterPage – sign-in link", () => {
     expect(link).toHaveAttribute("href", "/login");
   });
 });
-

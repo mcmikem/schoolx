@@ -2,6 +2,7 @@
 import { Card, CardHeader, CardTitle, CardBody } from "@/components/ui/Card";
 import { Tabs } from "@/components/ui/Tabs";
 import { Button } from "@/components/ui/index";
+import StudentPicker, { type StudentPickerOption } from "@/components/students/StudentPicker";
 import MaterialIcon from "@/components/MaterialIcon";
 import { baseSmsVars, SMS_VARIABLE_HINTS, unresolvedSmsTokens } from "@/lib/sms-template";
 
@@ -29,6 +30,8 @@ interface MessageComposerProps {
   classRecipientCounts: Record<string, number>;
   /** Needed to show which template tokens will actually be filled in. */
   schoolName?: string;
+  /** Pupils with a parent number, so a message can be addressed by name. */
+  parents?: (StudentPickerOption & { phone: string })[];
 }
 
 const messageTypeTabs = [
@@ -54,6 +57,7 @@ export default function MessageComposer({
   recipientCount,
   classRecipientCounts,
   schoolName,
+  parents = [],
 }: MessageComposerProps) {
   const noRecipients = messageType !== "individual" && recipientCount === 0;
   /**
@@ -103,10 +107,18 @@ export default function MessageComposer({
             </button>
           ))}
         </div>
+        {messageType === "individual" && parents.length > 0 && (
+          <StudentPicker
+            students={parents}
+            value={parents.find((p) => p.phone === phone)?.id ?? ""}
+            onChange={(id) => onPhoneChange(parents.find((p) => p.id === id)?.phone ?? "")}
+            label="Parent of which pupil?"
+          />
+        )}
         {messageType === "individual" && (
           <div>
             <label htmlFor="message-phone" className="text-sm font-medium text-[var(--on-surface)] mb-2 block">
-              Phone Number
+              {parents.length > 0 ? "Phone Number (filled in, or type one)" : "Phone Number"}
             </label>
             <input
               id="message-phone"
@@ -163,7 +175,10 @@ export default function MessageComposer({
             for each parent.
           </p>
           {unresolved.length > 0 && (
-            <p role="alert" className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            <p
+              role="alert"
+              className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+            >
               <strong className="font-bold">Not filled in: {unresolved.map((v) => `{${v}}`).join(", ")}.</strong>{" "}
               Parents would receive those literal braces, so the send is blocked until you edit the message.
             </p>

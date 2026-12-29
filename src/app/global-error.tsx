@@ -1,6 +1,6 @@
 "use client";
 
-import * as Sentry from "@sentry/nextjs";
+import { reportError } from "@/lib/report-error";
 import { useEffect, useState } from "react";
 import MaterialIcon from "@/components/MaterialIcon";
 import { t } from "@/i18n";
@@ -14,7 +14,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
 
   useEffect(() => {
     logger.error("Application error:", error);
-    Sentry.captureException(error);
+    reportError(error);
     // A stale service worker can leave the document running the previous
     // deploy's HTML against the new chunks. reset() cannot repair that, so
     // clear the worker + caches and reload once.

@@ -1,0 +1,2 @@
+Administrative units from https://github.com/buyonjederrick/Uganda.AdministrativeUnits (MIT licence),
+extracted from the Electoral Commission register of July 2022. Rebuild with scripts/build-uganda-geo.py.

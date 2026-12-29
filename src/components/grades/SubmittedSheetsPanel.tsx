@@ -75,6 +75,11 @@ export default function SubmittedSheetsPanel({
     return out;
   }, [sheets]);
 
+  // With nothing waiting the list is history; keep it out of the way of the
+  // mark entry below unless it is asked for.
+  const [shown, setShown] = React.useState<boolean | null>(null);
+  const open = shown ?? Boolean(counts.submitted);
+
   const visible = active === "all" ? sheets : sheets.filter((s) => s.status === active);
 
   return (
@@ -89,72 +94,85 @@ export default function SubmittedSheetsPanel({
         </span>
       </div>
 
-      {/* Filters. The count of what is waiting is the number the headmaster
-          came for, so it is on the chip, not behind the chip. */}
-      <div className="-mx-1 mb-3 overflow-x-auto pb-1">
-        <div className="flex flex-wrap gap-2 px-1 sm:min-w-max sm:flex-nowrap">
-          {FILTERS.map((f) => (
-            <button
-              key={f.key}
-              type="button"
-              onClick={() => setActive(f.key)}
-              aria-pressed={active === f.key}
-              className={`min-h-11 rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
-                active === f.key
-                  ? "bg-[var(--primary)] text-[var(--on-primary)]"
-                  : "bg-[var(--surface-container)] text-[var(--t2)]"
-              }`}
-            >
-              {f.label}
-              {counts[f.key] ? <span className="ml-1 opacity-70">({counts[f.key]})</span> : null}
-            </button>
-          ))}
-        </div>
-      </div>
+      <button
+        type="button"
+        onClick={() => setShown(!open)}
+        aria-expanded={open}
+        className="min-h-11 text-sm font-semibold text-[var(--primary)] underline underline-offset-4"
+      >
+        {open ? "Hide sheets" : `Show all ${sheets.length} sheets`}
+      </button>
 
-      {loading ? (
-        <p className="py-4 text-sm text-[var(--t3)]">Loading the sheets that have been handed in…</p>
-      ) : visible.length === 0 ? (
-        <p className="py-4 text-sm text-[var(--t3)]">{emptyHint}</p>
-      ) : (
-        <ul className="space-y-2">
-          {visible.map((sheet) => {
-            const action = nextAction(sheet);
-            return (
-              <li
-                key={`${sheet.classId}:${sheet.subjectId}`}
-                className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface-container-lowest)] px-3 py-2.5"
-              >
+      {open && (
+        <>
+          {/* Filters. The count of what is waiting is the number the headmaster
+          came for, so it is on the chip, not behind the chip. */}
+          <div className="-mx-1 mb-3 overflow-x-auto pb-1">
+            <div className="flex flex-wrap gap-2 px-1 sm:min-w-max sm:flex-nowrap">
+              {FILTERS.map((f) => (
                 <button
+                  key={f.key}
                   type="button"
-                  onClick={() => onOpen(sheet)}
-                  className="min-w-0 flex-1 text-left max-sm:basis-full"
+                  onClick={() => setActive(f.key)}
+                  aria-pressed={active === f.key}
+                  className={`min-h-11 rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
+                    active === f.key
+                      ? "bg-[var(--primary)] text-[var(--on-primary)]"
+                      : "bg-[var(--surface-container)] text-[var(--t2)]"
+                  }`}
                 >
-                  <span className="block text-sm font-bold sm:truncate text-[var(--t1)]">
-                    {sheet.className} · {sheet.subjectName}
-                  </span>
-                  <span className="mt-0.5 block text-xs text-[var(--t3)] sm:truncate">
-                    {sheet.teacherName} · {sheet.markedCount} marked
-                  </span>
+                  {f.label}
+                  {counts[f.key] ? <span className="ml-1 opacity-70">({counts[f.key]})</span> : null}
                 </button>
-                <span
-                  className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-black ${STATUS_STYLE[sheet.status]}`}
-                >
-                  {STATUS_LABEL[sheet.status]}
-                </span>
-                {action && (
-                  <button
-                    type="button"
-                    onClick={() => onAdvance(sheet, action.status)}
-                    className="min-h-11 shrink-0 rounded-xl bg-[var(--primary)] px-3 text-sm font-bold text-white"
+              ))}
+            </div>
+          </div>
+
+          {loading ? (
+            <p className="py-4 text-sm text-[var(--t3)]">Loading the sheets that have been handed in…</p>
+          ) : visible.length === 0 ? (
+            <p className="py-4 text-sm text-[var(--t3)]">{emptyHint}</p>
+          ) : (
+            <ul className="space-y-2">
+              {visible.map((sheet) => {
+                const action = nextAction(sheet);
+                return (
+                  <li
+                    key={`${sheet.classId}:${sheet.subjectId}`}
+                    className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface-container-lowest)] px-3 py-2.5"
                   >
-                    {action.label}
-                  </button>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+                    <button
+                      type="button"
+                      onClick={() => onOpen(sheet)}
+                      className="min-w-0 flex-1 text-left max-sm:basis-full"
+                    >
+                      <span className="block text-sm font-bold sm:truncate text-[var(--t1)]">
+                        {sheet.className} · {sheet.subjectName}
+                      </span>
+                      <span className="mt-0.5 block text-xs text-[var(--t3)] sm:truncate">
+                        {sheet.teacherName} · {sheet.markedCount} marked
+                      </span>
+                    </button>
+                    <span
+                      className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-black ${STATUS_STYLE[sheet.status]}`}
+                    >
+                      {STATUS_LABEL[sheet.status]}
+                    </span>
+                    {action && (
+                      <button
+                        type="button"
+                        onClick={() => onAdvance(sheet, action.status)}
+                        className="min-h-11 shrink-0 rounded-xl bg-[var(--primary)] px-3 text-sm font-bold text-white"
+                      >
+                        {action.label}
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
       )}
     </section>
   );

@@ -1,5 +1,5 @@
 "use client";
-import * as Sentry from "@sentry/nextjs";
+import { reportError } from "@/lib/report-error";
 import React, { Component, ReactNode } from "react";
 import MaterialIcon from "@/components/MaterialIcon";
 import { ErrorDetails } from "@/components/ErrorDetails";
@@ -30,7 +30,7 @@ export class PageErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
     logger.error("Page error:", error, errorInfo);
-    Sentry.captureException(error);
+    reportError(error);
     // A chunk that no longer exists on the server (stale service-worker HTML)
     // cannot be fixed by re-rendering. Clear the caches and reload once.
     void retryStaleBuildOnce(error);

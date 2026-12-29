@@ -18,6 +18,7 @@ export type OwlyRequest =
   | { kind: "error"; message: string; page?: string }
   | { kind: "ask"; question: string }
   | { kind: "tour" }
+  | { kind: "open" }
   /** App statuses routed through Owly (offline / back online / slow signal /
    *  sync outcomes). When the assistant is closed these surface as a badge on
    *  the owl and are delivered as chat messages on open; they keep pages clean

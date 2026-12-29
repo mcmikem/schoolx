@@ -101,20 +101,21 @@ export default function HomePage() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  // Someone who installed the app wants to sign in, not read a sales page.
+  // Someone who installed the app wants the app, not a sales page. /start goes
+  // to their dashboard when signed in, and to sign-in only when they are not.
   useEffect(() => {
     const isCapacitor = (window as any).Capacitor?.isNative;
     const isStandalone =
       window.matchMedia("(display-mode: standalone)").matches ||
       (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
-    if (isCapacitor || isStandalone) router.replace("/login");
+    if (isCapacitor || isStandalone) router.replace("/start/");
   }, [router]);
 
   const termPlans = plans.filter((plan) => planColumns[plan.name]);
 
   return (
     <PageErrorBoundary>
-      <main className="min-h-screen bg-[var(--surface)] text-[var(--t1)]" id="main-content">
+      <main className="min-h-screen bg-[var(--surface)] text-[var(--t1)]" id="main-content" data-marketing-home="">
         <header className="mx-auto max-w-6xl px-4 py-3 sm:px-6">
           <nav className="flex items-center justify-between gap-3">
             <SkoolMateLogo size="md" variant="default" />

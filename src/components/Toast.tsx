@@ -109,7 +109,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
 
       <div
-        className="fixed bottom-[var(--mobile-nav-clearance)] left-1/2 z-[var(--z-toast)] pointer-events-none flex -translate-x-1/2 flex-col gap-2 px-4 sm:bottom-4 sm:left-auto sm:right-4 sm:translate-x-0 sm:px-0 max-w-[min(96vw,420px)] w-full"
+        className="fixed top-[calc(env(safe-area-inset-top,0px)+64px)] left-1/2 z-[var(--z-toast)] pointer-events-none flex -translate-x-1/2 flex-col gap-2 px-4 sm:left-auto sm:right-4 sm:translate-x-0 sm:px-0 max-w-[min(96vw,420px)] w-full"
         role="status"
         aria-live="polite"
       >

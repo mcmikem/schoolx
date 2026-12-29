@@ -3,7 +3,6 @@ import Image from "next/image";
 import { QRCodeSVG } from "qrcode.react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import SmartAdvisor from "@/components/dashboard/SmartAdvisor";
 import { EmptyState } from "@/components/EmptyState";
 import MaterialIcon from "@/components/MaterialIcon";
 import { OwlyTrigger } from "@/components/owly/OwlyTrigger";
@@ -263,29 +262,7 @@ export default function StaffHubPage() {
         <PageHeader
           title="Staff Hub"
           subtitle={`${school?.name ?? "Personnel"} • Personnel Management & Academic Supervision`}
-          actions={
-            <>
-              <button
-                onClick={() => setActiveMainTab("directory")}
-                aria-pressed={activeMainTab === "directory"}
-                className={activeMainTab === "directory" ? "btn btn-primary" : "btn btn-ghost"}
-              >
-                <MaterialIcon icon="groups" style={{ fontSize: "16px" }} />
-                <span>Staff Directory</span>
-              </button>
-              <button
-                onClick={() => setActiveMainTab("leave")}
-                aria-pressed={activeMainTab === "leave"}
-                className={activeMainTab === "leave" ? "btn btn-primary" : "btn btn-ghost"}
-              >
-                <MaterialIcon icon="event_busy" style={{ fontSize: "16px" }} />
-                <span>Leave Requests</span>
-              </button>
-            </>
-          }
         />
-
-        <SmartAdvisor stats={stats || {}} collectionRate={0} attendanceRate={attendanceRate} role="dean" />
 
         <StaffTabRail tabs={mainTabs} activeTab={activeMainTab} onChange={setActiveMainTab} className="mb-6" />
 
@@ -692,9 +669,8 @@ function DirectoryTab({
       toast.error(PASSWORD_POLICY_MESSAGE);
       return;
     }
-    if (newStaff.role === "teacher") {
-      // Class-teacher is optional — most teachers aren't one. Teaching rows
-      // are the requirement: at least one class with its subjects.
+    if (newStaff.role === "teacher" && newAssignments.some((r) => r.class_id || r.subject_ids.length > 0)) {
+      // Classes can be added later, but a half-filled row is a mistake.
       const assignmentsError = validateTeachingAssignments(
         newAssignments,
         (classId) => classes.find((c) => c.id === classId)?.name ?? "",
@@ -1901,7 +1877,7 @@ function DirectoryTab({
 
                   <div>
                     <label className="text-sm font-medium text-[var(--t1)] mb-2 block">
-                      Teaches{newStaff.role === "teacher" ? " (required: a class and its subjects)" : ""}
+                      Teaches{newStaff.role === "teacher" ? " (can be added later)" : ""}
                     </label>
                     <TeachingAssignmentsEditor
                       classes={classes}

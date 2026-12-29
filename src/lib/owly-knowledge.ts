@@ -272,6 +272,8 @@ export const KNOWLEDGE: OwlyEntry[] = [
   {
     id: "fees",
     keywords: [
+      "has paid",
+      "parent has paid",
       "fee",
       "fees",
       "payment",
@@ -394,10 +396,81 @@ export const KNOWLEDGE: OwlyEntry[] = [
       "**Starter** — UGX 2,000/student/term (≤ 200 students; fees, attendance, report cards; 3 office logins; 100 SMS a term)",
       "**Growth** — UGX 3,500 (any size; adds parent portal, budget, expenses, timetable; 10 office logins; 500 SMS a term)",
       "**Enterprise** — UGX 5,500 (adds boarding, transport, library, health, payroll, staff leave, UNEB candidate lists and headcount sheets; 2,000 SMS a term)",
-      "Pay with **MTN MoMo** or **Airtel Money** — you get a phone prompt to enter your PIN",
+      "To pay, send Airtel Money to **0752 338 171** (Mark Mutumba), or pay Airtel merchant code **7229152** (IMAC Technologies)",
+      "Then type the transaction code from the SMS on the billing page. The plan starts after we confirm it",
       "After expiry you get a **14-day grace period**",
     ],
     tip: "Payment not going through? WhatsApp the team with your school name and plan.",
+  },
+
+  // ── Everyday troubles ─────────────────────────────────────────────────────
+  {
+    id: "pay-subscription",
+    keywords: ["pay for subscription", "pay subscription", "subscription", "renew", "pay for the app", "upgrade plan"],
+    pages: ["billing", "subscription"],
+    title: "Pay for your subscription",
+    where: "**Settings → Billing & Plans**",
+    steps: [
+      "Choose your plan.",
+      "Send Airtel Money to **0752 338 171** (Mark Mutumba), or pay merchant code **7229152** (IMAC Technologies).",
+      "Type the transaction code from the SMS and send it.",
+    ],
+    tip: "The plan starts after we confirm your money arrived.",
+  },
+  {
+    id: "staff-cannot-sign-in",
+    keywords: [
+      "cant login",
+      "can't login",
+      "cannot login",
+      "cant log in",
+      "can't sign in",
+      "cannot sign in",
+      "unable to login",
+      "locked out",
+      "login",
+      "log in",
+    ],
+    title: "Someone cannot sign in",
+    steps: [
+      "Check the phone number is typed the way it was registered.",
+      "Ask them to tap **Forgot Password** on the sign-in page.",
+      "Still stuck? Reset them in **Settings → Staff & Users**.",
+    ],
+  },
+  {
+    id: "who-has-not-paid",
+    keywords: ["not paid", "has not paid", "hasn't paid", "who owes", "owing", "defaulters", "arrears", "unpaid"],
+    pages: ["fees"],
+    title: "See who has not paid",
+    where: "**Fees → Balances**",
+    steps: ["Tap **Owing**. Only pupils with a balance show.", "Choose a class to narrow the list."],
+  },
+  {
+    id: "slow-or-stuck",
+    keywords: ["loading", "loading forever", "stuck", "slow", "frozen", "not loading", "blank page", "hanging"],
+    title: "A page is slow or stuck",
+    steps: [
+      "Wait ten seconds, then pull down or press refresh.",
+      "Check the internet on this phone or computer.",
+      "Still stuck? Close the app, open it again and sign in.",
+    ],
+    tip: "Marks and attendance saved without internet are kept and sent later.",
+  },
+  {
+    id: "school-logo",
+    keywords: ["school badge", "badge", "logo", "school logo", "crest"],
+    title: "Add your school badge",
+    where: "**Settings → General → School Logo**",
+    steps: ["Choose the picture of your badge.", "Save. It then shows on report cards and receipts."],
+  },
+  {
+    id: "term-dates",
+    keywords: ["term dates", "change term", "term start", "term end", "academic terms", "new term"],
+    title: "Set or change term dates",
+    where: "**Academic Terms**",
+    steps: ["Open the term.", "Change the start and end dates, then save."],
+    tip: "Fees, marks and reports all use these dates.",
   },
 
   // ── Attendance ────────────────────────────────────────────────────────────

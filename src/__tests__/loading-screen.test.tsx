@@ -13,10 +13,10 @@ describe("MinimalLoadingScreen", () => {
     expect(screen.getByRole("status")).toBeInTheDocument();
   });
 
-  it("renders as a frosted card, not a bare full-screen splash", () => {
+  it("draws the shape of the page instead of a splash card", () => {
     const { container } = render(<MinimalLoadingScreen />);
-    const card = screen.getByRole("status");
-    expect(card.className).toContain("backdrop-blur-md");
-    expect(container.querySelector(".animate-spin")).not.toBeNull();
+    expect(container.querySelector("main")).not.toBeNull();
+    expect(container.querySelector(".animate-spin")).toBeNull();
+    expect(container.querySelectorAll(".animate-shimmer-wave").length).toBeGreaterThan(8);
   });
 });

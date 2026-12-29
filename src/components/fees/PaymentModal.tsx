@@ -125,11 +125,15 @@ export default function PaymentModal({
       ? "Add students first before recording payments."
       : !newPayment.student_id
         ? "Select a student to continue."
-        : !newPayment.amount_paid || Number(newPayment.amount_paid) <= 0
-          ? "Enter a payment amount greater than 0."
-          : errors.amount_paid
-            ? errors.amount_paid
-            : "";
+        : errors.fee_id
+          ? (fees ?? []).length === 0
+            ? "No fee is set up for this pupil's class. Add one under Fee Structure."
+            : "Choose which fee this payment is for."
+          : !newPayment.amount_paid || Number(newPayment.amount_paid) <= 0
+            ? "Enter a payment amount greater than 0."
+            : errors.amount_paid
+              ? errors.amount_paid
+              : "";
 
   const handleBlur = (field: string) => {
     setTouched((prev) => ({ ...prev, [field]: true }));
@@ -178,9 +182,12 @@ export default function PaymentModal({
     ? [
         { label: "Full", value: selectedStudent.balance },
         { label: "Half", value: Math.round(selectedStudent.balance / 2) },
-        { label: "50k", value: 50000 },
-        { label: "100k", value: 100000 },
-      ].filter((p) => p.value > 0 && p.value <= selectedStudent.balance)
+        { label: "", value: 50000 },
+        { label: "", value: 100000 },
+      ].filter(
+        (p, i, all) =>
+          p.value > 0 && p.value <= selectedStudent.balance && all.findIndex((q) => q.value === p.value) === i,
+      )
     : [];
 
   const handleClose = () => {
@@ -284,7 +291,10 @@ export default function PaymentModal({
                         <button
                           key={id}
                           type="button"
-                          onClick={() => onPaymentChange({ student_id: id, allow_overpayment: false })}
+                          onClick={() => {
+                            onPaymentChange({ student_id: id, allow_overpayment: false });
+                            onFeeChange?.("");
+                          }}
                           className={`rounded-full px-2.5 py-1 text-xs font-semibold transition-colors ${
                             newPayment.student_id === id
                               ? "bg-[var(--primary)] text-white"
@@ -300,11 +310,24 @@ export default function PaymentModal({
                 <PaymentStudentSearch
                   students={students}
                   value={newPayment.student_id}
-                  onChange={(studentId) => onPaymentChange({ student_id: studentId, allow_overpayment: false })}
+                  onChange={(studentId) => {
+                    onPaymentChange({ student_id: studentId, allow_overpayment: false });
+                    // The last pupil's fee may belong to another class.
+                    onFeeChange?.("");
+                  }}
                   error={fieldError("student_id")}
                   disabled={saving || isEditing}
                 />
               </>
+            )}
+            {newPayment.student_id && !defaultFeeId && (fees ?? []).length > 0 && (
+              <FeePicker
+                fees={fees ?? []}
+                value={feeId ?? ""}
+                onChange={(id) => onFeeChange?.(id)}
+                label="Paying Which Fee"
+                required
+              />
             )}
             <div>
               <label
@@ -331,7 +354,7 @@ export default function PaymentModal({
                 <div className="flex gap-2 mt-2.5 flex-wrap" role="group" aria-label="Quick amounts">
                   {presetOptions.map((p) => (
                     <button
-                      key={p.label}
+                      key={p.value}
                       type="button"
                       onClick={() => onPaymentChange({ amount_paid: String(p.value) })}
                       className={`min-h-[44px] px-3.5 rounded-full text-xs font-bold border transition-colors active:scale-[0.97] ${
@@ -340,7 +363,8 @@ export default function PaymentModal({
                           : "bg-[var(--surface)] text-[var(--t2)] border-[var(--border)] hover:border-[var(--border2)] hover:bg-[var(--surface-container-low)]"
                       }`}
                     >
-                      {p.label} · {p.value >= 1000 ? `${Math.round(p.value / 1000)}k` : p.value}
+                      {p.label && `${p.label} · `}
+                      {p.value >= 1000 ? `${Math.round(p.value / 1000)}k` : p.value}
                     </button>
                   ))}
                 </div>

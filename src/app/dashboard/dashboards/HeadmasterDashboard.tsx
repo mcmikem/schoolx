@@ -16,9 +16,12 @@ import { useDashboardStats } from "@/lib/hooks/analytics";
 import { useStaff } from "@/lib/hooks/staff";
 import { useAllStudents, useClasses } from "@/lib/hooks/students";
 import { useDashboardExtraData } from "@/lib/hooks/useDashboardExtraData";
+import { useToast } from "@/components/Toast";
 import { askOwly } from "@/lib/owly-bus";
 import { refreshFailedComm } from "@/lib/owly-comm";
+import { getLocalDateString } from "@/lib/hooks/utils";
 import { isWeekend } from "@/lib/school-day";
+import { isTermBreak } from "@/lib/term-break";
 import { useSyncStatus } from "@/lib/useSyncStatus";
 import { formatNumber, greetingFor, todayLabelFor } from "@/lib/utils";
 
@@ -35,7 +38,8 @@ const SchoolCalendar = dynamic(() => import("@/components/dashboard/SchoolCalend
 
 function HeadmasterDashboardContent() {
   const { school, user } = useAuth();
-  const { academicYear, currentTerm } = useAcademic();
+  const { academicYear, currentTerm, termBreak } = useAcademic();
+  const toast = useToast();
 
   const { stats, loading: statsLoading } = useDashboardStats(school?.id, { term: currentTerm, academicYear });
   const { students, ready: rosterReady } = useAllStudents(school?.id);
@@ -63,26 +67,29 @@ function HeadmasterDashboardContent() {
     timedOut,
   } = useDashboardExtraData(school?.id, rosterReady ? students : null, [], currentTerm, academicYear);
 
-  // One announcement per episode: a retry that keeps timing out must not stack
-  // copies of the same chat message.
-  const [refreshFailedDelivered, setRefreshFailedDelivered] = useState(false);
+  // Owly says it, once per episode. The assistant loads after the page, so try
+  // again shortly, and fall back to a toast where there is no assistant at all.
   const announcedRefreshFailure = useRef(false);
   useEffect(() => {
     if (!timedOut) {
       announcedRefreshFailure.current = false;
-      if (refreshFailedDelivered) setRefreshFailedDelivered(false);
       return;
     }
     if (announcedRefreshFailure.current) return;
-    announcedRefreshFailure.current = true;
     const comm = refreshFailedComm();
-    const delivered = askOwly({ kind: "notify", ...comm });
-    // No assistant mounted (does not use the owl): keep the strip on the page.
-    setRefreshFailedDelivered(delivered);
-  }, [timedOut, refreshFailedDelivered]);
+    const tellOwly = () => (announcedRefreshFailure.current = askOwly({ kind: "notify", ...comm }));
+    if (tellOwly()) return;
+    const retry = setTimeout(() => {
+      if (tellOwly()) return;
+      announcedRefreshFailure.current = true;
+      toast.warning(comm.title);
+    }, 5000);
+    return () => clearTimeout(retry);
+  }, [timedOut, toast]);
   const currentDate = useMemo(() => new Date(), []);
   const greeting = greetingFor(currentDate);
-  const weekend = isWeekend(currentDate);
+  // No school today: a weekend, or the holiday between terms.
+  const noSchool = isWeekend(currentDate) || isTermBreak(termBreak, getLocalDateString(currentDate));
 
   const boysCount = stats.maleStudents;
   const girlsCount = stats.femaleStudents;
@@ -131,7 +138,7 @@ function HeadmasterDashboardContent() {
 
   const tasks = useMemo(() => {
     const items = [];
-    if (!weekend && !statsLoading && stats.presentToday === 0 && classes.length > 0) {
+    if (!noSchool && !statsLoading && stats.presentToday === 0 && classes.length > 0) {
       items.push({
         id: "attendance",
         label: "Attendance not taken for today",
@@ -218,7 +225,7 @@ function HeadmasterDashboardContent() {
     // Urgent first; the sort is stable, so the order above holds within each.
     return items.sort((a, b) => Number(b.priority === "urgent") - Number(a.priority === "urgent"));
   }, [
-    weekend,
+    noSchool,
     statsLoading,
     stats.presentToday,
     classes,
@@ -299,22 +306,6 @@ function HeadmasterDashboardContent() {
   return (
     <div className="content !gap-6 overflow-x-hidden">
       {isDataLoading && <TopLoadingBar />}
-      {timedOut && !refreshFailedDelivered ? (
-        // Transient status belongs in Owly. This banner is only the fallback
-        // for mounts with no assistant listening; the message is identical.
-        <div className="rounded-xl border border-[var(--amber)]/30 bg-[var(--amber-soft)] px-4 py-3 mb-4 flex items-start gap-2">
-          <span className="material-symbols-outlined text-[var(--amber-ink)] mt-0.5" aria-hidden>
-            wifi_off
-          </span>
-          <div>
-            <p className="text-sm font-semibold text-[var(--amber-ink)]">Some dashboard data couldn&apos;t refresh</p>
-            <p className="text-xs text-[var(--amber-ink)] mt-0.5">
-              Showing the most recent available data. This usually means your internet or the school server is slow — it
-              will retry automatically.
-            </p>
-          </div>
-        </div>
-      ) : null}
       {isFirstRun ? (
         <div className="rounded-[24px] border border-[var(--border)] bg-[var(--green-soft)] p-6 text-center mb-6">
           <span className="material-symbols-outlined text-[var(--t1)] text-4xl">rocket_launch</span>
@@ -393,7 +384,7 @@ function HeadmasterDashboardContent() {
                 </p>
                 {statTrends.students && <p className="col-start-1 mt-1">{trendChip(statTrends.students)}</p>}
               </Link>
-              {weekend && stats.presentToday === 0 ? (
+              {noSchool && stats.presentToday === 0 ? (
                 <Link
                   href="/dashboard/fees"
                   aria-label="Open balances"

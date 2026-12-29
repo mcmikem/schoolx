@@ -327,6 +327,18 @@ export default function CommunicationHubPage() {
     return counts;
   }, [allStudents]);
   const composerReachable = useMemo(() => allStudents.filter((s) => s.parent_phone).length, [allStudents]);
+  const composerParents = useMemo(
+    () =>
+      allStudents
+        .filter((s) => s.parent_phone)
+        .map((s) => ({
+          id: s.id,
+          name: `${s.first_name} ${s.last_name}`,
+          class_name: s.classes?.name,
+          phone: s.parent_phone,
+        })),
+    [allStudents],
+  );
 
   const [absencePreview, setAbsencePreview] = useState<{ count: number; threshold: number }>({
     count: 0,
@@ -626,7 +638,9 @@ export default function CommunicationHubPage() {
 
   useEffect(() => {
     if (user?.school_id && activeTab === "messages") fetchMessagesData();
-    if (activeTab === "bulk-sms") fetchBulkData();
+    // The single-message form needs the pupils too: for the name search and the
+    // parent counts on a class send.
+    if (activeTab === "bulk-sms" || activeTab === "messages") fetchBulkData();
     if (activeTab === "templates") fetchTemplates();
     if (activeTab === "notices" && noticesLoadedForSchool.current !== school?.id) fetchNotices();
     if (activeTab === "parent-inbox") fetchParentInbox();
@@ -1379,6 +1393,7 @@ export default function CommunicationHubPage() {
               }
               classRecipientCounts={composerClassCounts}
               schoolName={school?.name}
+              parents={composerParents}
             />
             <MessageHistory
               recentTab={recentTab}

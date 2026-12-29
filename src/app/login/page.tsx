@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import AppSplash from "@/components/AppSplash";
 import MaterialIcon from "@/components/MaterialIcon";
 import { PageErrorBoundary } from "@/components/PageErrorBoundary";
 import { useToast } from "@/components/Toast";
 import { Input } from "@/components/ui";
 import { useAuth } from "@/lib/auth-context";
-import { DEMO_MODE_ENABLED } from "@/lib/auth-context-types";
+import { DEMO_MODE_ENABLED, OFFLINE_USER_KEY } from "@/lib/auth-context-types";
 import { saveDemoStorage } from "@/lib/auth-demo";
 import { classifyAuthFailure, countsAsCredentialGuess, loginFailureMessage } from "@/lib/auth-failure";
 import { useOnlineStatus } from "@/lib/offline";
@@ -149,6 +150,13 @@ export default function LoginPage() {
     return () => {
       if (submitTimerRef.current) clearTimeout(submitTimerRef.current);
     };
+  }, []);
+
+  // A phone that was signed in last time should not be shown the form while the
+  // session is being restored.
+  const [wasSignedIn, setWasSignedIn] = useState(false);
+  useEffect(() => {
+    setWasSignedIn(Boolean(safeLocalStorage.getItem(OFFLINE_USER_KEY)));
   }, []);
 
   useEffect(() => {
@@ -424,6 +432,8 @@ export default function LoginPage() {
     setOtpSent(false);
     setOtpCode("");
   };
+
+  if (user || (wasSignedIn && !authInitialized)) return <AppSplash />;
 
   return (
     <PageErrorBoundary>

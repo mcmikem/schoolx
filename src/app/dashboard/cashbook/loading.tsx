@@ -1,3 +1,1 @@
-import RouteLoading from "../RouteLoading";
-
-export default RouteLoading;
+export { default } from "@/components/ui/PageSkeleton";

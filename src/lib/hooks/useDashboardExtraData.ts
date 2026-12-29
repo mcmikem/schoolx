@@ -561,7 +561,9 @@ export function useDashboardExtraData(
       students ? students.length : "pending",
       feeStructure.length,
     ],
-    enabled,
+    // Wait for the roster. Running without it counted as a timeout, fell back to
+    // the saved copy and warned "couldn't refresh" when nothing had failed.
+    enabled: enabled && students !== null,
     staleTime: 2 * 60 * 1000,
     refetchOnWindowFocus: false,
     retry: 1,

@@ -175,7 +175,7 @@ describe("attendance desktop workspace stays flat", () => {
   });
 
   it("keeps one save action per viewport", () => {
-    expect(page).toContain('className="hidden shadow-md shadow-navy/20 md:inline-flex"');
+    expect(page).toContain('className="!hidden shadow-md shadow-navy/20 md:!inline-flex"');
     expect(page).toContain("mobile-sticky-action fixed");
     expect(page).toContain("md:hidden");
   });

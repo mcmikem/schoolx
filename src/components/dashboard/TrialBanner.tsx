@@ -1,107 +1,68 @@
 "use client";
 import { useState, useEffect } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { safeLocalStorage } from "@/lib/safe-storage";
 import { useAuth } from "@/lib/auth-context";
 import MaterialIcon from "@/components/MaterialIcon";
 import { isRouteAllowed } from "@/components/dashboard/AccessControlGuard";
 import type { UserRole } from "@/lib/roles";
 
+/** The notice starts this many days before the trial ends. */
+const WARN_FROM_DAYS = 14;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const DISMISS_KEY = "trial-banner-dismissed";
+
 export default function TrialBanner() {
   const { school, isDemo, user } = useAuth();
-  const [dismissed, setDismissed] = useState(false);
-  const [daysLeft, setDaysLeft] = useState(0);
+  const pathname = usePathname();
+  const [dismissedAt, setDismissedAt] = useState(0);
 
   useEffect(() => {
-    if (school?.trial_ends_at) {
-      const end = new Date(school.trial_ends_at).getTime();
-      const now = Date.now();
-      const days = Math.max(0, Math.ceil((end - now) / (1000 * 60 * 60 * 24)));
-      setDaysLeft(days);
-    }
-
-    const stored = safeLocalStorage.getItem("trial-banner-dismissed");
-    if (stored) {
-      const dismissedAt = parseInt(stored);
-      if (Date.now() - dismissedAt < 24 * 60 * 60 * 1000) {
-        setDismissed(true);
-      }
-    }
-  }, [school?.trial_ends_at]);
+    setDismissedAt(Number(safeLocalStorage.getItem(DISMISS_KEY)) || 0);
+  }, []);
 
   const handleDismiss = () => {
-    setDismissed(true);
-    safeLocalStorage.setItem("trial-banner-dismissed", Date.now().toString());
+    const now = Date.now();
+    setDismissedAt(now);
+    safeLocalStorage.setItem(DISMISS_KEY, String(now));
   };
 
-  // Tester schools are comped through the current and next academic term —
-  // an "Upgrade now!" banner to a comp school is just noise. Also hide for
-  // enterprise/lifetime plans (which is what tester schools receive) and when
-  // tester status is unknown (stale cached data).
-  const isTester = school?.is_tester === true;
-  const plan = String(school?.subscription_plan || "");
-  const isPaidPlan = plan === "enterprise" || plan === "lifetime" || plan === "max" || plan === "premium";
-  // The school's bill is not a parent's or pupil's business.
-  if (user?.role === "parent" || user?.role === "student") return null;
-  if (dismissed || isDemo || isTester || isPaidPlan || school?.subscription_status !== "trial") return null;
+  // Who: only people who can act on the bill. Teachers, parents and pupils
+  // never see it. Comped tester schools and paid plans have nothing to renew.
+  if (isDemo || school?.is_tester === true || school?.subscription_status !== "trial") return null;
+  if (["enterprise", "lifetime", "max", "premium"].includes(String(school?.subscription_plan || ""))) return null;
+  if (!isRouteAllowed(user?.role as UserRole | undefined, "/dashboard/billing")) return null;
+
+  // When: on the home screen, in the last two weeks of the trial.
+  if ((pathname || "").replace(/\/$/, "") !== "/dashboard" || !school?.trial_ends_at) return null;
+  const daysLeft = Math.max(0, Math.ceil((new Date(school.trial_ends_at).getTime() - Date.now()) / DAY_MS));
+  if (daysLeft > WARN_FROM_DAYS) return null;
+  // Closing it buys three quiet days, but only one day in the final three.
+  if (Date.now() - dismissedAt < (daysLeft <= 3 ? 1 : 3) * DAY_MS) return null;
 
   return (
-    <div className="bg-[#0045ad] border-b border-[#0045ad] px-3 py-0 sm:py-2">
-      <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 sm:gap-3">
-        <div className="flex items-center gap-2 flex-1 min-w-0">
-          <div className="hidden sm:flex w-7 h-7 bg-amber-400 rounded-lg items-center justify-center shrink-0">
-            <MaterialIcon icon="school" className="text-white" style={{ fontSize: 16 }} />
-          </div>
-          <div className="min-w-0">
-            <div className="text-xs font-semibold text-white sm:text-sm [overflow-wrap:break-word]">
-              {daysLeft > 0
-                ? `${daysLeft} day${daysLeft > 1 ? "s" : ""} left in free trial`
-                : "Trial expired - Upgrade now!"}
-            </div>
-            <div className="text-xs text-white/85 mt-0.5 hidden sm:block">
-              Powered by{" "}
-              <a
-                href="https://omuto.org/osx.php"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline hover:text-amber-400"
-              >
-                Omuto Foundation
-              </a>
-              : Empowering Schools through OSX
-            </div>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <a
-            href="https://essentials.omuto.org"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hidden sm:inline-flex items-center gap-1 text-xs font-medium text-white/85 hover:text-white px-2 py-1.5 rounded-lg hover:bg-white/10 transition-colors"
-          >
-            <MaterialIcon icon="shopping_bag" style={{ fontSize: 14 }} />
-            Shop Omuto Essentials
-          </a>
-          {isRouteAllowed(user?.role as UserRole | undefined, "/dashboard/billing") ? (
-            <a
-              href="/dashboard/billing"
-              className="inline-flex items-center gap-1 text-xs font-bold text-amber-300 underline underline-offset-4 py-1.5 sm:text-[var(--t1)] sm:no-underline sm:px-3 sm:rounded-lg sm:bg-amber-400 sm:hover:bg-amber-500"
-            >
-              Upgrade Now
-            </a>
-          ) : (
-            <span className="hidden sm:inline-flex items-center gap-1 text-xs font-medium text-amber-200 px-3 py-1.5 rounded-lg bg-white/10">
-              Ask an administrator to upgrade
-            </span>
-          )}
-          <button
-            aria-label="Dismiss trial banner"
-            onClick={handleDismiss}
-            className="tap-44 p-1 text-white/80 hover:text-white transition-colors"
-          >
-            <MaterialIcon icon="close" style={{ fontSize: 16 }} />
-          </button>
-        </div>
-      </div>
+    <div className="mx-4 sm:mx-6 mt-3 flex items-center gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2">
+      <MaterialIcon icon="schedule" className="text-[var(--t3)]" style={{ fontSize: 18 }} />
+      <p className="min-w-0 flex-1 text-sm text-[var(--t1)]">
+        {daysLeft > 0
+          ? `Your free trial ends in ${daysLeft} day${daysLeft > 1 ? "s" : ""}.`
+          : "Your free trial has ended."}
+      </p>
+      <Link
+        href="/dashboard/billing"
+        className="shrink-0 text-sm font-semibold text-[var(--primary)] underline underline-offset-4"
+      >
+        Choose a plan
+      </Link>
+      <button
+        type="button"
+        aria-label="Dismiss trial banner"
+        onClick={handleDismiss}
+        className="tap-44 p-1 text-[var(--t3)] hover:text-[var(--t1)]"
+      >
+        <MaterialIcon icon="close" style={{ fontSize: 16 }} />
+      </button>
     </div>
   );
 }

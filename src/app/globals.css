@@ -2815,3 +2815,14 @@ body:has([data-sticky-actions]) [data-owly-launcher] {
 [data-theme="dark"] :is(.bg-primary-700, .bg-primary-800, .bg-primary-900, .bg-primary, .bg-secondary) {
   color: var(--on-primary);
 }
+
+/* The installed app never shows the sales page, not even for the moment before
+   it moves on to /start. */
+@media (display-mode: standalone) {
+  [data-marketing-home] {
+    visibility: hidden;
+  }
+  body:has([data-marketing-home]) {
+    background: #0b1c39;
+  }
+}

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import MaterialIcon from "@/components/MaterialIcon";
 import { formatCurrency } from "@/lib/currency";
 
@@ -12,8 +12,6 @@ interface ReceiptPromptProps {
   onSendSms: () => void;
   onViewReceipt: () => void;
   onDismiss: () => void;
-  /** How long it waits, untouched, before it gets out of the way. */
-  autoDismissMs?: number;
 }
 
 /**
@@ -27,8 +25,9 @@ interface ReceiptPromptProps {
  *
  * Now the payment lands and a small bar comes up from the bottom: what was
  * added, and the two ways a parent actually wants a receipt -- WhatsApp or
- * SMS. It goes away on its own after a few seconds of nobody touching it, so
- * the bursar can keep going; touching it keeps it up.
+ * SMS. It blocks nothing, so the bursar can keep going, and it stays until it
+ * is closed or the next payment starts: a bursar counting cash missed a bar
+ * that left on its own.
  */
 export default function ReceiptPrompt({
   isOpen,
@@ -39,11 +38,8 @@ export default function ReceiptPrompt({
   onSendSms,
   onViewReceipt,
   onDismiss,
-  autoDismissMs = 3000,
 }: ReceiptPromptProps) {
   const [leaving, setLeaving] = useState(false);
-  const timer = useRef<number | null>(null);
-
   const close = () => {
     setLeaving(true);
     window.setTimeout(() => {
@@ -51,31 +47,6 @@ export default function ReceiptPrompt({
       onDismiss();
     }, 180);
   };
-
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const arm = () => {
-      if (timer.current) window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => {
-        setLeaving(true);
-        window.setTimeout(() => {
-          setLeaving(false);
-          onDismiss();
-        }, 180);
-      }, autoDismissMs);
-    };
-
-    // Any sign of attention buys more time: a tap, a scroll, a key.
-    const events = ["pointerdown", "pointermove", "keydown", "scroll", "touchstart"] as const;
-    for (const event of events) window.addEventListener(event, arm, { passive: true });
-    arm();
-
-    return () => {
-      for (const event of events) window.removeEventListener(event, arm);
-      if (timer.current) window.clearTimeout(timer.current);
-    };
-  }, [isOpen, autoDismissMs, onDismiss]);
 
   if (!isOpen) return null;
 

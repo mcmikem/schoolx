@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/index";
 import MaterialIcon from "@/components/MaterialIcon";
 import StudentPhotoField from "@/components/students/StudentPhotoField";
 import { uploadStudentPhoto } from "@/lib/student-photos";
-import { UGANDA_DISTRICT_DIRECTORY } from "@/lib/uganda-admin";
+import LocationFields from "@/components/forms/LocationFields";
 import { getErrorMessage } from "@/lib/validation";
 
 function FieldHint({ tip }: { tip: string }) {
@@ -87,7 +87,10 @@ interface StudentDetailPanelProps {
   schoolId?: string;
   classes: ClassOption[];
   isDemo: boolean;
-  toast: { error: (msg: string) => void; success: (msg: string) => void };
+  toast: {
+    error: (msg: string) => void;
+    success: (msg: string, action?: { label: string; onClick: () => void }) => void;
+  };
   createStudent?: (data: any) => Promise<any>;
   updateStudent?: (id: string, data: any) => Promise<any>;
   student?: StudentDetailData | null;
@@ -181,7 +184,8 @@ type EditForm = {
 type NewStudent = {
   first_name: string;
   last_name: string;
-  gender: "M" | "F";
+  /** "" until chosen: a preselected value recorded girls as boys. */
+  gender: "" | "M" | "F";
   date_of_birth: string;
   parent_name: string;
   parent_phone: string;
@@ -213,7 +217,7 @@ type NewStudent = {
 const INITIAL_NEW_STUDENT: NewStudent = {
   first_name: "",
   last_name: "",
-  gender: "M",
+  gender: "",
   date_of_birth: "",
   parent_name: "",
   parent_phone: "",
@@ -240,13 +244,36 @@ const INITIAL_NEW_STUDENT: NewStudent = {
   nin: "",
 };
 
-function FormSection({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
+function FormSection({
+  title,
+  description,
+  children,
+  collapsed,
+}: {
+  title: string;
+  description?: string;
+  children: ReactNode;
+  /** Optional sections start closed so the form ends where the required part does. */
+  collapsed?: boolean;
+}) {
+  const heading = (
+    <>
+      <h3 className="text-sm font-semibold text-[var(--t1)]">{title}</h3>
+      {description ? <p className="mt-1 text-xs leading-5 text-[var(--t3)]">{description}</p> : null}
+    </>
+  );
+  const shell = "rounded-2xl border border-[var(--border)] bg-[var(--bg)]/40 p-4 sm:p-5";
+  if (collapsed !== undefined) {
+    return (
+      <details className={shell} open={!collapsed}>
+        <summary className="min-h-11 cursor-pointer">{heading}</summary>
+        <div className="mt-4">{children}</div>
+      </details>
+    );
+  }
   return (
-    <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg)]/40 p-4 sm:p-5">
-      <div className="mb-4">
-        <h3 className="text-sm font-semibold text-[var(--t1)]">{title}</h3>
-        {description ? <p className="mt-1 text-xs leading-5 text-[var(--t3)]">{description}</p> : null}
-      </div>
+    <section className={shell}>
+      <div className="mb-4">{heading}</div>
       {children}
     </section>
   );
@@ -271,6 +298,7 @@ export default function StudentDetailPanel({
   existingStudents,
 }: StudentDetailPanelProps) {
   const [saving, setSaving] = useState(false);
+  const [phoneError, setPhoneError] = useState("");
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [houses, setHouses] = useState<{ id: string; name: string }[]>([]);
   // Set once the bursar has seen the warning and chosen to go ahead anyway.
@@ -500,6 +528,11 @@ export default function StudentDetailPanel({
       toast.error("Last name is required");
       return;
     }
+    if (!newStudent.gender) {
+      toast.error("Choose male or female");
+      document.getElementById("student-gender")?.focus();
+      return;
+    }
     if (!newStudent.class_id) {
       toast.error("Please select a class");
       return;
@@ -523,7 +556,7 @@ export default function StudentDetailPanel({
         toast.error("Opening balance must be a valid number");
         return;
       }
-      await createStudent?.({
+      const created = (await createStudent?.({
         first_name: newStudent.first_name.trim(),
         last_name: newStudent.last_name.trim(),
         gender: newStudent.gender,
@@ -554,11 +587,24 @@ export default function StudentDetailPanel({
         // this form were read and then dropped before the insert.
         takes_meals: newStudent.takes_meals === "" ? null : newStudent.takes_meals === "yes",
         is_new_admission: newStudent.is_new_admission === "" ? null : newStudent.is_new_admission === "yes",
-      });
-      toast.success("Student added successfully");
+      })) as { id?: string } | undefined;
+      toast.success(
+        `${newStudent.first_name.trim()} ${newStudent.last_name.trim()} added`,
+        created?.id && !isDemo
+          ? {
+              label: "Record a payment",
+              onClick: () => window.location.assign(`/dashboard/fees/?pay=${created.id}`),
+            }
+          : undefined,
+      );
       onClose();
     } catch (err: unknown) {
       const errorMessage = getErrorMessage(err, "Failed to add student");
+      // Say it beside the field too, and take the typist there.
+      if (/phone/i.test(errorMessage)) {
+        setPhoneError(errorMessage);
+        document.getElementById("parent-phone")?.focus();
+      }
       toast.error(errorMessage);
     } finally {
       setSaving(false);
@@ -630,22 +676,6 @@ export default function StudentDetailPanel({
   const handleFormChange = (updates: Record<string, any>) =>
     isEdit ? setEditForm((p) => ({ ...p, ...updates })) : handleNewStudentChange(updates);
 
-  const districtOptions = useMemo(() => UGANDA_DISTRICT_DIRECTORY.map((entry) => entry.district), []);
-  const selectedDistrictEntry = useMemo(
-    () =>
-      UGANDA_DISTRICT_DIRECTORY.find(
-        (entry) => entry.district.toLowerCase() === formData.district_origin.trim().toLowerCase(),
-      ),
-    [formData.district_origin],
-  );
-  const subcountyOptions = selectedDistrictEntry?.subcounties || [];
-  const parishOptions = useMemo(() => {
-    if (!selectedDistrictEntry) return [];
-    const subcounty = formData.sub_county.trim();
-    if (!subcounty) return [];
-    return selectedDistrictEntry.parishes[subcounty] || [];
-  }, [selectedDistrictEntry, formData.sub_county]);
-
   const selectedClassExists = !formData.class_id || classes.some((c) => c.id === formData.class_id);
 
   const parseOpeningBalance = (value: string) => {
@@ -679,8 +709,11 @@ export default function StudentDetailPanel({
     isEdit ? setEditForm((p) => ({ ...p, date_of_birth: v })) : handleNewStudentChange({ date_of_birth: v });
   const setPName = (v: string) =>
     isEdit ? setEditForm((p) => ({ ...p, parent_name: v })) : handleNewStudentChange({ parent_name: v });
-  const setPPhone = (v: string) =>
-    isEdit ? setEditForm((p) => ({ ...p, parent_phone: v })) : handleNewStudentChange({ parent_phone: v });
+  const setPPhone = (v: string) => {
+    setPhoneError("");
+    if (isEdit) setEditForm((p) => ({ ...p, parent_phone: v }));
+    else handleNewStudentChange({ parent_phone: v });
+  };
   const setPPhone2 = (v: string) =>
     isEdit ? setEditForm((p) => ({ ...p, parent_phone2: v })) : handleNewStudentChange({ parent_phone2: v });
   const setClassId = (v: string) =>
@@ -725,7 +758,7 @@ export default function StudentDetailPanel({
                       fontWeight: 700,
                     }}
                   >
-                    {isEdit ? "Edit Student" : "Add New Student"}
+                    {isEdit ? "Edit Student" : "Add student"}
                   </h2>
                   <p id={modalDescriptionId} className="mt-1 text-xs text-[var(--t3)]">
                     {minimal
@@ -753,7 +786,7 @@ export default function StudentDetailPanel({
                     photoUrl={photoUrl}
                     firstName={fName}
                     lastName={lName}
-                    gender={gen}
+                    gender={gen || undefined}
                     uploading={uploadingPhoto}
                     title={isEdit ? "Student Photo" : undefined}
                     size={isEdit ? 80 : undefined}
@@ -891,7 +924,9 @@ export default function StudentDetailPanel({
                         value={gen}
                         onChange={(e) => setGender(e.target.value as "M" | "F")}
                         className="input"
+                        required
                       >
+                        {!isEdit && <option value="">Choose</option>}
                         <option value="M">Male</option>
                         <option value="F">Female</option>
                       </select>
@@ -1135,7 +1170,14 @@ export default function StudentDetailPanel({
                         required
                         maxLength={15}
                         autoComplete="tel"
+                        aria-invalid={Boolean(phoneError)}
+                        style={phoneError ? { borderColor: "var(--red)" } : undefined}
                       />
+                      {phoneError && (
+                        <p role="alert" className="mt-1 text-xs text-[var(--red)]">
+                          {phoneError}
+                        </p>
+                      )}
                     </div>
                     <div>
                       <label
@@ -1169,8 +1211,9 @@ export default function StudentDetailPanel({
                 </FormSection>
 
                 <FormSection
-                  title="Health and fees"
-                  description="Only the fields commonly needed at admission stay here."
+                  title="Health and fees (optional)"
+                  description="Blood type, national ID and fee balance brought forward."
+                  collapsed={!isEdit}
                 >
                   <ResponsiveFieldGrid className="mb-4">
                     <div>
@@ -1515,158 +1558,23 @@ export default function StudentDetailPanel({
                         </div>
                       </ResponsiveFieldGrid>
                     )}
-                    <ResponsiveFieldGrid className="mb-3">
-                      <div>
-                        <label
-                          htmlFor="district-origin"
-                          style={{
-                            fontSize: 11,
-                            fontWeight: 700,
-                            letterSpacing: ".5px",
-                            textTransform: "uppercase",
-                            color: "var(--t3)",
-                            marginBottom: 6,
-                            display: "block",
-                          }}
-                        >
-                          District of Origin
-                          <FieldHint tip="The student's home district. Used for UNEB registration and government reports. Example: Kampala, Wakiso, Gulu, Mbale." />
-                        </label>
-                        <input
-                          id="district-origin"
-                          name="district_origin"
-                          type="text"
-                          value={formData.district_origin}
-                          list="district-origin-options"
-                          onChange={(e) =>
-                            handleFormChange({
-                              district_origin: e.target.value,
-                              sub_county: "",
-                              parish: "",
-                            })
-                          }
-                          className="input"
-                          placeholder="e.g., Kampala"
-                          maxLength={100}
-                          autoComplete="address-level2"
-                        />
-                      </div>
-                      <div>
-                        <label
-                          htmlFor="sub-county"
-                          style={{
-                            fontSize: 11,
-                            fontWeight: 700,
-                            letterSpacing: ".5px",
-                            textTransform: "uppercase",
-                            color: "var(--t3)",
-                            marginBottom: 6,
-                            display: "block",
-                          }}
-                        >
-                          Sub-County
-                        </label>
-                        <input
-                          id="sub-county"
-                          name="sub_county"
-                          type="text"
-                          value={formData.sub_county}
-                          list="sub-county-options"
-                          onChange={(e) =>
-                            handleFormChange({
-                              sub_county: e.target.value,
-                              parish: "",
-                            })
-                          }
-                          className="input"
-                          placeholder={subcountyOptions.length > 0 ? "Pick or type your sub-county" : "Type sub-county"}
-                          maxLength={100}
-                          autoComplete="address-level3"
-                        />
-                      </div>
-                    </ResponsiveFieldGrid>
-                    <ResponsiveFieldGrid className="mb-3">
-                      <div>
-                        <label
-                          htmlFor="parish"
-                          style={{
-                            fontSize: 11,
-                            fontWeight: 700,
-                            letterSpacing: ".5px",
-                            textTransform: "uppercase",
-                            color: "var(--t3)",
-                            marginBottom: 6,
-                            display: "block",
-                          }}
-                        >
-                          Parish
-                        </label>
-                        <input
-                          id="parish"
-                          name="parish"
-                          type="text"
-                          value={formData.parish}
-                          list="parish-options"
-                          onChange={(e) =>
-                            handleFormChange({
-                              parish: e.target.value,
-                            })
-                          }
-                          className="input"
-                          placeholder={parishOptions.length > 0 ? "Pick or type your parish" : "Type parish"}
-                          maxLength={100}
-                          autoComplete="address-level4"
-                        />
-                      </div>
-                      <div>
-                        <label
-                          htmlFor="village"
-                          style={{
-                            fontSize: 11,
-                            fontWeight: 700,
-                            letterSpacing: ".5px",
-                            textTransform: "uppercase",
-                            color: "var(--t3)",
-                            marginBottom: 6,
-                            display: "block",
-                          }}
-                        >
-                          Village
-                        </label>
-                        <input
-                          id="village"
-                          name="village"
-                          type="text"
-                          value={formData.village}
-                          onChange={(e) =>
-                            handleFormChange({
-                              village: e.target.value,
-                            })
-                          }
-                          className="input"
-                          maxLength={100}
-                          autoComplete="address-line2"
-                        />
-                      </div>
-                    </ResponsiveFieldGrid>
-                    <datalist id="district-origin-options">
-                      {districtOptions.map((district) => (
-                        <option key={district} value={district} />
-                      ))}
-                    </datalist>
-                    <datalist id="sub-county-options">
-                      {subcountyOptions.map((subcounty) => (
-                        <option key={subcounty} value={subcounty} />
-                      ))}
-                    </datalist>
-                    <datalist id="parish-options">
-                      {parishOptions.map((parish) => (
-                        <option key={parish} value={parish} />
-                      ))}
-                    </datalist>
-                    <p className="text-xs text-[var(--t3)] mb-3">
-                      Suggestions come from Uganda district data. You can still type any value manually.
-                    </p>
+                    <div className="mb-3">
+                      <LocationFields
+                        value={{
+                          district: formData.district_origin,
+                          subcounty: formData.sub_county,
+                          parish: formData.parish,
+                          village: formData.village,
+                        }}
+                        onChange={({ district, subcounty, ...rest }) =>
+                          handleFormChange({
+                            ...rest,
+                            ...(district !== undefined && { district_origin: district }),
+                            ...(subcounty !== undefined && { sub_county: subcounty }),
+                          })
+                        }
+                      />
+                    </div>
                     <ResponsiveFieldGrid>
                       <div>
                         <label

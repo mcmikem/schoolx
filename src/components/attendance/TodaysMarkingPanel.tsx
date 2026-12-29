@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import MaterialIcon from "@/components/MaterialIcon";
 
 export interface ClassMarkingStatus {
@@ -29,14 +30,17 @@ interface TodaysMarkingPanelProps {
  * "not marked yet", which is the thing worth knowing.
  */
 export default function TodaysMarkingPanel({ classes, dateLabel, onOpen }: TodaysMarkingPanelProps) {
+  // The count and the warning are the answer; the list of every class pushed
+  // the register itself screens down the page, so it opens on request.
+  const [open, setOpen] = useState(false);
   if (classes.length === 0) return null;
 
   const marked = classes.filter((c) => c.marked > 0).length;
   const missing = classes.filter((c) => c.marked === 0);
 
   return (
-    <section aria-label="Today's marking" className="border-t border-[var(--border)] pt-4">
-      <div className="mb-3 flex items-baseline justify-between gap-3">
+    <section aria-label="Today's marking" className="border-t border-[var(--border)] pt-2 sm:pt-4">
+      <div className="mb-3 hidden items-baseline justify-between gap-3 sm:flex">
         <h2 className="text-base font-bold text-[var(--t1)]">Today&apos;s marking</h2>
         <span className="text-xs text-[var(--t3)]">
           {dateLabel} · {marked} of {classes.length} classes marked
@@ -44,7 +48,7 @@ export default function TodaysMarkingPanel({ classes, dateLabel, onOpen }: Today
       </div>
 
       {missing.length > 0 && (
-        <p className="mb-3 flex items-center gap-2 text-xs font-semibold text-[var(--amber-ink,#92400e)]">
+        <p className="flex items-center gap-2 text-xs font-semibold sm:mb-3 text-[var(--amber-ink,#92400e)]">
           <MaterialIcon icon="schedule" style={{ fontSize: 16 }} />
           {missing.length === 1
             ? `${missing[0].className} has not marked yet`
@@ -52,7 +56,16 @@ export default function TodaysMarkingPanel({ classes, dateLabel, onOpen }: Today
         </p>
       )}
 
-      <ul className="grid gap-x-6 sm:grid-cols-2">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        className="min-h-11 text-sm font-semibold text-[var(--primary)] underline underline-offset-4"
+      >
+        {open ? "Hide classes" : "See every class"}
+      </button>
+
+      <ul className={open ? "grid gap-x-6 sm:grid-cols-2" : "hidden"}>
         {classes.map((row) => {
           const done = row.marked > 0;
           return (

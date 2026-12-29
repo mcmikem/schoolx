@@ -61,33 +61,17 @@ describe("the payment bar", () => {
     expect(onViewReceipt).toHaveBeenCalledTimes(1);
   });
 
-  it("gets out of the way when nobody is looking at it", () => {
-    const { onDismiss } = setup();
-
-    // Not yet.
-    act(() => {
-      jest.advanceTimersByTime(2500);
-    });
-    expect(onDismiss).not.toHaveBeenCalled();
-
-    act(() => {
-      jest.advanceTimersByTime(1000);
-    });
-    expect(onDismiss).toHaveBeenCalledTimes(1);
-  });
-
-  it("stays up while the bursar is using the phone", () => {
+  it("waits until the bursar closes it", () => {
     const { onDismiss } = setup();
 
     act(() => {
-      jest.advanceTimersByTime(2500);
-      window.dispatchEvent(new Event("pointerdown"));
-      jest.advanceTimersByTime(2500);
+      jest.advanceTimersByTime(60000);
     });
     expect(onDismiss).not.toHaveBeenCalled();
 
+    fireEvent.click(screen.getByRole("button", { name: /dismiss/i }));
     act(() => {
-      jest.advanceTimersByTime(1000);
+      jest.advanceTimersByTime(200);
     });
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });

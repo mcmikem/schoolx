@@ -25,7 +25,7 @@ export default function StudentPhotoField({
   title = "Passport Photo",
   description,
   onUpload,
-  size = 88,
+  size = 56,
   circular = true,
 }: StudentPhotoFieldProps) {
   return (
@@ -34,8 +34,8 @@ export default function StudentPhotoField({
         display: "flex",
         alignItems: "center",
         gap: 16,
-        marginBottom: 20,
-        padding: 16,
+        marginBottom: 12,
+        padding: 10,
         borderRadius: 16,
         background: "var(--surface-container-low)",
         border: "1px solid var(--border)",
@@ -109,17 +109,7 @@ export default function StudentPhotoField({
         >
           {title}
         </div>
-        <div style={{ fontSize: 15, fontWeight: 700, color: "var(--t1)" }}>Identity-ready student record</div>
-        <p
-          style={{
-            fontSize: 12,
-            color: "var(--t3)",
-            marginTop: 6,
-            lineHeight: 1.55,
-          }}
-        >
-          {description || "This photo will appear on the student profile, ID card, and report-ready documents."}
-        </p>
+        {description ? <p style={{ fontSize: 12, color: "var(--t3)" }}>{description}</p> : null}
         <div
           style={{
             fontSize: 12,
@@ -131,8 +121,8 @@ export default function StudentPhotoField({
           {uploading
             ? "Uploading passport photo..."
             : photoUrl
-              ? "Photo attached. Click the avatar to replace it."
-              : "Click the owl avatar area to upload a passport photo. Large images are auto-shrunk below 5MB where possible."}
+              ? "Photo attached. Tap it to replace it."
+              : "Optional. Tap the circle to add one."}
         </div>
       </div>
     </div>

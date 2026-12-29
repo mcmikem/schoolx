@@ -156,24 +156,39 @@ export function MinimalLoadingScreen({
   message?: string;
   subMessage?: string;
 }) {
+  // The shape of the page that is coming, so the wait looks like progress and
+  // nothing jumps when the real content lands.
   return (
-    <div className="min-h-screen bg-[var(--surface-container-low)] flex flex-col">
+    <div className="min-h-screen bg-[var(--bg)]">
       <TopLoadingBar />
-      <div className="flex-1 flex items-center justify-center p-6">
-        <div
-          role="status"
-          aria-live="polite"
-          className="w-full max-w-xs rounded-2xl border border-[var(--border)] bg-[var(--surface)]/85 backdrop-blur-md px-8 py-7 shadow-lg text-center"
-        >
-          <OwlMascot size={56} premium ring glow animated />
-          <div
-            className="mx-auto mt-4 h-6 w-6 animate-spin rounded-full border-2 border-[var(--border)] border-t-[var(--primary)]"
-            aria-hidden="true"
-          />
-          <p className="mt-3 text-base font-semibold text-[var(--t1)]">{message}</p>
+      <div aria-hidden="true" className="flex h-16 items-center gap-3 border-b border-[var(--border)] px-4">
+        <Skeleton className="h-9 w-9" />
+        <Skeleton className="h-4 w-40" />
+        <Skeleton className="ml-auto h-9 w-24" />
+      </div>
+      <main className="mx-auto w-full max-w-5xl px-4 py-6">
+        <div role="status" aria-live="polite" className="mb-6">
+          <p className="text-base font-semibold text-[var(--t1)]">{message}</p>
           <p className="mt-1 text-xs text-[var(--t3)]">{subMessage}</p>
         </div>
-      </div>
+        <div aria-hidden="true">
+          <div className="grid grid-cols-3 gap-4 border-y border-[var(--border)] py-5">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="space-y-2">
+                <Skeleton className="h-3 w-16" />
+                <Skeleton className="h-7 w-full max-w-[120px]" />
+              </div>
+            ))}
+          </div>
+          {[0, 1, 2, 3, 4].map((i) => (
+            <div key={i} className="flex items-center gap-4 border-b border-[var(--border)] py-4">
+              <Skeleton className="h-9 w-9 rounded-full" />
+              <Skeleton className="h-4 w-full max-w-sm" />
+              <Skeleton className="ml-auto h-8 w-16" />
+            </div>
+          ))}
+        </div>
+      </main>
       <StuckLoadingOverlay />
     </div>
   );

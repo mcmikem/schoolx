@@ -12,15 +12,16 @@ test.describe("Core Workflows (Big Five)", () => {
     await page.goto("/dashboard/students");
     await expect(page.getByRole("heading", { name: /student hub/i })).toBeVisible();
 
-    // Open Register Student modal/page
-    await page.getByRole("button", { name: /register student/i }).first().click();
+    // Open the Add student form
+    await page.getByRole("button", { name: /add student/i }).first().click();
     
     // Check if the form renders
-    await expect(page.getByRole("heading", { name: /register student|add new student/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /add student/i })).toBeVisible();
     
     // Fill required basic details
     await page.getByLabel(/first name/i).fill("TestName");
     await page.getByLabel(/last name/i).fill("TestSurname");
+    await page.locator("#student-gender").selectOption("F");
     await page.locator("#parent-name").fill("Test Parent");
     await page.locator("#parent-phone").fill("0700111222");
     

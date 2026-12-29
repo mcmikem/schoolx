@@ -4,19 +4,17 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { supabase } from "@/lib/supabase";
-import { Button, Input, Select } from "@/components/ui";
+import { Button, Input } from "@/components/ui";
 import { useToast } from "@/components/Toast";
-import SkoolMateLogo from "@/components/SkoolMateLogo";
 import MaterialIcon from "@/components/MaterialIcon";
 import OwlStage from "@/components/brand/OwlStage";
-import OwlMascot from "@/components/brand/OwlMascot";
 import SetupStepHelp from "@/components/onboarding/SetupStepHelp";
 import { createPortal } from "react-dom";
 import { z } from "zod";
 import { useAutoSave } from "@/lib/hooks/useAutoSave";
 
 import { PLANS, normalizePlanType } from "@/lib/payments/subscription-client";
-import { getDistrictOptions, getParishOptions, getSubcountyOptions } from "@/lib/uganda-admin";
+import LocationFields from "@/components/forms/LocationFields";
 import { buildUgandaAcademicTerms, buildUgandaCalendarEvents } from "@/lib/uganda-school-calendar";
 import {
   buildDefaultClasses,
@@ -116,6 +114,7 @@ export default function OnboardingFlow({ onComplete, onDismiss }: { onComplete: 
     district: school?.district || "",
     subcounty: school?.subcounty || "",
     parish: school?.parish || "",
+    village: (school as unknown as { village?: string } | null)?.village || school?.address || "",
     motto: school?.motto || "",
     phone: school?.phone || "",
     email: school?.email || "",
@@ -694,7 +693,7 @@ export default function OnboardingFlow({ onComplete, onDismiss }: { onComplete: 
         district: schoolDetails.district,
         subcounty: schoolDetails.subcounty,
         parish: schoolDetails.parish,
-        village: schoolDetails.address,
+        village: schoolDetails.village,
         primary_color: branding.primary_color,
         accent_color: branding.accent_color,
         logo_url: branding.logo_url || school?.logo_url || null,
@@ -1183,7 +1182,7 @@ export default function OnboardingFlow({ onComplete, onDismiss }: { onComplete: 
       role="dialog"
       aria-modal="true"
       aria-label="Set up your school"
-      className="fixed inset-0 z-[10000] flex flex-col overflow-y-auto bg-[var(--surface)] md:overflow-hidden md:bg-[var(--bg)]/90 md:items-center md:justify-center [&_input]:!text-base [&_select]:!text-base [&_button]:min-h-11"
+      className="fixed inset-0 z-[10000] flex flex-col overflow-y-auto bg-[var(--surface)] md:overflow-hidden md:bg-[var(--bg)] [&_input]:!text-base [&_select]:!text-base [&_button]:min-h-11"
     >
       {/* Mobile header with progress */}
       <div className="md:hidden flex items-center gap-3 px-4 py-3 border-b border-[var(--border)] bg-[var(--surface)] sticky top-0 z-10">
@@ -1247,9 +1246,9 @@ export default function OnboardingFlow({ onComplete, onDismiss }: { onComplete: 
         })}
       </div>
 
-      <div className="relative flex w-full h-full min-h-0 md:h-auto md:max-h-[80vh] md:min-h-0 flex-col md:flex-row md:overflow-hidden md:rounded-[36px] md:shadow-[0_38px_90px_rgba(15,23,42,0.16)] md:ring-1 md:ring-black/5">
+      <div className="relative flex w-full h-full min-h-0 md:min-h-0 flex-col md:flex-row md:overflow-hidden">
         {/* Left Side: Progress & Info - Desktop only */}
-        <div className="relative hidden md:flex md:w-1/3 md:min-h-[600px] flex-col overflow-hidden bg-[var(--primary-navy,#0b1c39)] p-10 text-white">
+        <div className="relative hidden md:flex md:w-72 md:shrink-0 flex-col overflow-y-auto bg-[var(--primary-navy,#0b1c39)] p-8 text-white">
           <button
             onClick={onDismiss ?? onComplete}
             className="tap-44 absolute top-4 right-4 z-20 p-2 rounded-full bg-[var(--surface)]/10 hover:bg-[var(--surface)]/20 transition-colors"
@@ -1258,17 +1257,10 @@ export default function OnboardingFlow({ onComplete, onDismiss }: { onComplete: 
           >
             <MaterialIcon icon="close" className="text-white/70" />
           </button>
-          <div className="absolute top-0 right-0 w-full h-full opacity-30 pointer-events-none">
-            <div className="absolute top-[10%] right-[-20%] w-[150%] h-[50%] bg-teal-400 blur-[80px] rounded-full mix-blend-overlay"></div>
-          </div>
-
           <div className="relative z-10">
-            <SkoolMateLogo size="md" className="mb-8 brightness-0 invert" />
-            <div className="mb-8">
-              <OwlMascot size={84} premium ring glow animated />
-            </div>
+            <p className="mb-10 text-sm font-semibold text-white/70">{APP_NAME}</p>
 
-            <h2 className="text-3xl font-bold mb-8">Set up your school</h2>
+            <h2 className="text-2xl font-bold mb-8">Set up your school</h2>
 
             <div className="space-y-6">
               {steps.map((s, idx) => {
@@ -1321,24 +1313,10 @@ export default function OnboardingFlow({ onComplete, onDismiss }: { onComplete: 
               {/* Step 1: School & Subjects (Welcome + School Info + Curriculum) */}
               {step === 1 && (
                 <div className="flex-1 flex flex-col max-w-lg mx-auto">
-                  <OwlStage
-                    eyebrow="Welcome"
-                    title={`Set up ${APP_NAME}`}
-                    description="Take one step at a time. Keep your school records nearby. You can pause and return on this phone."
-                    chips={["School profile & subjects", "Calendar & fee structure", "Grading & report cards"]}
-                    className="mb-6"
-                  />
-
-                  <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-container-low)] p-4 text-sm text-[var(--t2)] mb-6">
-                    <p className="font-semibold text-[var(--t1)]">Before you start</p>
-                    <p className="mt-1">
-                      Have your school name, term calendar and fee list ready. Open “Show me an example” above if a step
-                      is not clear.
-                    </p>
-                  </div>
-
-                  <hr className="border-[var(--border)] mb-6" />
-                  <h3 className="text-lg font-bold text-[var(--t1)] mb-4">School Details</h3>
+                  <h3 className="font-heading text-2xl font-bold text-[var(--t1)]">Your school</h3>
+                  <p className="mt-1 mb-6 text-sm text-[var(--t2)]">
+                    Have your school name, term calendar and fee list ready. You can pause and come back on this phone.
+                  </p>
 
                   <div className="space-y-4 mb-6">
                     <div>
@@ -1356,8 +1334,11 @@ export default function OnboardingFlow({ onComplete, onDismiss }: { onComplete: 
                     </div>
 
                     <div>
-                      <label className="block text-sm font-semibold text-[var(--t2)] mb-2" htmlFor="ownership-type">Ownership Type</label>
-                      <select id="ownership-type"
+                      <label className="block text-sm font-semibold text-[var(--t2)] mb-2" htmlFor="ownership-type">
+                        Ownership Type
+                      </label>
+                      <select
+                        id="ownership-type"
                         value={schoolDetails.ownership}
                         onChange={(e) =>
                           setSchoolDetails({
@@ -1426,49 +1407,9 @@ export default function OnboardingFlow({ onComplete, onDismiss }: { onComplete: 
                       </div>
                     </details>
 
-                    <Select
-                      label="District"
-                      options={[{ value: "", label: "Select district" }, ...getDistrictOptions()]}
-                      value={schoolDetails.district}
-                      onChange={(e) =>
-                        setSchoolDetails({
-                          ...schoolDetails,
-                          district: e.target.value,
-                          subcounty: "",
-                          parish: "",
-                        })
-                      }
-                    />
-
-                    <Select
-                      label="Subcounty / Division"
-                      options={[
-                        { value: "", label: "Select subcounty or division" },
-                        ...getSubcountyOptions(schoolDetails.district),
-                      ]}
-                      value={schoolDetails.subcounty}
-                      onChange={(e) =>
-                        setSchoolDetails({
-                          ...schoolDetails,
-                          subcounty: e.target.value,
-                          parish: "",
-                        })
-                      }
-                    />
-
-                    <Select
-                      label="Parish / Ward"
-                      options={[
-                        { value: "", label: "Select parish or ward (optional)" },
-                        ...getParishOptions(schoolDetails.district, schoolDetails.subcounty),
-                      ]}
-                      value={schoolDetails.parish}
-                      onChange={(e) =>
-                        setSchoolDetails({
-                          ...schoolDetails,
-                          parish: e.target.value,
-                        })
-                      }
+                    <LocationFields
+                      value={schoolDetails}
+                      onChange={(patch) => setSchoolDetails((prev) => ({ ...prev, ...patch }))}
                     />
 
                     <div>
@@ -1581,7 +1522,8 @@ export default function OnboardingFlow({ onComplete, onDismiss }: { onComplete: 
                           />
                         ))}
                         <div className="relative">
-                          <input aria-label="Primary colour"
+                          <input
+                            aria-label="Primary colour"
                             type="color"
                             value={branding.primary_color}
                             onChange={(e) => setBranding({ ...branding, primary_color: e.target.value })}
@@ -1612,7 +1554,8 @@ export default function OnboardingFlow({ onComplete, onDismiss }: { onComplete: 
                           />
                         ))}
                         <div className="relative">
-                          <input aria-label="Accent colour"
+                          <input
+                            aria-label="Accent colour"
                             type="color"
                             value={branding.accent_color}
                             onChange={(e) => setBranding({ ...branding, accent_color: e.target.value })}
@@ -1627,8 +1570,8 @@ export default function OnboardingFlow({ onComplete, onDismiss }: { onComplete: 
                   </div>
 
                   <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-container-low)] p-4 text-sm text-[var(--t2)] mb-6">
-                    We preload common Uganda district, division, and parish options so school leaders can finish setup
-                    quickly even on slow connections.
+                    Districts, sub-counties, parishes and villages come from the national list. Each district downloads
+                    only when you choose it.
                   </div>
 
                   <hr className="border-[var(--border)] mb-6" />
@@ -1786,8 +1729,11 @@ export default function OnboardingFlow({ onComplete, onDismiss }: { onComplete: 
                         <p className="text-sm font-semibold text-[var(--t2)] mb-2">{term.name}</p>
                         <div className="grid grid-cols-2 gap-2">
                           <div>
-                            <label className="text-xs text-[var(--t3)] mb-1 block" htmlFor="start-date">Start Date</label>
-                            <input id="start-date"
+                            <label className="text-xs text-[var(--t3)] mb-1 block" htmlFor="start-date">
+                              Start Date
+                            </label>
+                            <input
+                              id="start-date"
                               type="date"
                               value={term.start}
                               onChange={(e) => {
@@ -1799,8 +1745,11 @@ export default function OnboardingFlow({ onComplete, onDismiss }: { onComplete: 
                             />
                           </div>
                           <div>
-                            <label className="text-xs text-[var(--t3)] mb-1 block" htmlFor="end-date">End Date</label>
-                            <input id="end-date"
+                            <label className="text-xs text-[var(--t3)] mb-1 block" htmlFor="end-date">
+                              End Date
+                            </label>
+                            <input
+                              id="end-date"
                               type="date"
                               value={term.end}
                               onChange={(e) => {
@@ -1854,7 +1803,8 @@ export default function OnboardingFlow({ onComplete, onDismiss }: { onComplete: 
                             placeholder="UGX"
                           />
                         </div>
-                        <select aria-label="Fee category"
+                        <select
+                          aria-label="Fee category"
                           value={fee.category}
                           onChange={(e) => {
                             const newFees = [...fees];
@@ -1871,7 +1821,8 @@ export default function OnboardingFlow({ onComplete, onDismiss }: { onComplete: 
                           <option value="Other">Other</option>
                         </select>
                         <div className="grid grid-cols-2 gap-2">
-                          <select aria-label="Fee class"
+                          <select
+                            aria-label="Fee class"
                             value={fee.class_id}
                             onChange={(e) => {
                               const newFees = [...fees];
@@ -1888,7 +1839,8 @@ export default function OnboardingFlow({ onComplete, onDismiss }: { onComplete: 
                               </option>
                             ))}
                           </select>
-                          <select aria-label="Fee term"
+                          <select
+                            aria-label="Fee term"
                             value={fee.term}
                             onChange={(e) => {
                               const newFees = [...fees];
@@ -1955,8 +1907,11 @@ export default function OnboardingFlow({ onComplete, onDismiss }: { onComplete: 
 
                   <div className="mb-6 rounded-2xl border border-[var(--border)] bg-[var(--surface-container-low)] p-4 shadow-sm space-y-3">
                     <div>
-                      <label className="text-sm font-semibold text-[var(--t2)] mb-2 block" htmlFor="passing-mark">Passing Mark (%)</label>
-                      <input id="passing-mark"
+                      <label className="text-sm font-semibold text-[var(--t2)] mb-2 block" htmlFor="passing-mark">
+                        Passing Mark (%)
+                      </label>
+                      <input
+                        id="passing-mark"
                         type="number"
                         inputMode="numeric"
                         value={gradingPrefs.passing_mark}
@@ -2011,8 +1966,11 @@ export default function OnboardingFlow({ onComplete, onDismiss }: { onComplete: 
 
                   <div className="mb-6 rounded-2xl border border-[var(--border)] bg-[var(--surface-container-low)] p-4 shadow-sm space-y-3">
                     <div>
-                      <label className="text-xs font-semibold text-[var(--t2)] mb-1 block" htmlFor="report-header-text">Report Header Text</label>
-                      <input id="report-header-text"
+                      <label className="text-xs font-semibold text-[var(--t2)] mb-1 block" htmlFor="report-header-text">
+                        Report Header Text
+                      </label>
+                      <input
+                        id="report-header-text"
                         type="text"
                         value={reportBrand.header}
                         onChange={(e) => setReportBrand({ ...reportBrand, header: e.target.value })}
@@ -2021,8 +1979,11 @@ export default function OnboardingFlow({ onComplete, onDismiss }: { onComplete: 
                       />
                     </div>
                     <div>
-                      <label className="text-xs font-semibold text-[var(--t2)] mb-1 block" htmlFor="report-footer-text">Report Footer Text</label>
-                      <input id="report-footer-text"
+                      <label className="text-xs font-semibold text-[var(--t2)] mb-1 block" htmlFor="report-footer-text">
+                        Report Footer Text
+                      </label>
+                      <input
+                        id="report-footer-text"
                         type="text"
                         value={reportBrand.footer}
                         onChange={(e) => setReportBrand({ ...reportBrand, footer: e.target.value })}
@@ -2031,8 +1992,14 @@ export default function OnboardingFlow({ onComplete, onDismiss }: { onComplete: 
                       />
                     </div>
                     <div>
-                      <label className="text-xs font-semibold text-[var(--t2)] mb-1 block" htmlFor="receipt-footer-text">Receipt Footer Text</label>
-                      <input id="receipt-footer-text"
+                      <label
+                        className="text-xs font-semibold text-[var(--t2)] mb-1 block"
+                        htmlFor="receipt-footer-text"
+                      >
+                        Receipt Footer Text
+                      </label>
+                      <input
+                        id="receipt-footer-text"
                         type="text"
                         value={reportBrand.receipt_footer}
                         onChange={(e) => setReportBrand({ ...reportBrand, receipt_footer: e.target.value })}

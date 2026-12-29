@@ -103,7 +103,7 @@ test("S49: teacher registry has no registration action and finance deep links de
   await seedDemoSession(page, "teacher");
   await page.goto("/dashboard/students/");
   await expect(page.getByRole("heading", { name: "Student Hub", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Register Student", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add student", exact: true })).toHaveCount(0);
   await page.goto("/dashboard/fee-ledger/");
   await expect(page).toHaveURL(/\/dashboard\/no-access/);
 });

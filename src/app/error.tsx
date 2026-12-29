@@ -1,6 +1,6 @@
 "use client";
 
-import * as Sentry from "@sentry/nextjs";
+import { reportError } from "@/lib/report-error";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ErrorDetails } from "@/components/ErrorDetails";
@@ -12,7 +12,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
 
   useEffect(() => {
     logger.error("[App Error]", error);
-    Sentry.captureException(error);
+    reportError(error);
     // A boot failure caused by a stale service-worker cache cannot be fixed by
     // reset(): the module graph is already broken. Clear the worker + caches
     // once and reload instead of leaving the user on this screen forever.

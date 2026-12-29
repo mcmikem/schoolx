@@ -1,4 +1,5 @@
 "use client";
+import { isTermBreak } from "@/lib/term-break";
 import { readDraft, writeDraft, clearDraft } from "@/lib/draft-storage";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -197,6 +198,7 @@ export default function AttendancePage() {
   const [offlineCount, setOfflineCount] = useState(0);
   const [allMarked, setAllMarked] = useState(false);
   const [confirmMarkAll, setConfirmMarkAll] = useState(false);
+  const [confirmSave, setConfirmSave] = useState(false);
   const [absenteeAlertEnabled, setAbsenteeAlertEnabled] = useState(false);
   const [loadingAutomation, setLoadingAutomation] = useState(true);
   // One marking list, no List/Cards tabs and no Call-Out mode toggle: the
@@ -364,7 +366,10 @@ export default function AttendancePage() {
 
   // School-wide data for the "who has marked today" panel (not gated on a selected class)
   const { data: allStudents } = useOfflineStudents(school?.id ? school.id : undefined);
-  const { data: allAttendance } = useOfflineAttendance(school?.id ? school.id : undefined, date);
+  const { data: allAttendance, refetch: refetchDayAttendance } = useOfflineAttendance(
+    school?.id ? school.id : undefined,
+    date,
+  );
 
   useEffect(() => {
     if (!selectedClass || loading || !scrollToRegisterRef.current) return;
@@ -701,6 +706,8 @@ export default function AttendancePage() {
         }
         toast.success("Attendance saved");
         setSavedAt(Date.now());
+        // "Today's marking" counts from its own read.
+        void refetchDayAttendance?.();
         notifyDashboardStatsChanged(school?.id);
         await loadOfflineCount();
         const summaryCounts = countStatuses(Object.values(effective));
@@ -819,6 +826,12 @@ export default function AttendancePage() {
   // Unmarked pupils count (and save) as present — reflected here and in the
   // save gate below — but the row itself shows an honest "Unmarked" chip.
   const unmarkedCount = students.filter((s) => !(s.id in attendance)).length;
+  const onBreak = isTermBreak(termBreak, date);
+  // Never turn an unmarked register, or a holiday, into records without asking.
+  const requestSave = () => {
+    if (unmarkedCount > 0 || onBreak) setConfirmSave(true);
+    else void saveAttendance();
+  };
   const markedCount = students.length - unmarkedCount;
   const markedPct = students.length > 0 ? Math.round((markedCount / students.length) * 100) : 0;
   const effectivePresentCount = presentCount + unmarkedCount;
@@ -1208,7 +1221,11 @@ export default function AttendancePage() {
           )}
           <PageHeader
             title="Attendance Center"
-            subtitle={`Marking records for ${selectedClassName?.name || "Academic Classes"}`}
+            subtitle={
+              <span className="hidden sm:inline">
+                Marking records for {selectedClassName?.name || "Academic Classes"}
+              </span>
+            }
             actions={
               <div className="flex flex-col items-start sm:items-end gap-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -1227,13 +1244,13 @@ export default function AttendancePage() {
                     <VideoLessonButton lesson="attendance" />
                   </span>
                   <Button
-                    onClick={() => saveAttendance()}
+                    onClick={requestSave}
                     disabled={saving || !selectedClass || !hasAttendanceRecords}
                     loading={saving}
                     variant="primary"
                     size="sm"
                     icon={<MaterialIcon icon="save" />}
-                    className="hidden shadow-md shadow-navy/20 md:inline-flex"
+                    className="!hidden shadow-md shadow-navy/20 md:!inline-flex"
                   >
                     Save
                   </Button>
@@ -1338,16 +1355,19 @@ export default function AttendancePage() {
             <StaleDataNotice tables="students" />
           </div>
 
-          {/* For a headmaster this is the page: who has marked. */}
+          {/* For a headmaster this is the page: who has marked. On a phone it
+              follows the register, so the names come first. */}
           {todaysMarking.length > 0 && (
-            <TodaysMarkingPanel
-              classes={todaysMarking}
-              dateLabel={date}
-              onOpen={(classId) => {
-                scrollToRegisterRef.current = true;
-                setSelectedClass(classId);
-              }}
-            />
+            <div className="hidden sm:block">
+              <TodaysMarkingPanel
+                classes={todaysMarking}
+                dateLabel={date}
+                onOpen={(classId) => {
+                  scrollToRegisterRef.current = true;
+                  setSelectedClass(classId);
+                }}
+              />
+            </div>
           )}
 
           {canManageSmsAutomation && showSmsSettings && (
@@ -1396,7 +1416,7 @@ export default function AttendancePage() {
           )}
 
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-sm">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1.4fr)_200px] sm:items-end">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,1.4fr)_200px] sm:items-end">
               <div className="flex-1">
                 <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--t3)]">
                   Class
@@ -1562,26 +1582,24 @@ export default function AttendancePage() {
             )}
           </div>
 
-          {termBreak &&
-            date > (termBreak.lastTermEnd ?? "") &&
-            (!termBreak.nextTermStart || date < termBreak.nextTermStart) && (
-              <div
-                role="status"
-                className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
-              >
-                <MaterialIcon icon="event_busy" />
-                <span className="min-w-[14rem] flex-1">
-                  School is on break
-                  {termBreak.lastTermEnd ? ` (term ended ${formatBreakDate(termBreak.lastTermEnd)})` : ""}. Registers
-                  are for school days.
-                </span>
-                {termBreak.lastTermEnd && (
-                  <Button variant="secondary" size="sm" onClick={() => setDate(termBreak.lastTermEnd as string)}>
-                    Go to {formatBreakDate(termBreak.lastTermEnd)}
-                  </Button>
-                )}
-              </div>
-            )}
+          {onBreak && termBreak && (
+            <div
+              role="status"
+              className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+            >
+              <MaterialIcon icon="event_busy" />
+              <span className="min-w-[14rem] flex-1">
+                School is on break
+                {termBreak.lastTermEnd ? ` (term ended ${formatBreakDate(termBreak.lastTermEnd)})` : ""}.
+                <span className="hidden sm:inline"> Registers are for school days.</span>
+              </span>
+              {termBreak.lastTermEnd && (
+                <Button variant="secondary" size="sm" onClick={() => setDate(termBreak.lastTermEnd as string)}>
+                  Go to {formatBreakDate(termBreak.lastTermEnd)}
+                </Button>
+              )}
+            </div>
+          )}
           <div id="attendance-register" className="scroll-mt-24" />
           {!selectedClass ? (
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] py-5">
@@ -1685,7 +1703,7 @@ export default function AttendancePage() {
                 exceptions". Shown until the first mark so it does not
                 permanently cost vertical space on the register. */}
               {students.length > 0 && markedCount === 0 && (
-                <div className="border-l-2 border-[var(--primary)] py-1 pl-3 text-xs text-[var(--t3)]">
+                <div className="hidden border-l-2 border-[var(--primary)] py-1 pl-3 text-xs text-[var(--t3)] sm:block">
                   <p>
                     Choose Mark All Present to start with a present class, then mark exceptions as Absent, Late, or
                     Excused. Save when the register is complete.
@@ -2001,12 +2019,25 @@ export default function AttendancePage() {
                 </div>
               )}
 
+              {todaysMarking.length > 0 && (
+                <div className="sm:hidden">
+                  <TodaysMarkingPanel
+                    classes={todaysMarking}
+                    dateLabel={date}
+                    onOpen={(classId) => {
+                      scrollToRegisterRef.current = true;
+                      setSelectedClass(classId);
+                    }}
+                  />
+                </div>
+              )}
+
               <div
                 data-page-action-bar=""
                 className="mobile-sticky-action fixed bottom-[calc(84px+env(safe-area-inset-bottom,0px))] left-0 right-0 z-10 border-t border-outline-variant bg-surface/95 p-4 md:hidden"
               >
                 <Button
-                  onClick={() => saveAttendance()}
+                  onClick={requestSave}
                   disabled={saving}
                   loading={saving}
                   icon={<MaterialIcon icon="save" />}
@@ -2155,9 +2186,29 @@ export default function AttendancePage() {
               await saveAttendance(allPresent);
             }}
             title="Mark All Present"
-            message={`Mark all ${students.length} students as present and save?`}
+            message={`${onBreak ? "School is on break on this date. " : ""}Mark all ${students.length} students as present and save?`}
             confirmLabel="Mark All Present & Save"
             variant="info"
+          />
+          <ConfirmDialog
+            isOpen={confirmSave}
+            onClose={() => setConfirmSave(false)}
+            onConfirm={async () => {
+              setConfirmSave(false);
+              await saveAttendance();
+            }}
+            title={onBreak ? "School is on break" : `${unmarkedCount} not marked`}
+            message={[
+              onBreak ? `${formatBreakDate(date)} is not a school day.` : "",
+              unmarkedCount > 0
+                ? `${unmarkedCount} of ${students.length} pupils are not marked and will be saved as present.`
+                : "Save this register anyway?",
+            ]
+              .filter(Boolean)
+              .join(" ")}
+            confirmLabel={unmarkedCount > 0 ? "Save them as present" : "Save anyway"}
+            cancelLabel="Go back"
+            variant="warning"
           />
           <ConfirmDialog
             isOpen={confirmAbsentAlert}
