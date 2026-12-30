@@ -1,22 +1,22 @@
 "use client";
 
 import { memo, useState, useEffect } from "react";
+import { usePathname } from "next/navigation";
 import { safeLocalStorage } from "@/lib/safe-storage";
 import { APP_NAME } from "@/lib/app-name";
-
-interface BeforeInstallPromptEvent extends Event {
-  prompt(): Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
-}
+import { INSTALL_READY_EVENT, isAppleTouchDevice, type BeforeInstallPromptEvent } from "@/lib/install-prompt";
 
 export const PWAInstallPrompt = memo(function PWAInstallPrompt() {
+  const pathname = usePathname();
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showBanner, setShowBanner] = useState(false);
+  const [appleSteps, setAppleSteps] = useState(false);
 
   useEffect(() => {
     const isInstalled =
       window.matchMedia("(display-mode: standalone)").matches || (window.navigator as any).standalone === true;
-    if (isInstalled) return;
+    const isNativeApp = Boolean((window as any).Capacitor?.isNativePlatform?.());
+    if (isInstalled || isNativeApp) return;
 
     const dismissed = safeLocalStorage.getItem("pwa-install-dismissed");
     if (dismissed) {
@@ -25,14 +25,20 @@ export const PWAInstallPrompt = memo(function PWAInstallPrompt() {
       if (daysSince < 7) return;
     }
 
-    const handler = (e: Event) => {
-      e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
+    if (isAppleTouchDevice(navigator.userAgent, navigator.maxTouchPoints)) {
+      setAppleSteps(true);
       setShowBanner(true);
-    };
+      return;
+    }
 
-    window.addEventListener("beforeinstallprompt", handler);
-    return () => window.removeEventListener("beforeinstallprompt", handler);
+    const sync = () => {
+      const offer = window.__skoolmateInstall || null;
+      setDeferredPrompt(offer);
+      setShowBanner(Boolean(offer));
+    };
+    sync();
+    window.addEventListener(INSTALL_READY_EVENT, sync);
+    return () => window.removeEventListener(INSTALL_READY_EVENT, sync);
   }, []);
 
   const handleInstall = async () => {
@@ -43,6 +49,7 @@ export const PWAInstallPrompt = memo(function PWAInstallPrompt() {
       setShowBanner(false);
     }
     setDeferredPrompt(null);
+    window.__skoolmateInstall = null;
   };
 
   const handleDismiss = () => {
@@ -50,10 +57,13 @@ export const PWAInstallPrompt = memo(function PWAInstallPrompt() {
     safeLocalStorage.setItem("pwa-install-dismissed", Date.now().toString());
   };
 
-  if (!showBanner) return null;
+  if (!showBanner || pathname?.startsWith("/start")) return null;
+
+  // The dashboard has a bottom bar and the helper button to clear.
+  const position = pathname?.startsWith("/dashboard") ? "bottom-[160px] sm:bottom-24" : "bottom-4";
 
   return (
-    <div className="fixed bottom-[160px] left-4 right-4 z-[9940] sm:bottom-24 sm:left-auto sm:right-6 sm:max-w-sm">
+    <div className={`fixed ${position} left-4 right-4 z-[9940] print:hidden sm:left-auto sm:right-6 sm:max-w-sm`}>
       <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur shadow-[0_12px_40px_rgba(15,23,42,0.12)] p-4">
         <div className="flex items-start gap-3">
           <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-[var(--brand-green-soft)] text-[var(--brand-green)]">
@@ -62,20 +72,24 @@ export const PWAInstallPrompt = memo(function PWAInstallPrompt() {
           <div className="flex-1 min-w-0">
             <p className="text-sm font-semibold text-[var(--t1)]">Install {APP_NAME}</p>
             <p className="mt-0.5 text-xs text-[var(--t3)] leading-5">
-              Add to your home screen for quick access and offline support.
+              {appleSteps
+                ? "Tap the Share button, then Add to Home Screen."
+                : "Add to your home screen for quick access and offline support."}
             </p>
             <div className="mt-3 flex gap-2">
-              <button
-                onClick={handleInstall}
-                className="flex-1 rounded-xl bg-[var(--t1)] px-4 py-2 text-xs font-semibold text-[var(--surface)] hover:opacity-90 transition-colors"
-              >
-                Install
-              </button>
+              {!appleSteps && (
+                <button
+                  onClick={handleInstall}
+                  className="flex-1 rounded-xl bg-[var(--t1)] px-4 py-2 text-xs font-semibold text-[var(--surface)] hover:opacity-90 transition-colors"
+                >
+                  Install
+                </button>
+              )}
               <button
                 onClick={handleDismiss}
                 className="rounded-xl px-4 py-2 text-xs font-semibold text-[var(--t3)] hover:bg-[var(--surface-container)] transition-colors"
               >
-                Not now
+                {appleSteps ? "Got it" : "Not now"}
               </button>
             </div>
           </div>

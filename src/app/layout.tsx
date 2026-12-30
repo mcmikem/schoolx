@@ -10,6 +10,7 @@ import { AppUpdateNotification } from "@/components/app-update-notification";
 import DiagnosticsPanel from "@/components/DiagnosticsPanel";
 import { APP_NAME } from "@/lib/app-name";
 import { LEGACY_COMPAT_SCRIPT } from "@/lib/legacy-compat";
+import { INSTALL_CAPTURE_SCRIPT } from "@/lib/install-prompt";
 import DeferredChrome from "./deferred-chrome";
 import Providers from "./providers";
 
@@ -122,6 +123,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="preload" href="/fonts/dm-sans-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
         <link rel="icon" href="/icons/icon-512x512.png" type="image/png" />
+        <Script
+          id="install-capture"
+          strategy="beforeInteractive"
+          dangerouslySetInnerHTML={{ __html: INSTALL_CAPTURE_SCRIPT }}
+        />
         <Script
           id="legacy-compat"
           strategy="beforeInteractive"

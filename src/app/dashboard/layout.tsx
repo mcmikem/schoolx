@@ -26,10 +26,6 @@ const PostOnboardingSetup = dynamic(() => import("@/components/onboarding/PostOn
   loading: () => null,
 });
 const GoLiveGate = dynamic(() => import("@/components/GoLiveGate"), { ssr: false, loading: () => null });
-const PWAInstallPrompt = dynamic(() => import("@/components/PWAInstallPrompt").then((m) => m.PWAInstallPrompt), {
-  ssr: false,
-  loading: () => null,
-});
 
 import { motion } from "framer-motion";
 import { usePathname, useRouter } from "next/navigation";
@@ -605,7 +601,6 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
       {showDeferredChrome && (
         <>
           <OwlAssistant />
-          <PWAInstallPrompt />
         </>
       )}
     </ErrorBoundary>

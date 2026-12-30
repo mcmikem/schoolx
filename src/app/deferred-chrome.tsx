@@ -9,6 +9,9 @@ import dynamic from "next/dynamic";
 const Analytics = dynamic(() => import("@/components/Analytics").then((m) => m.Analytics), { ssr: false });
 const AppTracker = dynamic(() => import("@/components/AppTracker").then((m) => m.AppTracker), { ssr: false });
 const MobileInit = dynamic(() => import("./mobile-init"), { ssr: false });
+const PWAInstallPrompt = dynamic(() => import("@/components/PWAInstallPrompt").then((m) => m.PWAInstallPrompt), {
+  ssr: false,
+});
 
 export default function DeferredChrome() {
   return (
@@ -20,6 +23,7 @@ export default function DeferredChrome() {
         <Analytics />
       </Suspense>
       <MobileInit />
+      <PWAInstallPrompt />
     </>
   );
 }

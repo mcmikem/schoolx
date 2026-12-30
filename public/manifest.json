@@ -2,6 +2,7 @@
   "name": "SkoolMate OS - School Management",
   "short_name": "SkoolMate OS",
   "description": "Your Digital School Partner - Complete school management for Ugandan schools",
+  "id": "/start/",
   "start_url": "/start/",
   "display": "standalone",
   "background_color": "#0b1c39",
