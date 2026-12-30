@@ -76,3 +76,29 @@ describe("lower secondary summary report", () => {
     expect(html).not.toContain("Elementary");
   });
 });
+
+describe("project work on the S1–S4 card", () => {
+  const input = {
+    school: { name: "Test School", phone: "", email: "", logoUrl: "" },
+    term: 1,
+    year: "2027",
+    student: { name: "P", admissionNo: "1", className: "S3", photoUrl: "", status: "", result: "" },
+    classTeacher: { name: "A", comment: "", signatureUrl: "" },
+    headTeacher: { name: "B", comment: "", signatureUrl: "" },
+    termEnds: null,
+    nextTermBegins: null,
+    qrSvg: "",
+  };
+
+  it("adds a column only when a project score exists, without changing the total", () => {
+    const without = buildSecondarySummaryMarkup({ ...input, subjects: [subject("English", 3, 3, 100)] });
+    const withProject = buildSecondarySummaryMarkup({
+      ...input,
+      subjects: [{ ...subject("English", 3, 3, 100), project: 73 }],
+    });
+    expect(without).not.toContain("PROJECT");
+    expect(withProject).toContain("PROJECT<br>(%)");
+    expect(withProject).toContain('<td class="n">73</td>');
+    expect(withProject).toContain('<td class="n">100</td>');
+  });
+});

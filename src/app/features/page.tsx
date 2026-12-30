@@ -52,7 +52,7 @@ const featureGroups = [
     features: [
       "CA, mid-term & end-of-term exam entry",
       "Automated grade calculation",
-      "NCDC-compliant report cards",
+      "Report cards for nursery, primary and S1–S4",
       "UNEB candidate lists",
       "Headcount sheets and board reports",
     ],
@@ -155,6 +155,12 @@ export default function FeaturesPage() {
                 SkoolMate OS brings together student management, academics, fees, communication, and planning — so your
                 school runs from one place instead of ten.
               </p>
+              <Link
+                href="/features/report-cards"
+                className="mt-4 inline-flex min-h-11 items-center font-semibold text-[var(--brand-ink)] underline"
+              >
+                See sample report cards
+              </Link>
             </div>
           </FadeIn>
         </section>

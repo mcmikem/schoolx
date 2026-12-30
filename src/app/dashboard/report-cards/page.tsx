@@ -1035,6 +1035,7 @@ export default function ReportCardsPage() {
         return {
           ...calculation,
           grade,
+          subjectId: subject.id,
           name: subject.name,
           score: calculation.totalMark ?? 0,
           gradeColor:
@@ -1996,12 +1997,16 @@ export default function ReportCardsPage() {
     ctx: {
       byStudent: Map<string, { present: number; total: number }>;
       nextTermBegins: string | null;
+      termEnds?: string | null;
       requirements?: string[];
     },
   ): Promise<string> => {
-    if (selectedClassStage === "nursery") {
+    // P1–P3 in competency format: ratings and observations, no marks or positions.
+    const lowerPrimaryRatings = reportFormat === "competency" && /^\s*P\.?\s*[1-3](?!\d)/i.test(report.className);
+    if (selectedClassStage === "nursery" || lowerPrimaryRatings) {
       const att = ctx.byStudent.get(report.studentId);
       return generateNurseryReportBody({
+        title: lowerPrimaryRatings ? "LOWER PRIMARY PROGRESS REPORT" : undefined,
         school: {
           name: school?.name || "SCHOOL NAME",
           address: (school as any)?.address || "",
@@ -2085,10 +2090,14 @@ export default function ReportCardsPage() {
     );
     const att = ctx.byStudent.get(report.studentId);
     return generateUgandaPrimaryBody({
+      title: selectedClassStage === "secondary" ? "STUDENT'S PROGRESS REPORT" : undefined,
       school: {
         name: school?.name || "SCHOOL NAME",
         address: (school as any)?.address || "",
-        phone: (school as any)?.phone || school?.email || "",
+        phone: (school as any)?.phone || "",
+        email: school?.email || "",
+        classTeacherName: report.classTeacherName || classTeacherNameFor(selectedClass),
+        headTeacherName: (school as any)?.principal_name || "",
         motto: (school as any)?.school_motto || (school as any)?.motto || "",
         logoUrl: school?.logo_url || "",
         primaryColor: school?.primary_color || "",
@@ -2122,6 +2131,8 @@ export default function ReportCardsPage() {
       feeBalance: printedFeeBalance(report.studentId, report.feeBalance),
       nextTermBegins: ctx.nextTermBegins,
       requirements: ctx.requirements,
+      termEnds: ctx.termEnds,
+      classSize: filteredStudents.length,
     });
   };
 
@@ -2164,6 +2175,9 @@ export default function ReportCardsPage() {
         phone: school?.phone || "",
         email: school?.email || "",
         logoUrl: school?.logo_url || "",
+        address: (school as any)?.address || "",
+        motto: (school as any)?.school_motto || (school as any)?.motto || "",
+        color: school?.primary_color || "",
       },
       term: currentTerm,
       year: academicYear,
@@ -2183,6 +2197,7 @@ export default function ReportCardsPage() {
           a1: details.u1Average ?? details.averageIdentifier ?? null,
           a2: details.u2Average ?? null,
           examPercent: details.eotScore ?? null,
+          project: details.projectScore ?? null,
           comment: subject.teacherRemark,
           teacher: subject.teacherInitials,
         };
@@ -2651,6 +2666,13 @@ export default function ReportCardsPage() {
       });
       setPrintProgress({ current: displayedReports.length, total: displayedReports.length });
       void printWhenReady(printWindow);
+      return;
+    }
+
+    // S1–S4 follow the new curriculum: never print them on the primary form.
+    if (isLowerSecondaryClass(selectedClassName)) {
+      printWindow.close();
+      toast.info("For S1–S4, choose the CBC/NCDC report format, then print.");
       return;
     }
 
@@ -3522,7 +3544,7 @@ export default function ReportCardsPage() {
                                     placeholder="HM comment..."
                                   />
                                 </div>
-                                {reportFormat !== "cbc" &&
+                                {(reportFormat !== "cbc" || isLowerSecondaryClass(report.className)) &&
                                   resolveReportRows(reportRows, (selectedClassObj as any)?.level).length === 0 && (
                                     <details className="rounded-xl border border-[var(--border)] px-3">
                                       <summary className="flex min-h-11 cursor-pointer items-center text-xs font-semibold text-[var(--primary)]">
@@ -3570,7 +3592,7 @@ export default function ReportCardsPage() {
                             </td>
                             <td className="col-span-2 md:px-6 md:py-4">
                               <div className="flex flex-wrap gap-1.5 md:justify-end">
-                                {reportFormat !== "cbc" && (
+                                {reportFormat !== "cbc" && !isLowerSecondaryClass(report.className) && (
                                   <button
                                     onClick={() => handlePrintUganda(report)}
                                     title="Print Uganda progress report"
