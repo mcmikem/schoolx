@@ -63,7 +63,9 @@ import {
   suggestCompetencyClassTeacherRemark,
   suggestCompetencyHeadTeacherRemark,
   suggestHeadTeacherRemark,
+  suggestSubjectRemark,
 } from "@/lib/report-remarks";
+import { followingTerm, nextTermRequirements, type ReportRequirement } from "@/lib/report-requirements";
 import { classicReportSubject, rankCompleteReports, summarizeClassicReport } from "@/lib/report-summary";
 import {
   REPORT_ROWS_KEY,
@@ -96,6 +98,7 @@ interface StudentReport {
   className: string;
   classTeacherName?: string;
   subjects: {
+    subjectId?: string;
     name: string;
     score: number;
     grade: string;
@@ -1624,6 +1627,51 @@ export default function ReportCardsPage() {
     void persistRemarks([{ studentId, field, value: comments[studentId]?.[field] ?? "" }]);
   };
 
+  /** A subject remark lives on the pupil's marks for that subject and term. */
+  const saveSubjectRemark = async (studentId: string, subjectId: string, value: string) => {
+    if (isDemo) {
+      toast.info("Demo mode: remarks are not saved to a school record.");
+      return;
+    }
+    if (!school?.id || !selectedClass) return;
+    try {
+      const { supabase: sb } = await import("@/lib/supabase");
+      const result = await withTimeout(
+        sb
+          .from("grades")
+          .update({ teacher_remark: value || null })
+          .eq("student_id", studentId)
+          .eq("subject_id", subjectId)
+          .eq("class_id", selectedClass)
+          .eq("term", currentTerm)
+          .eq("academic_year", academicYear)
+          .select("id"),
+        10000,
+        timeoutFallback(),
+      );
+      if (isTimeoutResult(result) || result.error || !result.data?.length) {
+        if (!isTimeoutResult(result) && result.error) logger.error("Failed to save subject remark:", result.error);
+        toast.error("The subject remark could not be saved.");
+        return;
+      }
+      setReports((prev) =>
+        prev.map((report) =>
+          report.studentId === studentId
+            ? {
+                ...report,
+                subjects: report.subjects.map((subject) =>
+                  subject.subjectId === subjectId ? { ...subject, teacherRemark: value } : subject,
+                ),
+              }
+            : report,
+        ),
+      );
+    } catch (err) {
+      logger.error("Failed to save subject remark:", err);
+      toast.error("The subject remark could not be saved.");
+    }
+  };
+
   const BEHAVIOUR_SKILLS = ["Discipline", "Cleanliness", "Responsibility", "Sports"];
 
   useEffect(() => {
@@ -1865,6 +1913,7 @@ export default function ReportCardsPage() {
     byStudent: Map<string, { present: number; total: number }>;
     nextTermBegins: string | null;
     termEnds?: string | null;
+    requirements?: string[];
   }> => {
     const empty = {
       byStudent: new Map<string, { present: number; total: number }>(),
@@ -1876,9 +1925,8 @@ export default function ReportCardsPage() {
       const termsRes = await withTimeout(
         sb
           .from("academic_terms")
-          .select("term_number,start_date,end_date")
+          .select("term_number,start_date,end_date,academic_year")
           .eq("school_id", school.id)
-          .eq("academic_year", academicYear)
           .then((r) => {
             if (r.error) throw r.error;
             return r.data ?? [];
@@ -1887,17 +1935,31 @@ export default function ReportCardsPage() {
         null,
       );
       if (!termsRes) return empty;
-      const current = (termsRes as { term_number: number; start_date: string; end_date: string }[]).find(
-        (t) => Number(t.term_number) === Number(currentTerm),
+      type TermRow = { term_number: number; start_date: string; end_date: string; academic_year: string };
+      const next = followingTerm(Number(currentTerm), String(academicYear));
+      const terms = termsRes as TermRow[];
+      const current = terms.find(
+        (t) => String(t.academic_year) === String(academicYear) && Number(t.term_number) === Number(currentTerm),
       );
-      const following = (termsRes as { term_number: number; start_date: string }[]).find(
-        (t) => Number(t.term_number) === Number(currentTerm) + 1,
+      const following = terms.find((t) => String(t.academic_year) === next.year && Number(t.term_number) === next.term);
+      const requirementRows = await withTimeout(
+        sb
+          .from("requirement_items")
+          .select("class_id,name,is_mandatory,is_monetary,amount,unit,term,academic_year")
+          .eq("school_id", school.id)
+          .is("deleted_at", null)
+          .order("display_order", { ascending: true })
+          .then((r) => (r.error ? [] : ((r.data ?? []) as ReportRequirement[]))),
+        8000,
+        [] as ReportRequirement[],
       );
+      const requirements = nextTermRequirements(requirementRows, classId, Number(currentTerm), String(academicYear));
       const nextTermBegins = following?.start_date
         ? new Date(`${following.start_date}T00:00:00`).toLocaleDateString("en-GB")
         : null;
       const termEnds = current?.end_date ? new Date(`${current.end_date}T00:00:00`).toLocaleDateString("en-GB") : null;
-      if (!current?.start_date || !current?.end_date) return { byStudent: empty.byStudent, nextTermBegins, termEnds };
+      if (!current?.start_date || !current?.end_date)
+        return { byStudent: empty.byStudent, nextTermBegins, termEnds, requirements };
       const attRes = await withTimeout(
         sb
           .from("attendance")
@@ -1913,7 +1975,7 @@ export default function ReportCardsPage() {
         12000,
         null,
       );
-      if (!attRes) return { byStudent: empty.byStudent, nextTermBegins, termEnds };
+      if (!attRes) return { byStudent: empty.byStudent, nextTermBegins, termEnds, requirements };
       const days = new Set(attRes.map((r) => r.date)).size;
       const byStudent = new Map<string, { present: number; total: number }>();
       for (const row of attRes) {
@@ -1922,7 +1984,7 @@ export default function ReportCardsPage() {
         entry.present += 1;
         byStudent.set(row.student_id, entry);
       }
-      return { byStudent, nextTermBegins, termEnds };
+      return { byStudent, nextTermBegins, termEnds, requirements };
     } catch (err) {
       logger.warn("Uganda report context unavailable, printing with blanks:", err);
       return { byStudent: new Map(), nextTermBegins: null };
@@ -1931,7 +1993,11 @@ export default function ReportCardsPage() {
 
   const buildUgandaBody = async (
     report: StudentReport,
-    ctx: { byStudent: Map<string, { present: number; total: number }>; nextTermBegins: string | null },
+    ctx: {
+      byStudent: Map<string, { present: number; total: number }>;
+      nextTermBegins: string | null;
+      requirements?: string[];
+    },
   ): Promise<string> => {
     if (selectedClassStage === "nursery") {
       const att = ctx.byStudent.get(report.studentId);
@@ -2006,7 +2072,8 @@ export default function ReportCardsPage() {
       avg: s.uganda?.avg ?? null,
       agg: s.uganda?.agg ?? null,
       grade: s.uganda?.grade ?? "—",
-      remarks: s.competencyNotes || "",
+      remarks: s.teacherRemark || s.competencyNotes || suggestSubjectRemark(s.uganda?.avg),
+      initials: s.teacherInitials || "",
     }));
     // With configured report rows the card's line order IS the school's
     // chosen order — the canonical subject re-sort would scatter grouped
@@ -2054,6 +2121,7 @@ export default function ReportCardsPage() {
       position: (school as any)?.show_position_in_report !== false && report.position > 0 ? report.position : null,
       feeBalance: printedFeeBalance(report.studentId, report.feeBalance),
       nextTermBegins: ctx.nextTermBegins,
+      requirements: ctx.requirements,
     });
   };
 
@@ -3454,6 +3522,43 @@ export default function ReportCardsPage() {
                                     placeholder="HM comment..."
                                   />
                                 </div>
+                                {reportFormat !== "cbc" &&
+                                  resolveReportRows(reportRows, (selectedClassObj as any)?.level).length === 0 && (
+                                    <details className="rounded-xl border border-[var(--border)] px-3">
+                                      <summary className="flex min-h-11 cursor-pointer items-center text-xs font-semibold text-[var(--primary)]">
+                                        Subject remarks
+                                      </summary>
+                                      <div className="space-y-2 pb-3">
+                                        {report.subjects.map((subject) => {
+                                          if (!subject.subjectId || subject.isMissing) return null;
+                                          const id = `subject-remark-${report.studentId}-${subject.subjectId}`;
+                                          return (
+                                            <div key={subject.subjectId}>
+                                              <label htmlFor={id} className="text-xs text-[var(--t3)]">
+                                                {subject.name}
+                                              </label>
+                                              <input
+                                                id={id}
+                                                type="text"
+                                                maxLength={60}
+                                                defaultValue={subject.teacherRemark || ""}
+                                                placeholder={
+                                                  subject.competencyNotes || suggestSubjectRemark(subject.uganda?.avg)
+                                                }
+                                                onBlur={(e) => {
+                                                  const value = e.target.value.trim();
+                                                  if (value !== (subject.teacherRemark || "")) {
+                                                    void saveSubjectRemark(report.studentId, subject.subjectId!, value);
+                                                  }
+                                                }}
+                                                className="min-h-11 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"
+                                              />
+                                            </div>
+                                          );
+                                        })}
+                                      </div>
+                                    </details>
+                                  )}
                                 <button
                                   onClick={() => handleSuggestComment(report)}
                                   type="button"

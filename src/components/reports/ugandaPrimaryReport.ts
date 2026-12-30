@@ -27,6 +27,8 @@ export interface UgandaPrintSubject {
   agg: number | null;
   grade: string;
   remarks: string;
+  /** Subject teacher's initials, e.g. "SN". */
+  initials?: string;
   competencyLevel?: string;
   competencyNotes?: string;
 }
@@ -87,6 +89,8 @@ export interface UgandaPrintInput {
   position?: number | null;
   feeBalance: number | null;
   nextTermBegins: string | null;
+  /** What the pupil must bring or pay next term, already worded. */
+  requirements?: string[];
 }
 
 const cell = (v: number | null): string => (v === null ? "—" : String(v));
@@ -102,9 +106,6 @@ const GRADING_LEGEND: string[] = [
   "55-59: C6",
   "45-49: P8",
 ];
-
-/** The four cells on the official form, in the order it prints them. */
-const DEFAULT_BEHAVIOUR_SKILLS = ["Discipline", "Cleanliness", "Responsibility", "Sports"];
 
 /**
  * A signature block.
@@ -153,7 +154,8 @@ export function ugandaDocumentShell(title: string, bodyHtml: string): string {
   }
   /* Screen preview only -- the paper already has @page margins. */
   @media screen { body{width:auto;max-width:190mm;padding:12px;} }
-  table{width:100%;border-collapse:collapse;margin:0;}
+  /* White cells keep the watermark from running behind marks. */
+  table{width:100%;border-collapse:collapse;margin:0;background:#fff;}
   th,td{border:1px solid #94a3b8;padding:7px 7px;vertical-align:middle;}
   th{font-size:10px;letter-spacing:.04em;}
   h2.section{font-size:11px;font-weight:bold;margin:12px 0 4px;letter-spacing:.08em;}
@@ -167,14 +169,14 @@ export function ugandaDocumentShell(title: string, bodyHtml: string): string {
 export function generateUgandaPrimaryBody(input: UgandaPrintInput): string {
   const { school, pupil, subjects, totals, comments, feeBalance, nextTermBegins } = input;
   const contact = [school.address, school.phone].filter(Boolean).join(" · ");
-  // Callers pass "DIV 2" / "DIV I"; prefixing again produced "DIV: DIV 2" and
-  // wrapped the cell. Only add the prefix when it is not already there.
   // Column count drives every colspan below, so it is derived once here.
   const showBot = input.showBot !== false;
   const selectedColumns = input.assessmentColumns == null ? null : new Set(input.assessmentColumns);
   const isSelected = (key: string) => selectedColumns === null || selectedColumns.has(key);
   const markKeys = [...(showBot ? ["bot"] : []), "mot", "eot"].filter(isSelected);
   const summaryKeys = ["avg", "agg", "grade", "remarks"].filter(isSelected);
+  // No initials anywhere means no column: an empty one reads as unsigned work.
+  if (subjects.some((subject) => subject.initials)) summaryKeys.push("initials");
   const leadColspan = summaryKeys.length > 0 ? 1 + markKeys.length : 1;
 
   const brand = brandPalette(school.primaryColor);
@@ -188,9 +190,11 @@ export function generateUgandaPrimaryBody(input: UgandaPrintInput): string {
     return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
   })();
 
-  const divisionCell = /^div\b/i.test(totals.division.trim())
-    ? escapeHtml(totals.division)
-    : `DIV: ${escapeHtml(totals.division)}`;
+  // Callers pass "Division I", "DIV 2" or "I"; print the word once, on one line.
+  const divisionValue = totals.division.trim().replace(/^div(ision)?\b\.?:?\s*/i, "");
+  const divisionCell = `<span style="white-space:nowrap;">${
+    /^([IVX]+|[1-9]|U)$/i.test(divisionValue) ? `DIV ${escapeHtml(divisionValue)}` : escapeHtml(divisionValue || "—")
+  }</span>`;
 
   const td = (content: string, extra = "", colspan?: number): string =>
     `<td${colspan ? ` colspan="${colspan}"` : ""} style="${extra}">${content}</td>`;
@@ -204,6 +208,7 @@ export function generateUgandaPrimaryBody(input: UgandaPrintInput): string {
           if (key === "avg") return td(cell(s.avg), "text-align:center;");
           if (key === "agg") return td(cell(s.agg), "text-align:center;font-weight:bold;");
           if (key === "grade") return td(escapeHtml(s.grade), "text-align:center;font-weight:bold;width:8%;");
+          if (key === "initials") return td(escapeHtml(s.initials ?? ""), "text-align:center;width:6%;");
           return td(escapeHtml(s.remarks), "text-align:left;");
         })
         .join("");
@@ -216,6 +221,7 @@ export function generateUgandaPrimaryBody(input: UgandaPrintInput): string {
     agg: "AGG",
     grade: "GRADE",
     remarks: "REMARKS / COMPETENCY",
+    initials: "TR",
   };
   const totalLabels = (summaryKeys.length > 0 ? summaryKeys : markKeys).map(
     (key) => markLabel[key] || summaryLabel[key],
@@ -252,36 +258,21 @@ export function generateUgandaPrimaryBody(input: UgandaPrintInput): string {
       .join("")}</tr>` +
     `<tr>${td("0-44: F9 (Fail) | X: Absent", "text-align:center;font-size:10px;font-weight:bold;", 4)}</tr>`;
 
-  // Show what was recorded, in the order the form uses. Nothing recorded is
-  // stated in words -- four empty boxes read as "this teacher did not fill
-  // this in" to a parent, which is exactly the impression to avoid.
-  const recorded = new Map((input.behaviour ?? []).map((entry) => [entry.skill.trim().toLowerCase(), entry.rating]));
-  const skills =
-    input.behaviour && input.behaviour.length > 0
-      ? input.behaviour.map((entry) => entry.skill)
-      : DEFAULT_BEHAVIOUR_SKILLS;
-  const anyRecorded = skills.some((skill) => recorded.has(skill.trim().toLowerCase()));
-
-  const behaviourBody = skills.length
-    ? Array.from({ length: Math.ceil(skills.length / 2) }, (_, row) => {
-        const pair = [skills[row * 2], skills[row * 2 + 1]].filter(Boolean);
-        return `<tr>${pair
-          .map(
-            (skill) =>
-              `${td(escapeHtml(skill), "text-align:left;font-size:10.5px;width:30%;")}${td(
-                recorded.get(skill.trim().toLowerCase()) != null
-                  ? String(recorded.get(skill.trim().toLowerCase()))
-                  : "",
-                "text-align:center;font-weight:bold;width:12%;",
-              )}`,
-          )
-          .join("")}</tr>`;
-      }).join("")
-    : "";
-
-  const behaviourFootnote = anyRecorded
-    ? ""
-    : `<p style="font-size:9px;color:#666;margin:3px 0 0;">Not recorded for this pupil this term.</p>`;
+  // Only recorded ratings are printed. With none, the whole section is left off
+  // rather than handing a parent a grid of empty boxes.
+  const rated = (input.behaviour ?? []).filter((entry) => entry.rating != null);
+  const behaviourBody = Array.from({ length: Math.ceil(rated.length / 2) }, (_, row) => {
+    const pair = rated.slice(row * 2, row * 2 + 2);
+    return `<tr>${pair
+      .map(
+        (entry) =>
+          `${td(escapeHtml(entry.skill), "text-align:left;font-size:10.5px;width:30%;")}${td(
+            String(entry.rating),
+            "text-align:center;font-weight:bold;width:12%;",
+          )}`,
+      )
+      .join("")}</tr>`;
+  }).join("");
 
   // No photo is common -- most schools never upload one. An empty dashed box
   // reads as a broken image, so fall back to the pupil's initials on the brand
@@ -300,8 +291,8 @@ export function generateUgandaPrimaryBody(input: UgandaPrintInput): string {
     `<div style="border-bottom:1px solid #cbd5e1;padding-bottom:2px;"><span style="color:#64748b;">${escapeHtml(label)}:</span> <span style="font-weight:bold;">${escapeHtml(value)}</span></div>`;
 
   const watermark = school.logoUrl
-    ? `<img src="${escapeHtml(school.logoUrl)}" alt="" aria-hidden="true" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:290px;height:290px;object-fit:contain;opacity:.05;">`
-    : `<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:30px;font-weight:bold;color:${brand.ink};opacity:.045;white-space:nowrap;letter-spacing:.04em;">${escapeHtml(school.name || "")}</div>`;
+    ? `<img src="${escapeHtml(school.logoUrl)}" alt="" aria-hidden="true" style="position:absolute;top:76%;left:50%;transform:translate(-50%,-50%);width:240px;height:240px;object-fit:contain;opacity:.05;">`
+    : `<div style="position:absolute;top:76%;left:50%;transform:translate(-50%,-50%);font-size:30px;font-weight:bold;color:${brand.ink};opacity:.045;white-space:nowrap;letter-spacing:.04em;">${escapeHtml(school.name || "")}</div>`;
 
   const heading = (label: string): string => `<h2 class="section" style="color:${brand.ink};">${label}</h2>`;
 
@@ -309,7 +300,7 @@ export function generateUgandaPrimaryBody(input: UgandaPrintInput): string {
   const results: Array<[string, string]> = [
     ["AVERAGE", totals.avgMean === null ? "—" : `${totals.avgMean}%`],
     ["AGGREGATE", cell(totals.aggSum)],
-    ["DIVISION", totals.division.trim().replace(/^div\b:?\s*/i, "") || "—"],
+    ["DIVISION", divisionValue || "—"],
   ];
   if (input.position) results.push(["POSITION IN CLASS", String(input.position)]);
   const resultStrip = `<div style="display:flex;justify-content:space-between;gap:10px;border-top:1.5px solid #0f172a;border-bottom:1.5px solid #0f172a;margin-top:10px;padding:6px 2px;">${results
@@ -363,7 +354,11 @@ export function generateUgandaPrimaryBody(input: UgandaPrintInput): string {
       ${identity("LIN", pupil.studentNumber)}
       ${identity("Gender", pupil.gender)}
       ${identity("Year", pupil.year)}
-      ${identity("Attendance", `${pupil.attendancePresent ?? "—"} / ${pupil.attendanceTotal ?? "—"}`)}
+      ${
+        pupil.attendancePresent !== null && pupil.attendanceTotal !== null
+          ? identity("Attendance", `${pupil.attendancePresent} / ${pupil.attendanceTotal}`)
+          : ""
+      }
     </div>
 
     ${resultStrip}
@@ -393,11 +388,14 @@ export function generateUgandaPrimaryBody(input: UgandaPrintInput): string {
         ${heading("GRADING SYSTEM")}
         <table>${legendHtml}</table>
       </div>
-      <div style="width:50%;">
+      ${
+        behaviourBody
+          ? `<div style="width:50%;">
         ${heading("BEHAVIOUR &amp; CO-CURRICULAR (1-5)")}
         <table><tbody>${behaviourBody}</tbody></table>
-        ${behaviourFootnote}
-      </div>
+      </div>`
+          : ""
+      }
     </div>
 
     ${remarkRow("Class Teacher's Remarks", comments.classTeacher, signatureCell(school.sigClassUrl, "Class Teacher", brand.ink, "Authorised signatory"))}
@@ -410,9 +408,14 @@ export function generateUgandaPrimaryBody(input: UgandaPrintInput): string {
     </div>
 
     <div style="display:flex;justify-content:space-between;gap:16px;margin-top:12px;font-size:12px;">
-      <div>Next Term Begins: <strong>${nextTermBegins ? escapeHtml(nextTermBegins) : "&nbsp;/&nbsp;/20&nbsp;&nbsp;&nbsp;"}</strong></div>
+      <div>${nextTermBegins ? `Next Term Begins: <strong>${escapeHtml(nextTermBegins)}</strong>` : ""}</div>
       <div>Fees Balance: <strong>${feeBalance === null ? "Not recorded" : feeBalance > 0 ? money(feeBalance) : "Cleared"}</strong></div>
     </div>
+    ${
+      input.requirements?.length
+        ? `<div style="page-break-inside:avoid;margin-top:8px;font-size:11px;"><span style="font-weight:bold;color:${brand.ink};">Requirements next term:</span> ${input.requirements.map(escapeHtml).join(" · ")}</div>`
+        : ""
+    }
     </div>
   </div>`;
 }

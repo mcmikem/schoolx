@@ -190,3 +190,17 @@ function listSubjects(names: string[]): string {
   if (unique.length === 1) return unique[0];
   return `${unique.slice(0, -1).join(", ")} and ${unique[unique.length - 1]}`;
 }
+
+/**
+ * The line printed against one subject when its teacher has written nothing.
+ * Short enough for the remarks column; blank when there is no mark to judge.
+ */
+export function suggestSubjectRemark(average: number | null | undefined): string {
+  if (average === null || average === undefined || Number.isNaN(average)) return "";
+  if (average >= 80) return "Excellent work";
+  if (average >= 70) return "Very good";
+  if (average >= 60) return "Good, keep it up";
+  if (average >= 50) return "Fair, aim higher";
+  if (average >= 40) return "Needs more effort";
+  return "Needs close support";
+}

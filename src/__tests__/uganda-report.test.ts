@@ -170,6 +170,7 @@ describe("generateUgandaPrimaryHTML", () => {
     ],
     totals: { midTotal: 70, endTotal: 80, avgMean: 75, aggSum: 2, division: "DIV I" },
     comments: { classTeacher: "Good progress", hm: "" },
+    behaviour: [{ skill: "Discipline", rating: 4 }],
     feeBalance: 45000,
     nextTermBegins: "08/02/2027",
   };
@@ -275,6 +276,42 @@ describe("generateUgandaPrimaryHTML", () => {
       expect(html).not.toContain(">BOT<");
       expect(html).not.toContain(">MOT<");
       expect(html).not.toContain(">EOT<");
+    });
+  });
+
+  describe("empty sections stay off the card", () => {
+    const bare = {
+      ...baseInput,
+      behaviour: [{ skill: "Discipline", rating: null }],
+      pupil: { ...baseInput.pupil, attendancePresent: null, attendanceTotal: null },
+      nextTermBegins: null,
+    };
+
+    it("leaves out behaviour, attendance, next term and initials when unrecorded", () => {
+      const html = generateUgandaPrimaryBody(bare);
+      for (const absent of ["BEHAVIOUR", "Attendance", "Next Term Begins", "Requirements next term", ">TR<"]) {
+        expect(html).not.toContain(absent);
+      }
+    });
+
+    it("prints initials and requirements when there are some", () => {
+      const html = generateUgandaPrimaryBody({
+        ...baseInput,
+        subjects: [{ ...baseInput.subjects[0], initials: "SN" }],
+        requirements: ["Ream of paper <1>"],
+      });
+      expect(html).toContain(">TR<");
+      expect(html).toContain(">SN<");
+      expect(html).toContain("Requirements next term");
+      expect(html).toContain("Ream of paper &lt;1&gt;");
+    });
+
+    it("says the division once", () => {
+      for (const division of ["Division I", "DIV I", "I"]) {
+        const html = generateUgandaPrimaryBody({ ...baseInput, totals: { ...baseInput.totals, division } });
+        expect(html).toContain(">DIV I</span>");
+        expect(html).not.toContain("DIV: ");
+      }
     });
   });
 });
