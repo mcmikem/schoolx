@@ -94,8 +94,8 @@ export interface PrintOptions {
 
 /** Height cap for one question's ruled lines, so it still fits on one A4 page. */
 const MAX_PRINT_LINES = 18;
-/** A full original page takes most of a sheet, leaving room for fewer lines. */
-const MAX_LINES_UNDER_PAGE = 10;
+/** Height shared by the figures of one question, for the same reason. */
+const FIGURE_HEIGHT_MM = 90;
 
 /**
  * The pupil's paper copy: body markup and CSS for an A4 print window.
@@ -118,11 +118,18 @@ export function renderPrintablePaper(paper: ExamPaper, options: PrintOptions = {
     .map(([label, value]) => `<span><strong>${label}:</strong> ${escapeHtml(String(value))}</span>`)
     .join("");
 
-  // Page number -> the question its full-page picture was printed under. A
-  // scanned page often holds several questions and is only worth printing once.
-  const printedPages = new Map<number, string>();
+  // PDF page number -> picture number. Full scanned pages go on their own
+  // sheets at the end: inside a question they either split it or shrink until
+  // unreadable.
+  const pictures = new Map<number, { picture: number; src: string }>();
   const questions = paper.questions
-    .map((q, index) => printQuestion(q, String(q.number ?? index + 1), printedPages))
+    .map((q, index) => printQuestion(q, String(q.number ?? index + 1), pictures))
+    .join("\n");
+  const sheets = [...pictures.values()]
+    .map(
+      ({ picture, src }) =>
+        `<figure class="sheet"><figcaption>Picture ${picture} (from the original paper)</figcaption><img src="${escapeHtml(src)}" alt="Picture ${picture}"></figure>`,
+    )
     .join("\n");
 
   const body = `<header class="paper-head">
@@ -133,31 +140,38 @@ export function renderPrintablePaper(paper: ExamPaper, options: PrintOptions = {
 </header>
 <main>
 ${questions}
+${sheets}
 </main>`;
 
   return { body, styles: PRINT_CSS };
 }
 
-function printQuestion(q: ExamQuestion, number: string, printedPages: Map<number, string>): string {
+function printQuestion(
+  q: ExamQuestion,
+  number: string,
+  pictures: Map<number, { picture: number; src: string }>,
+): string {
   const hasText = q.contentBlocks?.length || q.text || q.tables?.length;
   const marks = q.marks === null ? "" : `[${q.marks} mark${q.marks === 1 ? "" : "s"}]`;
 
-  const figures = q.diagrams
+  const crops = q.diagrams.filter((d) => d.imageDataUri && d.imageKind !== "page");
+  const height = Math.floor(FIGURE_HEIGHT_MM / Math.max(1, crops.length));
+  const figures = crops
     .map((d) => {
-      if (!d.imageDataUri) return "";
-      if (d.imageKind !== "page") {
-        const caption = d.label.replace(/\s+on page \d+$/i, "");
-        return `<figure class="figure"><img src="${escapeHtml(d.imageDataUri)}" alt="${escapeHtml(caption)}"><figcaption>${escapeHtml(caption)}</figcaption></figure>`;
-      }
-      const shownUnder = printedPages.get(d.page);
-      if (shownUnder !== undefined) {
-        return shownUnder === number
-          ? ""
-          : `<p class="see">See the picture of the original page under question ${escapeHtml(shownUnder)}.</p>`;
-      }
-      printedPages.set(d.page, number);
-      return `<figure class="figure figure--page"><img src="${escapeHtml(d.imageDataUri)}" alt="Page from the original paper"><figcaption>From the original paper</figcaption></figure>`;
+      const caption = d.label.replace(/\s+on page \d+$/i, "");
+      return `<figure class="figure"><img src="${escapeHtml(d.imageDataUri ?? "")}" alt="${escapeHtml(caption)}" style="max-height:${height}mm"><figcaption>${escapeHtml(caption)}</figcaption></figure>`;
     })
+    .join("");
+
+  const wanted = new Set<number>();
+  for (const d of q.diagrams) {
+    if (!d.imageDataUri || d.imageKind !== "page") continue;
+    const found = pictures.get(d.page) ?? { picture: pictures.size + 1, src: d.imageDataUri };
+    pictures.set(d.page, found);
+    wanted.add(found.picture);
+  }
+  const references = [...wanted]
+    .map((picture) => `<p class="see">Look at Picture ${picture} at the end of this paper.</p>`)
     .join("");
 
   const choices = q.choices.length
@@ -170,8 +184,9 @@ function printQuestion(q: ExamQuestion, number: string, printedPages: Map<number
   <div class="q__head"><strong>${escapeHtml(number)}.</strong><span>${marks}</span></div>
   ${hasText ? renderQuestionContent(q) : ""}
   ${figures}
+  ${references}
   ${choices}
-  ${printAnswerSpace(q, figures.includes("figure--page") ? MAX_LINES_UNDER_PAGE : MAX_PRINT_LINES)}
+  ${printAnswerSpace(q, Math.max(6, MAX_PRINT_LINES - 2 * crops.length))}
 </section>`;
 }
 
@@ -216,9 +231,10 @@ const PRINT_CSS = `
   .options { list-style: none; margin: 2mm 0; padding-left: 6mm; }
   .options li { padding: 0.8mm 0; }
   .figure { margin: 3mm 0; text-align: center; }
-  .figure img { max-width: 100%; max-height: 90mm; }
-  .figure--page img { max-height: 160mm; border: 0.75pt solid #000; }
+  .figure img { max-width: 100%; }
   .figure figcaption, .see { font-size: 9.5pt; font-style: italic; }
+  .sheet { margin: 0; text-align: center; break-before: page; page-break-before: always; }
+  .sheet img { max-width: 100%; max-height: 255mm; }
   .lines div { height: 8mm; border-bottom: 0.75pt solid #777; }
   .answer { display: flex; gap: 2mm; margin-top: 4mm; }
   .answer span { width: 50mm; border-bottom: 0.75pt solid #777; }

@@ -56,17 +56,26 @@ describe("renderPrintablePaper", () => {
     expect(body).not.toMatch(/<(input|textarea|script|details)\b/);
   });
 
-  it("prints a shared original page once and keeps questions whole", () => {
+  it("prints a shared original page once, on its own sheet at the end", () => {
     expect(body.split(PAGE)).toHaveLength(2);
-    expect(body).toContain("under question 3");
+    expect(body.indexOf(PAGE)).toBeGreaterThan(body.lastIndexOf('<section class="q">'));
+    expect(body.match(/Look at Picture 1 at the end/g)).toHaveLength(2);
+    expect(styles).toMatch(/\.sheet \{[^}]*break-before: page/);
     expect(styles).toMatch(/\.q \{[^}]*break-inside: avoid/);
   });
 
-  it("shortens the answer space under a full original page", () => {
-    const long = paper();
-    long.questions[2].marks = 20;
-    const printed = renderPrintablePaper(long).body.split('<section class="q">')[3];
-    expect(printed.match(/<div><\/div>/g)).toHaveLength(10);
+  it("gives up ruled lines to make room for figures", () => {
+    const illustrated = paper();
+    illustrated.questions[1].marks = 20;
+    illustrated.questions[1].diagrams = [1, 2].map((n) => ({
+      page: 1,
+      label: `figure ${n} on page 1`,
+      imageDataUri: PAGE,
+      imageKind: "crop" as const,
+    }));
+    const printed = renderPrintablePaper(illustrated).body.split('<section class="q">')[2];
+    expect(printed.match(/<div><\/div>/g)).toHaveLength(14);
+    expect(printed.match(/max-height:45mm/g)).toHaveLength(2);
   });
 
   it("gives each part of a task its own lines", () => {
