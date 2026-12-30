@@ -8,11 +8,13 @@ import Link from "next/link";
 import { APP_NAME } from "@/lib/app-name";
 
 export const metadata: Metadata = {
-  title: `Features — ${APP_NAME}`,
+  alternates: { canonical: "/features/" },
+  title: `School Fees, Report Cards & Attendance Software | ${APP_NAME}`,
   description:
     "Explore all SkoolMate OS features: student management, attendance, exams, fees, SMS, academic planning, and more — built for Ugandan schools.",
   openGraph: {
-    title: `Features — ${APP_NAME}`,
+    images: [{ url: "/og-image.png", width: 1200, height: 630 }],
+    title: `School Fees, Report Cards & Attendance Software | ${APP_NAME}`,
     description:
       "Student records, attendance, exams, fees, SMS, and planning — all in one platform built for Ugandan schools.",
   },

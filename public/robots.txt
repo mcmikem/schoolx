@@ -5,6 +5,5 @@ Disallow: /super-admin/
 Disallow: /setup/
 Disallow: /api/
 Disallow: /login/
-Disallow: /register/
 
 Sitemap: https://skoolmate.omuto.org/sitemap.xml

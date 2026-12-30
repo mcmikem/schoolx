@@ -7,10 +7,12 @@ import Link from "next/link";
 import { APP_NAME } from "@/lib/app-name";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/terms/" },
   title: `Terms of Service — ${APP_NAME}`,
   description:
     "Terms of Service for SkoolMate OS by Omuto Foundation. Learn about your rights and obligations when using our school management platform.",
   openGraph: {
+    images: [{ url: "/og-image.png", width: 1200, height: 630 }],
     title: `Terms of Service — ${APP_NAME}`,
     description: "Terms of Service for SkoolMate OS school management platform.",
   },

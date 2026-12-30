@@ -7,10 +7,12 @@ import Link from "next/link";
 import { APP_NAME } from "@/lib/app-name";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/case-studies/" },
   title: `Use Cases — ${APP_NAME}`,
   description:
     "Illustrative scenarios showing how Ugandan schools can use SkoolMate OS for attendance, fees, grading, and parent communication.",
   openGraph: {
+    images: [{ url: "/og-image.png", width: 1200, height: 630 }],
     title: `Use Cases — ${APP_NAME}`,
     description: "How schools can use SkoolMate OS.",
   },

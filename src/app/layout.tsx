@@ -78,6 +78,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               "@context": "https://schema.org",
               "@type": "Organization",
               name: "SkoolMate OS",
+              alternateName: ["SkoolMate", "SkoolMate Uganda"],
               url: "https://skoolmate.omuto.org",
               logo: "https://skoolmate.omuto.org/icons/icon-512x512.png",
               description:
@@ -87,7 +88,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 contactType: "customer support",
                 email: "support@skoolmate.omuto.org",
               },
-              sameAs: [],
+              areaServed: "UG",
+              sameAs: ["https://skoolmate.app"],
             }),
           }}
         />
@@ -218,7 +220,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <PushOptInPrompt />
           <DiagnosticsPanel />
         </Providers>
-        </body>
+      </body>
     </html>
   );
 }

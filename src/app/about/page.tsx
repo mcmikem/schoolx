@@ -8,10 +8,12 @@ import Link from "next/link";
 import { APP_NAME } from "@/lib/app-name";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/about/" },
   title: `About — ${APP_NAME}`,
   description:
     "SkoolMate OS was built from real experience in Ugandan schools. Learn the story behind the school operating system by Omuto Foundation.",
   openGraph: {
+    images: [{ url: "/og-image.png", width: 1200, height: 630 }],
     title: `About — ${APP_NAME}`,
     description:
       "Built from real experience in Ugandan schools. SkoolMate OS is the story of understanding what schools actually need.",

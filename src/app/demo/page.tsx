@@ -8,10 +8,12 @@ import Link from "next/link";
 import { APP_NAME } from "@/lib/app-name";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/demo/" },
   title: `Request a Demo — ${APP_NAME}`,
   description:
     "See SkoolMate OS in action. Book a free personalized demo for your school. We'll walk you through attendance, fees, grades, and more.",
   openGraph: {
+    images: [{ url: "/og-image.png", width: 1200, height: 630 }],
     title: `Request a Demo — ${APP_NAME}`,
     description: "See SkoolMate OS in action. Free personalized demo for your school.",
   },

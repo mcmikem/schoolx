@@ -8,10 +8,12 @@ import Link from "next/link";
 import { APP_NAME } from "@/lib/app-name";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/contact/" },
   title: `Contact — ${APP_NAME}`,
   description:
     "Get in touch with the SkoolMate OS team. Email, phone, WhatsApp, or send us a message. We respond within 24 hours.",
   openGraph: {
+    images: [{ url: "/og-image.png", width: 1200, height: 630 }],
     title: `Contact — ${APP_NAME}`,
     description: "Reach the SkoolMate OS team via email, phone, WhatsApp, or contact form. We're here to help.",
   },

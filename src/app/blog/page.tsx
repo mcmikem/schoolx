@@ -7,9 +7,11 @@ import Link from "next/link";
 import { APP_NAME } from "@/lib/app-name";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/blog/" },
   title: `Blog — ${APP_NAME}`,
   description: "Read about school management tips, education technology in Uganda, and updates from SkoolMate OS.",
   openGraph: {
+    images: [{ url: "/og-image.png", width: 1200, height: 630 }],
     title: `Blog — ${APP_NAME}`,
     description: "School management insights, EdTech in Uganda, and SkoolMate OS updates.",
   },

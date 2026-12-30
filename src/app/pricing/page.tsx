@@ -9,11 +9,13 @@ import { FAQItem } from "@/components/marketing/FAQItem";
 import { APP_NAME } from "@/lib/app-name";
 
 export const metadata: Metadata = {
-  title: `Pricing — ${APP_NAME}`,
+  alternates: { canonical: "/pricing/" },
+  title: `School Management System Prices in Uganda | ${APP_NAME}`,
   description:
     "Limited time — 30% off all plans. Simple, per-student pricing for SkoolMate OS. Start free for 30 days. Plans from UGX 1,400/student/term.",
   openGraph: {
-    title: `Pricing — ${APP_NAME}`,
+    images: [{ url: "/og-image.png", width: 1200, height: 630 }],
+    title: `School Management System Prices in Uganda | ${APP_NAME}`,
     description:
       "30% off — per-student pricing starting at UGX 1,400/term. Free trial available. No credit card required.",
   },

@@ -3,9 +3,10 @@ import HomePageClient from "@/components/marketing/HomePageClient";
 import { APP_NAME } from "@/lib/app-name";
 
 export const metadata: Metadata = {
-  title: `${APP_NAME} | School fees and report cards for Ugandan schools`,
+  alternates: { canonical: "/" },
+  title: `School Management System for Uganda | ${APP_NAME}`,
   description:
-    "See who has paid, print report cards and mark attendance from any phone. Built for Ugandan schools. 30 days free.",
+    "School management software for Ugandan primary and secondary schools: track fees, print report cards and mark attendance from any phone. 30 days free.",
 };
 
 export default function Page() {
