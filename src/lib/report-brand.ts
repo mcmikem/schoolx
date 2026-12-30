@@ -32,15 +32,17 @@ export function normalizeHexColor(value: string | null | undefined): string | nu
 }
 
 function toRgb(hex: string): [number, number, number] {
-  return [
-    parseInt(hex.slice(1, 3), 16),
-    parseInt(hex.slice(3, 5), 16),
-    parseInt(hex.slice(5, 7), 16),
-  ];
+  return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
 }
 
 function toHex(rgb: [number, number, number]): string {
-  return `#${rgb.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("")}`;
+  return `#${rgb
+    .map((v) =>
+      Math.max(0, Math.min(255, Math.round(v)))
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
 }
 
 /** WCAG relative luminance. */
@@ -87,4 +89,28 @@ export function brandPalette(value: string | null | undefined): BrandPalette {
     wash: toHex([wr + (255 - wr) * 0.86, wg + (255 - wg) * 0.86, wb + (255 - wb) * 0.86]),
     isBrand: ink !== hex,
   };
+}
+
+const escapeAttribute = (value: string) =>
+  value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/** The school badge, faint, behind the page. Its parent must be position:relative. */
+export function watermarkHtml(logoUrl: string | null | undefined): string {
+  return logoUrl
+    ? `<img src="${escapeAttribute(logoUrl)}" alt="" aria-hidden="true" style="position:absolute;top:58%;left:50%;transform:translate(-50%,-50%);width:90mm;height:90mm;object-fit:contain;opacity:.06;pointer-events:none;z-index:1;">`
+    : "";
+}
+
+/** A QR code with a caption saying what a reader should compare. */
+export function qrBlockHtml(qrSvg: string | null | undefined): string {
+  return qrSvg
+    ? `<div style="display:flex;align-items:center;gap:6px;margin-top:6px;break-inside:avoid;"><div style="width:18mm;height:18mm;flex:none;">${qrSvg}</div><div style="font-size:7px;color:#475569;">Scan and compare the name, class and average<br>with what is printed here.</div></div>`
+    : "";
+}
+
+/** The same code, small enough to sit on a card's last line without adding a page. */
+export function qrInlineHtml(qrSvg: string | null | undefined): string {
+  return qrSvg
+    ? `<span title="Scan to compare with this card" style="display:inline-block;width:13mm;height:13mm;flex:none;line-height:0;">${qrSvg.replace(/<svg /, '<svg style="width:100%;height:100%" ')}</span>`
+    : "";
 }

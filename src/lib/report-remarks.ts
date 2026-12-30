@@ -135,8 +135,12 @@ export function suggestHeadTeacherRemark(facts: RemarkFacts): string {
   }
 
   if (parts.length > 0 && typeof position === "number") {
-    if (position <= 10 && (average == null || average >= 50)) {
+    const near = position <= 10;
+    // Praise only agrees with "met the expectation" above, never with "not yet met".
+    if (near && (average == null || average >= 70)) {
       parts.push("Keep up the good work.");
+    } else if (near && average != null && average >= 60) {
+      parts.push("A little more effort will get there.");
     } else {
       parts.push("Continued effort at home will make a real difference.");
     }

@@ -252,7 +252,7 @@ export async function extractTextFromPdf(
   options: Pick<ExtractionResult, "progress"> & { pageRange?: PdfPageRange } = {},
 ): Promise<ExtractionResult> {
   const pdfjs = await import("pdfjs-dist");
-  pdfjs.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
+  pdfjs.GlobalWorkerOptions.workerSrc = `${PDFJS_WORKER}?v=${pdfjs.version}`;
 
   const doc = await pdfjs.getDocument({ data }).promise;
   const pages = doc.numPages;

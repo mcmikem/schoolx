@@ -1,3 +1,5 @@
+import { qrBlockHtml, watermarkHtml } from "@/lib/report-brand";
+
 export interface CBCLearningOutcome {
   description: string;
   u1Score: number | null;
@@ -61,8 +63,9 @@ export interface CBCReportData {
   };
   gradingScheme: string;
   identifierRanges: { level: number; label: string; descriptor: string; min: number; max: number }[];
-  classTeacher: { name: string; comment: string };
-  headTeacher: { name: string; comment: string };
+  classTeacher: { name: string; comment: string; signatureUrl?: string };
+  headTeacher: { name: string; comment: string; signatureUrl?: string };
+  qrSvg?: string;
   nextTermOpens: string;
   dateOfIssue: string;
 }
@@ -179,7 +182,9 @@ export function calculateCBCSubject(rows: CBCAssessmentRow[]) {
           : null;
       })
       .filter((value): value is number => value !== null);
-    return percentages.length ? Math.round((percentages.reduce((sum, value) => sum + value, 0) / percentages.length) * 10) / 10 : null;
+    return percentages.length
+      ? Math.round((percentages.reduce((sum, value) => sum + value, 0) / percentages.length) * 10) / 10
+      : null;
   };
   const projectScore = percentageAverage(rows.filter((row) => row.assessment_type === "project"));
   const continuousAssessmentScore = percentageAverage(
@@ -262,6 +267,10 @@ export function escapeHtml(s: string): string {
     .replace(/'/g, "&#039;");
 }
 
+function signatureLine(url: string | undefined): string {
+  return `<div class="cbc-signature">Signature: ${url ? `<img src="${escapeHtml(url)}" alt="Signature">` : "<span></span>"}</div>`;
+}
+
 export function generateCBCReportHTML(data: CBCReportData): string {
   const pc = data.school.primaryColor || "#002045";
 
@@ -273,9 +282,9 @@ export function generateCBCReportHTML(data: CBCReportData): string {
       <div class="cbc-header-center">
         <div class="cbc-school-name">${escapeHtml(data.school.name)}</div>
         <div class="cbc-school-info">${escapeHtml(data.school.address || "")}</div>
-        <div class="cbc-school-info">Tel: ${escapeHtml(data.school.phone)} / ${escapeHtml(data.school.email)}</div>
+        <div class="cbc-school-info">${escapeHtml([data.school.phone && `Tel: ${data.school.phone}`, data.school.email].filter(Boolean).join(" / "))}</div>
         <div class="cbc-school-meta">
-          EMIS No: ${escapeHtml(data.school.schoolCode)} &nbsp;|&nbsp; SchPay Code: ${escapeHtml(data.school.schoolCode)}
+          ${data.school.schoolCode ? `School code: ${escapeHtml(data.school.schoolCode)}` : ""}
           ${data.school.unebCenterNumber ? `&nbsp;|&nbsp; Center No: ${escapeHtml(data.school.unebCenterNumber)}` : ""}
         </div>
       </div>
@@ -324,9 +333,11 @@ export function generateCBCReportHTML(data: CBCReportData): string {
         </div>
         <div class="cbc-teacher-remark">${escapeHtml(subj.teacherRemark)}</div>
         ${outcomesHtml}
-        ${subj.projectScore != null || subj.continuousAssessmentScore != null
-          ? `<div class="cbc-evidence">Project: ${cbcMark(subj.projectScore ?? null)}% &nbsp; · &nbsp; Continuous assessment: ${cbcMark(subj.continuousAssessmentScore ?? null)}%</div>`
-          : ""}
+        ${
+          subj.projectScore != null || subj.continuousAssessmentScore != null
+            ? `<div class="cbc-evidence">Project: ${cbcMark(subj.projectScore ?? null)}% &nbsp; · &nbsp; Continuous assessment: ${cbcMark(subj.continuousAssessmentScore ?? null)}%</div>`
+            : ""
+        }
         <div class="cbc-mark-outof"><strong>Mark Out of 20:</strong> ${cbcMark(subj.formativeScore)}</div>
       </div>
     `;
@@ -448,11 +459,13 @@ export function generateCBCReportHTML(data: CBCReportData): string {
         <span class="cbc-comment-label">Class Teacher:</span>
         <span class="cbc-comment-name">${escapeHtml(data.classTeacher.name)}</span>
         <div class="cbc-comment-text">${escapeHtml(data.classTeacher.comment)}</div>
+        ${signatureLine(data.classTeacher.signatureUrl)}
       </div>
       <div class="cbc-comment-block">
         <span class="cbc-comment-label">Headteacher:</span>
         <span class="cbc-comment-name">${escapeHtml(data.headTeacher.name)}</span>
         <div class="cbc-comment-text">${escapeHtml(data.headTeacher.comment)}</div>
+        ${signatureLine(data.headTeacher.signatureUrl)}
       </div>
     </div>
   `;
@@ -465,7 +478,8 @@ export function generateCBCReportHTML(data: CBCReportData): string {
   `;
 
   const fullHtml = `
-    <div class="cbc-report-page">
+    <div class="cbc-report-page" style="position:relative;">
+      ${watermarkHtml(data.school.logoUrl)}
       ${headerHtml}
       ${examTitleHtml}
       ${studentInfoHtml}
@@ -477,6 +491,7 @@ export function generateCBCReportHTML(data: CBCReportData): string {
       <div class="cbc-comments-area">
         ${commentsHtml}
         ${footerHtml}
+        ${qrBlockHtml(data.qrSvg)}
       </div>
     </div>
   `;
@@ -543,6 +558,9 @@ export function generateCBCReportHTML(data: CBCReportData): string {
     .cbc-comment-label { font-size: 6pt; font-weight: bold; text-transform: uppercase; color: ${pc}; }
     .cbc-comment-name { font-size: 6.5pt; font-style: italic; }
     .cbc-comment-text { font-size: 6.5pt; margin-top: 1px; }
+    .cbc-signature { display: flex; align-items: flex-end; gap: 4px; margin-top: 3px; min-height: 24px; font-size: 6pt; color: #555; }
+    .cbc-signature img { max-height: 24px; max-width: 90px; object-fit: contain; }
+    .cbc-signature span { display: inline-block; width: 90px; border-bottom: 1px solid #94a3b8; }
 
     .cbc-footer { text-align: center; font-size: 7pt; font-weight: 600; color: ${pc}; margin-top: 4px; border-top: 1px solid #ccc; padding-top: 2px; }
     .cbc-motto { text-align: center; font-size: 6pt; font-style: italic; color: #888; margin-top: 1px; }
@@ -567,4 +585,18 @@ export function generateCBCReportHTML(data: CBCReportData): string {
     </body>
     </html>
   `;
+}
+
+/** One printable document from several pupils' cards, one A4 page each. */
+export function combineCBCReportHTML(documents: string[]): string {
+  if (documents.length <= 1) return documents[0] ?? "";
+  const body = /<body>([\s\S]*)<\/body>/;
+  const cards = documents.map((html) => html.match(body)?.[1] ?? "").join("");
+  return documents[0]
+    .replace(body, () => `<body>${cards}</body>`)
+    .replace(/<title>[\s\S]*?<\/title>/, `<title>Report Cards (${documents.length})</title>`)
+    .replace(
+      "</style>",
+      ".cbc-report-page { break-after: page; } .cbc-report-page:last-child { break-after: auto; }</style>",
+    );
 }

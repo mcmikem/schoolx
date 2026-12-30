@@ -1,5 +1,5 @@
 import { escapeHtml } from "@/lib/cbc-report";
-import { brandPalette } from "@/lib/report-brand";
+import { qrInlineHtml, watermarkHtml, brandPalette } from "@/lib/report-brand";
 
 /**
  * Printable Uganda Primary Pupil's Progress Report.
@@ -29,11 +29,17 @@ export interface UgandaPrintSubject {
   remarks: string;
   /** Subject teacher's initials, e.g. "SN". */
   initials?: string;
+  /** Marks by assessment, used when the school prints its own report layout. */
+  marks?: Partial<Record<string, number | null>>;
   competencyLevel?: string;
   competencyNotes?: string;
 }
 
 export interface UgandaPrintInput {
+  /** A school-defined report: these assessments, in this order, with these extras. */
+  template?: { marks: string[]; extras: string[] };
+  /** Ready-made <svg> QR code, or empty for none. */
+  qrSvg?: string;
   school: {
     name: string;
     address?: string | null;
@@ -233,10 +239,13 @@ export function generateUgandaPrimaryBody(input: UgandaPrintInput): string {
   const showBot = input.showBot !== false;
   const selectedColumns = input.assessmentColumns == null ? null : new Set(input.assessmentColumns);
   const isSelected = (key: string) => selectedColumns === null || selectedColumns.has(key);
-  const markKeys = [...(showBot ? ["bot"] : []), "mot", "eot"].filter(isSelected);
-  const summaryKeys = ["avg", "agg", "grade", "remarks"].filter(isSelected);
+  const template = input.template;
+  const shows = (extra: string) => !template || template.extras.includes(extra);
+  const markKeys = template ? template.marks : [...(showBot ? ["bot"] : []), "mot", "eot"].filter(isSelected);
+  const extraFor: Record<string, string> = { avg: "average", agg: "aggregate", grade: "grade", remarks: "remarks" };
+  const summaryKeys = ["avg", "agg", "grade", "remarks"].filter((key) => isSelected(key) && shows(extraFor[key]));
   // No initials anywhere means no column: an empty one reads as unsigned work.
-  if (subjects.some((subject) => subject.initials)) summaryKeys.push("initials");
+  if (shows("initials") && subjects.some((subject) => subject.initials)) summaryKeys.push("initials");
   const leadColspan = summaryKeys.length > 0 ? 1 + markKeys.length : 1;
 
   const brand = brandPalette(school.primaryColor);
@@ -261,8 +270,10 @@ export function generateUgandaPrimaryBody(input: UgandaPrintInput): string {
 
   const subjectRows = subjects
     .map((s, index) => {
-      const markValues: Record<string, number | null> = { bot: s.bot, mot: s.mot, eot: s.eot };
-      const markCells = markKeys.map((key) => td(cell(markValues[key]), "text-align:center;")).join("");
+      const markValues: Partial<Record<string, number | null>> = template
+        ? (s.marks ?? {})
+        : { bot: s.bot, mot: s.mot, eot: s.eot };
+      const markCells = markKeys.map((key) => td(cell(markValues[key] ?? null), "text-align:center;")).join("");
       const summaryCells = summaryKeys
         .map((key) => {
           if (key === "avg") return td(cell(s.avg), "text-align:center;");
@@ -276,7 +287,14 @@ export function generateUgandaPrimaryBody(input: UgandaPrintInput): string {
       return `<tr${stripe}>${td(escapeHtml(s.name), "text-align:left;width:24%;font-weight:bold;")}${markCells}${summaryCells}</tr>`;
     })
     .join("");
-  const markLabel: Record<string, string> = { bot: "BOT", mot: "MOT", eot: "EOT" };
+  const markLabel: Record<string, string> = {
+    bot: "BOT",
+    mot: "MOT",
+    eot: "EOT",
+    mid_term: "MOT",
+    holiday_package: "HPG",
+    ca: "CA",
+  };
   const summaryLabel: Record<string, string> = {
     avg: "AVG %",
     agg: "AGG",
@@ -299,6 +317,14 @@ export function generateUgandaPrimaryBody(input: UgandaPrintInput): string {
         .join("");
   const totalsCells = totalLabels
     .map((label) => {
+      if (template) {
+        const key = markKeys.find((mark) => markLabel[mark] === label);
+        if (key) {
+          const values = subjects.map((s) => s.marks?.[key]).filter((value): value is number => value != null);
+          const total = values.length ? values.reduce((sum, value) => sum + value, 0) : null;
+          return td(cell(total), "text-align:center;font-weight:bold;");
+        }
+      }
       if (label === "BOT") return td(cell(totals.midTotal), "text-align:center;font-weight:bold;");
       if (label === "MOT") return td(cell(motTotal), "text-align:center;font-weight:bold;");
       if (label === "EOT") return td(cell(totals.endTotal), "text-align:center;font-weight:bold;");
@@ -346,11 +372,11 @@ export function generateUgandaPrimaryBody(input: UgandaPrintInput): string {
     `<h2 class="section" style="color:${brand.ink};border-bottom:2px solid ${brand.ink};padding-bottom:2px;">${label}</h2>`;
 
   // The four things a parent looks for first, before any table.
-  const results: Array<[string, string]> = [
-    ["AVERAGE", totals.avgMean === null ? "—" : `${totals.avgMean}%`],
-    ["AGGREGATE", cell(totals.aggSum)],
-    ["DIVISION", divisionValue || "—"],
-  ];
+  const results: Array<[string, string]> = [];
+  if (shows("average")) results.push(["AVERAGE", totals.avgMean === null ? "—" : `${totals.avgMean}%`]);
+  if (shows("aggregate")) {
+    results.push(["AGGREGATE", cell(totals.aggSum)], ["DIVISION", divisionValue || "—"]);
+  }
   if (input.position) {
     results.push([
       "POSITION IN CLASS",
@@ -456,9 +482,10 @@ export function generateUgandaPrimaryBody(input: UgandaPrintInput): string {
         ? `<div style="page-break-inside:avoid;margin-top:6px;font-size:11px;"><span style="font-weight:bold;color:${brand.ink};">Requirements next term:</span> ${input.requirements.map(escapeHtml).join(" · ")}</div>`
         : ""
     }
-    <div style="display:flex;justify-content:space-between;margin-top:7px;padding-top:4px;border-top:4px solid ${brand.ink};font-size:8px;letter-spacing:.1em;color:#64748b;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:5px;padding-top:3px;border-top:4px solid ${brand.ink};font-size:8px;letter-spacing:.1em;color:#64748b;">
       <span>NOT VALID WITHOUT THE SCHOOL STAMP</span>
       <span>${stampDate ? `ISSUED ${escapeHtml(stampDate)}` : ""}</span>
+      ${qrInlineHtml(input.qrSvg)}
     </div>
     </div>
   </div>`;
@@ -515,7 +542,8 @@ export function generateNurseryReportBody(input: UgandaPrintInput): string {
   ].filter(Boolean);
 
   return `
-  <div class="nursery-report">
+  <div class="nursery-report" style="position:relative;">
+    ${watermarkHtml(school.logoUrl)}
     ${letterhead(input, brand.ink, brand.wash)}
     ${banner(input.title ? escapeHtml(input.title) : "NURSERY PROGRESS REPORT", brand.ink)}
     <div style="display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:2px 14px;font-size:11.5px;margin-top:9px;">
@@ -538,6 +566,6 @@ export function generateNurseryReportBody(input: UgandaPrintInput): string {
     ${remarkBlock("Head Teacher's Remarks", comments.hm, school.headTeacherName ?? "", school.sigHeadUrl, "Head Teacher", brand.ink, school.stampUrl)}
     ${footer.length ? `<div style="display:flex;justify-content:space-between;gap:12px;margin-top:11px;font-size:11.5px;background:${brand.wash};padding:6px 9px;">${footer.map((entry) => `<div>${entry}</div>`).join("")}</div>` : ""}
     ${input.requirements?.length ? `<div style="margin-top:6px;font-size:11px;"><strong style="color:${brand.ink};">Requirements next term:</strong> ${input.requirements.map(escapeHtml).join(" · ")}</div>` : ""}
-    <div style="margin-top:8px;border-top:4px solid ${brand.ink};padding-top:4px;font-size:8px;letter-spacing:.1em;color:#64748b;">NOT VALID WITHOUT THE SCHOOL STAMP</div>
+    <div style="margin-top:8px;border-top:4px solid ${brand.ink};padding-top:4px;font-size:8px;letter-spacing:.1em;color:#64748b;display:flex;justify-content:space-between;align-items:center;"><span>NOT VALID WITHOUT THE SCHOOL STAMP</span>${qrInlineHtml(input.qrSvg)}</div>
   </div>`;
 }

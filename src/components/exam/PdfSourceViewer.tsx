@@ -28,7 +28,7 @@ export default function PdfSourceViewer({
     const loadDocument = async () => {
       try {
         const pdfjs = await import("pdfjs-dist");
-        pdfjs.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
+        pdfjs.GlobalWorkerOptions.workerSrc = `${PDFJS_WORKER}?v=${pdfjs.version}`;
         if (!data && !url) throw new Error("No PDF source was provided");
         const task = data
           ? pdfjs.getDocument({ data: data.slice(0) })

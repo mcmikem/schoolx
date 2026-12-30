@@ -373,7 +373,8 @@ describe("renderPaperForm", () => {
 
   it("marks the long answer as needing a teacher", () => {
     expect(html).toContain("Needs a teacher");
-    expect(html).toContain("Marked automatically");
+    // No answer key was read from the paper, so nothing may claim to mark itself.
+    expect(html).not.toContain("Marked automatically");
   });
 
   it("embeds a marking key that excludes everything a machine must not judge", () => {
@@ -476,5 +477,23 @@ describe("OCR fragment boundaries", () => {
       },
       { label: "b", text: "Advise the family." },
     ]);
+  });
+});
+
+describe("layouts common on school papers", () => {
+  const paper = parsePaper(`
+1. Which of these is a prime number? (2 marks)
+(a) 21   (b) 27   (c) 29   (d) 33
+2. A farmer has 240 oranges and sells 3/4 of them.
+(a) How many are sold? (2 marks)
+(b) How many remain? (2 marks)
+`).paper!;
+
+  it("reads options printed on one line", () => {
+    expect(paper.questions[0].choices.map((choice) => choice.label)).toEqual(["a", "b", "c", "d"]);
+  });
+
+  it("adds up marks printed against each part", () => {
+    expect(paper.questions[1].marks).toBe(4);
   });
 });

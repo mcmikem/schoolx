@@ -173,6 +173,14 @@ describe("competency report remarks", () => {
     const remark = suggestCompetencyHeadTeacherRemark(facts);
     expect(remark).toContain("Amina");
     expect(remark).toContain("Creative Arts");
-    expect(suggestCompetencyHeadTeacherRemark({ pupilName: "Kato", learningAreas: [] })).toContain("more recorded observations");
+    expect(suggestCompetencyHeadTeacherRemark({ pupilName: "Kato", learningAreas: [] })).toContain(
+      "more recorded observations",
+    );
   });
+});
+
+it("does not praise a pupil the head teacher remark says has not met the expectation", () => {
+  const remark = suggestHeadTeacherRemark({ pupilName: "Sarah Test", average: 54, position: 1 });
+  expect(remark).toContain("has not yet met");
+  expect(remark).not.toContain("Keep up the good work");
 });

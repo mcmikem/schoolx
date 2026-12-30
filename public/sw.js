@@ -103,6 +103,22 @@ const APP_SHELL_ROUTES = [
   '/super-admin/',
 ];
 
+// A page saved before a deploy can name CSS and JS the server no longer has.
+// Shown while the network is merely slow, it arrives as unstyled text that does
+// not respond. Only a saved page whose own files are also saved is safe then.
+async function hasSavedAssets(response) {
+  try {
+    const html = await response.clone().text();
+    const assets = new Set(html.match(/\/_next\/static\/[^"'\\\s?)]+\.(?:css|js)/g) || []);
+    for (const asset of assets) {
+      if (!(await caches.match(asset, { ignoreSearch: true }))) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function isNavigationRequest(request) {
   return request.mode === 'navigate' || (request.destination === 'document');
 }
@@ -290,12 +306,14 @@ self.addEventListener('fetch', (event) => {
   if (url.hostname === location.hostname && url.pathname.startsWith('/_next/')) {
     event.respondWith(
       fetch(request)
-        .then((response) => {
+        .then(async (response) => {
           if (response.ok) {
             const clone = response.clone();
             caches.open(STATIC_CACHE).then((cache) => cache.put(request, clone)).catch(() => {});
+            return response;
           }
-          return response;
+          // A deploy removes the previous build's files; a saved copy beats a 404.
+          return (await caches.match(request)) || response;
         })
         .catch(async () => {
           const cached = await caches.match(request);
@@ -356,6 +374,7 @@ self.addEventListener('fetch', (event) => {
     // "Updating…". It is generous enough that a slow-but-working link still
     // gets the current HTML rather than yesterday's.
     const NAVIGATION_TIMEOUT_MS = 4000;
+    const NAVIGATION_SLOW_TIMEOUT_MS = 20000;
 
     event.respondWith(
       (async () => {
@@ -386,17 +405,27 @@ self.addEventListener('fetch', (event) => {
           navigationTimer = setTimeout(() => reject(new Error('navigation timeout')), NAVIGATION_TIMEOUT_MS);
         });
 
+        const networkPage = fetch(request).then((response) => {
+          if (response.ok) {
+            const clone = response.clone();
+            caches.open(PAGE_CACHE).then((cache) => cache.put(request, clone)).catch(() => {});
+          }
+          return response;
+        });
+        let slowTimer;
+
         try {
-          return await Promise.race([
-            fetch(request).then((response) => {
-              if (response.ok) {
-                const clone = response.clone();
-                caches.open(PAGE_CACHE).then((cache) => cache.put(request, clone)).catch(() => {});
-              }
-              return response;
-            }),
-            navigationTimeout,
-          ]);
+          try {
+            return await Promise.race([networkPage, navigationTimeout]);
+          } catch {
+            if (cachedPage && (await hasSavedAssets(cachedPage))) return cachedPage;
+            // Slow but connected, with nothing complete to show: give the
+            // current page longer instead of showing a broken older one.
+            const slowTimeout = new Promise((_, reject) => {
+              slowTimer = setTimeout(() => reject(new Error('navigation timeout')), NAVIGATION_SLOW_TIMEOUT_MS);
+            });
+            return await Promise.race([networkPage, slowTimeout]);
+          }
         } catch (err) {
           if (cachedPage) return cachedPage;
 
@@ -456,6 +485,7 @@ self.addEventListener('fetch', (event) => {
           );
         } finally {
           clearTimeout(navigationTimer);
+          clearTimeout(slowTimer);
         }
       })()
     );

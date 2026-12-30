@@ -81,6 +81,23 @@ function figureLabels(line: string, page: number): string[] {
 }
 
 /**
+ * "(a) 21   (b) 27   (c) 29" printed on one line is three options. Split only
+ * a run that starts at (a) and has at least three in order, so prose such as
+ * "parts (a) and (b)" is left alone.
+ */
+function splitInlineChoices(line: string): string[] {
+  if (!/^\s*\(a\)\s/i.test(line)) return [line];
+  const parts = line.split(/\s+(?=\([b-f]\)\s)/i);
+  const inOrder = parts.every((part, index) =>
+    part
+      .trim()
+      .toLowerCase()
+      .startsWith(`(${String.fromCharCode(97 + index)})`),
+  );
+  return parts.length >= 3 && inOrder ? parts : [line];
+}
+
+/**
  * Text printed inside a diagram arrives as a run of very short lines just
  * before its caption ("lamp", "Air", "Glass"). The crop already carries those
  * labels, so keeping them turns the question stem into a word salad. Only a
@@ -267,6 +284,7 @@ export function parsePaper(source: string, options: ParseOptions = {}): ParsedTe
   const lines = filteredPages.flatMap(({ pageText, index }) =>
     (options.ocr ? normaliseOcr(pageText) : pageText)
       .split("\n")
+      .flatMap(splitInlineChoices)
       .map((line) => ({ line, page: (options.page ?? 1) + index })),
   );
   const header = readHeader(text, options);
@@ -410,8 +428,14 @@ function buildQuestion(
   const seenFigureLabels = new Set<string>();
   const figureDebris = figureLabelDebris(bodyLines, labelsByLine);
 
-  const marksMatch = afterNumber.match(MARKS);
-  const marks = marksMatch ? Number(marksMatch[1] ?? marksMatch[2]) : null;
+  // A total printed beside the number wins; otherwise the parts' marks add up.
+  const printed = [...afterNumber.matchAll(new RegExp(MARKS.source, "gi"))].map((m) => Number(m[1] ?? m[2]));
+  const onFirstLine = block.lines[0].match(MARKS);
+  const marks = onFirstLine
+    ? Number(onFirstLine[1] ?? onFirstLine[2])
+    : printed.length
+      ? printed.reduce((sum, value) => sum + value, 0)
+      : null;
 
   const choices: Choice[] = [];
   const stemLines: string[] = [];

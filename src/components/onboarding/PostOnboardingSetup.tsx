@@ -10,6 +10,7 @@ import { logger } from "@/lib/logger";
 import { getErrorMessage } from "@/lib/validation";
 import { loadSchoolSetting, saveSchoolSetting } from "@/lib/school-settings";
 import Image from "next/image";
+import { schoolImageFormat } from "@/lib/school-image";
 import { withTimeout, timeoutFallback, storageTimeoutFallback } from "@/lib/hooks/utils";
 import { IMAGE_CACHE_CONTROL, withCacheBust } from "@/lib/student-photos";
 
@@ -336,7 +337,11 @@ export default function PostOnboardingSetup({ onComplete }: Props) {
           return;
         }
         ctx.drawImage(img, 0, 0, w, h);
-        canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Compression failed"))), "image/jpeg", quality);
+        canvas.toBlob(
+          (b) => (b ? resolve(b) : reject(new Error("Compression failed"))),
+          schoolImageFormat(file.type).type,
+          quality,
+        );
       };
       img.onerror = () => {
         URL.revokeObjectURL(url);
@@ -353,11 +358,15 @@ export default function PostOnboardingSetup({ onComplete }: Props) {
     if (!school?.id) return null;
     try {
       const compressed = await compressImage(file);
-      const filePath = `signature-${school.id}-${type}.jpg`;
+      const filePath = `signature-${school.id}-${type}.${schoolImageFormat(compressed.type).ext}`;
       let { error: uploadError } = await withTimeout(
         supabase.storage
           .from("school-logos")
-          .upload(filePath, compressed, { contentType: "image/jpeg", upsert: true, cacheControl: IMAGE_CACHE_CONTROL }),
+          .upload(filePath, compressed, {
+            contentType: compressed.type,
+            upsert: true,
+            cacheControl: IMAGE_CACHE_CONTROL,
+          }),
         30000,
         storageTimeoutFallback(),
       );
@@ -369,7 +378,7 @@ export default function PostOnboardingSetup({ onComplete }: Props) {
         });
         const retry = await withTimeout(
           supabase.storage.from("school-logos").upload(filePath, compressed, {
-            contentType: "image/jpeg",
+            contentType: compressed.type,
             upsert: true,
             cacheControl: IMAGE_CACHE_CONTROL,
           }),
@@ -836,7 +845,8 @@ export default function PostOnboardingSetup({ onComplete }: Props) {
                                     Number of Dormitories
                                   </label>
                                   <div className="flex items-center gap-3">
-                                    <input aria-label="Number of dormitories"
+                                    <input
+                                      aria-label="Number of dormitories"
                                       type="range"
                                       min={1}
                                       max={10}
@@ -880,7 +890,8 @@ export default function PostOnboardingSetup({ onComplete }: Props) {
                                         }
                                         className="flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1.5 text-xs text-[var(--t1)] outline-none focus:border-[var(--primary)]"
                                       />
-                                      <select aria-label="Dormitory type"
+                                      <select
+                                        aria-label="Dormitory type"
                                         value={dorm.type}
                                         onChange={(e) =>
                                           setDormConfig((prev) => {
@@ -944,7 +955,8 @@ export default function PostOnboardingSetup({ onComplete }: Props) {
                             {houseConfig.hasHouses && (
                               <>
                                 <div className="flex items-center gap-3">
-                                  <input aria-label="Number of houses"
+                                  <input
+                                    aria-label="Number of houses"
                                     type="range"
                                     min={1}
                                     max={8}
@@ -985,7 +997,8 @@ export default function PostOnboardingSetup({ onComplete }: Props) {
                                         }
                                         className="flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1.5 text-xs text-[var(--t1)] outline-none focus:border-[var(--primary)]"
                                       />
-                                      <input aria-label="House colour"
+                                      <input
+                                        aria-label="House colour"
                                         type="color"
                                         value={house.color}
                                         onChange={(e) =>

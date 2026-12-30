@@ -26,6 +26,7 @@ import {
   calculateCBCSubject,
   cbcIdentifierValue,
   generateCBCReportHTML,
+  combineCBCReportHTML,
   summarizeCBCSubjects,
 } from "@/lib/cbc-report";
 import { DEMO_GRADES, DEMO_SUBJECTS } from "@/lib/demo-data";
@@ -55,6 +56,16 @@ import {
   summaryBand,
 } from "@/lib/secondary-summary-report";
 import { QRCodeSVG } from "qrcode.react";
+import { qrBlockHtml, watermarkHtml } from "@/lib/report-brand";
+import {
+  REPORT_TEMPLATES_KEY,
+  TEMPLATE_MARKS,
+  parseReportTemplates,
+  templateBasis,
+  type ReportTemplate,
+} from "@/lib/report-templates";
+import { rowsForBasis, type GradeBasisType } from "@/lib/uganda-report";
+import ReportTemplatesCard from "@/components/reports/ReportTemplatesCard";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { searchReportList } from "@/lib/report-list";
@@ -127,6 +138,9 @@ interface StudentReport {
   aggregate?: number | null;
 }
 
+const NO_CBC_SCORES =
+  "No CBC activity scores for this term. For a marks report, set Report Format to Numerical (Marks).";
+
 function buildSecondaryProgressMarkup(
   report: StudentReport,
   options: {
@@ -154,6 +168,8 @@ function buildSecondaryProgressMarkup(
     classSize: number;
     classRemark: string;
     headRemark: string;
+    template: ReportTemplate | null;
+    qrSvg: string;
   },
 ): string {
   const esc = (value: unknown) =>
@@ -190,8 +206,11 @@ function buildSecondaryProgressMarkup(
     .filter(([, rating]) => rating != null)
     .map(([skill, rating]) => `<div class="conduct-item"><span>${esc(skill)}</span><strong>${rating}/5</strong></div>`)
     .join("");
+  const template = options.template;
   const conductHtml =
-    options.showConduct && (conductRows || !isUpperSecondaryClass(report.className))
+    options.showConduct &&
+    (!template || template.extras.includes("conduct")) &&
+    (conductRows || !isUpperSecondaryClass(report.className))
       ? `<section class="conduct-section"><h2>Behaviour &amp; Co-curricular</h2>${conductRows || `<p>Not recorded this term.</p>`}</section>`
       : "";
   const assessmentTypes = Array.from(
@@ -200,10 +219,22 @@ function buildSecondaryProgressMarkup(
     ),
   );
   const allColumnKeys = [...assessmentTypes, "grade", "descriptor", "teacherInitials"];
-  const visibleColumnKeys =
-    options.assessmentColumns == null
+  const visibleColumnKeys = template
+    ? [
+        ...template.marks,
+        ...(template.extras.includes("average") ? ["final_average"] : []),
+        ...(template.extras.includes("grade") ? ["grade", "descriptor"] : []),
+        ...(template.extras.includes("remarks") ? ["remarks"] : []),
+        ...(template.extras.includes("initials") ? ["teacherInitials"] : []),
+      ]
+    : options.assessmentColumns == null
       ? allColumnKeys
       : allColumnKeys.filter((key) => options.assessmentColumns?.includes(key));
+  // A comment a subject teacher typed must reach paper, whichever columns are on.
+  if (!template && report.subjects.some((subject) => subject.teacherRemark?.trim())) {
+    const before = visibleColumnKeys.indexOf("teacherInitials");
+    visibleColumnKeys.splice(before < 0 ? visibleColumnKeys.length : before, 0, "remarks");
+  }
   const showsFinalResult = visibleColumnKeys.includes("final_average") || visibleColumnKeys.includes("grade");
   const footerNotes = [
     ...(visibleColumnKeys.includes("holiday_package") ? ["HPG = Holiday Package."] : []),
@@ -224,7 +255,16 @@ function buildSecondaryProgressMarkup(
       (subject.uganda?.assessmentBreakdown || []).map((column) => [column.type, `${column.label} (%)`]),
     ),
   );
-  Object.assign(columnLabels, { grade: "Grade", descriptor: "Grade descriptor", teacherInitials: "TR" });
+  if (template) {
+    for (const mark of TEMPLATE_MARKS) columnLabels[mark.key] = `${mark.label} (%)`;
+    columnLabels.final_average = "Final (%)";
+  }
+  Object.assign(columnLabels, {
+    grade: "Grade",
+    descriptor: "Grade descriptor",
+    remarks: "Teacher comment",
+    teacherInitials: "TR",
+  });
   if (isUpperSecondaryClass(report.className)) {
     Object.assign(columnLabels, { mid_term: "Mock (%)", final_average: "Final (%)" });
   }
@@ -240,11 +280,16 @@ function buildSecondaryProgressMarkup(
                 ? subject.uganda?.gradeDescriptor || "—"
                 : key === "teacherInitials"
                   ? subject.teacherInitials || "—"
-                  : (values.find((item) => item.type === key)?.display ??
-                    values.find((item) => item.type === key)?.score ??
-                    "—");
+                  : key === "remarks"
+                    ? subject.teacherRemark || suggestSubjectRemark(subject.uganda?.avg) || "—"
+                    : (values.find((item) => item.type === key)?.display ??
+                      values.find((item) => item.type === key)?.score ??
+                      (key === "final_average"
+                        ? subject.uganda?.avg
+                        : subject.uganda?.marks?.[key as GradeBasisType]) ??
+                      "—");
           const emphasis = ["grade", "final_average"].includes(key) ? " emphasis" : "";
-          const numeric = !["descriptor", "teacherInitials"].includes(key) ? " numeric" : "";
+          const numeric = !["descriptor", "teacherInitials", "remarks"].includes(key) ? " numeric" : "";
           return `<td class="${numeric}${emphasis}">${esc(value).replace(/\n/g, "<br>")}</td>`;
         })
         .join("");
@@ -258,9 +303,9 @@ function buildSecondaryProgressMarkup(
         <div class="school-name">${esc(options.schoolName)}</div>
         ${options.motto ? `<div class="motto">“${esc(options.motto)}”</div>` : ""}
         ${options.showMinistryLine ? `<div class="ministry">MINISTRY OF EDUCATION AND SPORTS</div>` : ""}
-        <div class="school-details">${options.schoolCode ? `SCH. ID: ${esc(options.schoolCode)} · ` : ""}${options.phone ? `TEL: ${esc(options.phone)}` : ""}${options.phone && options.email ? " · " : ""}${options.email ? esc(options.email) : ""}</div>
+        <div class="school-details">${esc([options.schoolCode && `SCH. ID: ${options.schoolCode}`, options.phone && `TEL: ${options.phone}`, options.email].filter(Boolean).join(" · "))}</div>
         ${options.address ? `<div class="school-details">${esc(options.address)}</div>` : ""}
-        <h1>TERM ${romanTerm} PROGRESSIVE REPORT</h1>
+        <h1>TERM ${romanTerm} ${template ? esc(template.name.toUpperCase()) : "PROGRESSIVE REPORT"}</h1>
       </div>
       <div class="header-photo">${options.photoUrl ? `<img class="student-photo" src="${esc(options.photoUrl)}" alt="${esc(report.name)}">` : ""}</div>
     </header>
@@ -272,24 +317,31 @@ function buildSecondaryProgressMarkup(
       <div><small>Class</small><strong>${esc(report.className)}</strong></div>
       <div><small>Gender</small><strong>${report.gender === "M" ? "Male" : report.gender === "F" ? "Female" : esc(report.gender)}</strong></div>
       <div><small>LIN / AMIS No.</small><strong>${esc(report.pleIndexNumber || "—")}</strong></div>
-      <div class="student-position"><small>Position</small><strong>${report.position > 0 ? `Class: ${report.position} out of ${options.classSize}` : "Class position: —"}</strong></div>
+      <div class="student-position"${template && !template.extras.includes("position") ? ` style="display:none"` : ""}><small>Position</small><strong>${report.position > 0 ? `Class: ${report.position} out of ${options.classSize}` : "Class position: —"}</strong></div>
     </section>
-    <table class="grades-table"><thead><tr>
-      <th>Subject</th>${visibleColumnKeys.map((key) => `<th>${esc(columnLabels[key] || key)}</th>`).join("")}
+    <table class="grades-table${template ? " custom" : ""}"><thead><tr>
+      <th>Subject</th>${visibleColumnKeys
+        .map(
+          (key) =>
+            `<th${template && ["descriptor", "remarks"].includes(key) ? ` style="width:21%"` : ""}>${esc(columnLabels[key] || key)}</th>`,
+        )
+        .join("")}
     </tr></thead><tbody>${subjectRows}</tbody></table>
-    ${showsFinalResult ? `<div class="points-row"><strong>POINTS</strong><strong>${report.secondaryPoints ?? "—"} POINTS</strong></div>` : ""}
+    ${showsFinalResult && (!template || template.extras.includes("aggregate")) ? `<div class="points-row"><strong>POINTS</strong><strong>${report.secondaryPoints ?? "—"} POINTS</strong></div>` : ""}
     <section class="remark"><strong>Class teacher’s remarks${options.classTeacherName ? ` · ${esc(options.classTeacherName)}` : ""}</strong><p>${esc(classRemark)}</p></section>
     <section class="remark"><strong>Headteacher’s remarks</strong><p>${esc(headRemark)}</p></section>
     ${conductHtml}
     <section class="report-bottom">
       <div class="fees-balance"><strong>Fees balance:</strong> ${esc(feeBalance)}</div>
       <div class="signature-row">
-        <div class="signature">${options.classTeacherSignatureUrl ? `<img src="${esc(options.classTeacherSignatureUrl)}" alt="School-authorized class-teacher signatory">` : `<span class="signature-line"></span>`}<small>${options.classTeacherSignatureUrl ? "School-authorized signatory" : "Class teacher"}</small><strong>${options.classTeacherName ? `Assigned: ${esc(options.classTeacherName)}` : ""}</strong></div>
+        <div class="signature">${options.classTeacherSignatureUrl ? `<img src="${esc(options.classTeacherSignatureUrl)}" alt="Class teacher signature">` : `<span class="signature-line"></span>`}<small>Class teacher</small><strong>${esc(options.classTeacherName)}</strong></div>
         <div class="signature">${options.headTeacherSignatureUrl ? `<img src="${esc(options.headTeacherSignatureUrl)}" alt="Headteacher signature">` : `<span class="signature-line"></span>`}<small>Headteacher</small><strong>${esc(options.headTeacherName || "Headteacher")}</strong></div>
       </div>
     </section>
     <div class="stamp-note">NOT VALID WITHOUT THE SCHOOL STAMP</div>
     ${footerNotes.length ? `<footer>${footerNotes.map((note) => esc(note)).join("<br>")}</footer>` : ""}
+    ${qrBlockHtml(options.qrSvg)}
+    ${watermarkHtml(options.logoUrl)}
   </article>`;
 }
 
@@ -298,7 +350,8 @@ const SECONDARY_PROGRESS_STYLES = (schoolColor: string) => `
   *{box-sizing:border-box}
   html{print-color-adjust:exact;-webkit-print-color-adjust:exact}
   body{font:10px Arial,sans-serif;color:#1f2937;margin:0;width:194mm}
-  .secondary-progress-report{--school-color:${schoolColor};width:194mm;margin:0 auto;padding:0;break-after:page}
+  .grades-table.custom th{width:auto}.grades-table.custom th:first-child{width:20%}
+  .secondary-progress-report{position:relative;--school-color:${schoolColor};width:194mm;margin:0 auto;padding:0;break-after:page}
   .secondary-progress-report:last-child{break-after:auto}
   .report-header{display:grid;grid-template-columns:62px minmax(0,1fr) 62px;align-items:start;gap:8px;min-height:78px;border:1px solid #cbd5e1;padding:7px 8px;text-align:center}
   .header-logo,.header-photo{display:flex;justify-content:center;align-items:flex-start;min-height:58px}
@@ -644,6 +697,11 @@ export default function ReportCardsPage() {
   // The school's term-grade recipe (which assessments count and their weights)
   // and report-row grouping (subjects taught separately, graded as one line).
   const [gradeBasis, setGradeBasis] = useState<TermGradeBasis | null>(null);
+  // The school's own report layouts; "" prints the standard card.
+  const [reportTemplates, setReportTemplates] = useState<ReportTemplate[]>([]);
+  const [templateId, setTemplateId] = useState("");
+  const activeTemplate =
+    reportFormat === "numerical" ? (reportTemplates.find((item) => item.id === templateId) ?? null) : null;
   const [reportRows, setReportRows] = useState<ReportRowsConfig | null>(null);
   useEffect(() => {
     let cancelled = false;
@@ -672,6 +730,7 @@ export default function ReportCardsPage() {
       setShowBot(resolveUseBot(settings));
       setGradeBasis(parseTermGradeBasis(settings[TERM_GRADE_BASIS_KEY]));
       setReportRows(parseReportRows(settings[REPORT_ROWS_KEY]));
+      setReportTemplates(parseReportTemplates(settings[REPORT_TEMPLATES_KEY]));
     });
     return () => {
       cancelled = true;
@@ -867,7 +926,8 @@ export default function ReportCardsPage() {
     const secondaryProgressive =
       upperSecondary ||
       (detectLevelFromClass(className) === "secondary" &&
-        ((classHasHolidayPackage && classHasMidterm) ||
+        (Boolean(activeTemplate) ||
+          (classHasHolidayPackage && classHasMidterm) ||
           Boolean(gradeBasis?.types.some((type) => type === "holiday_package" || type === "mid_term"))));
     const competencyOnly = reportFormat === "competency";
     const classTeacherName = classTeacherNameFor(classId);
@@ -879,7 +939,13 @@ export default function ReportCardsPage() {
         const { rows: markRows, papers } = upperSecondary
           ? collapsePaperRows(data.rows)
           : { rows: data.rows, papers: {} as Partial<Record<string, string>> };
-        const result = classicReportSubject(markRows, gradeBasis, { progressive: upperSecondary });
+        const basis = activeTemplate ? templateBasis(activeTemplate, gradeBasis) : gradeBasis;
+        const level = detectLevelFromClass(className);
+        const result = classicReportSubject(
+          activeTemplate ? rowsForBasis(markRows, activeTemplate.marks) : markRows,
+          basis,
+          { progressive: upperSecondary ? true : level === "primary" ? false : activeTemplate ? true : undefined },
+        );
         result.uganda.assessmentBreakdown?.forEach((column) => {
           if (papers[column.type]) column.display = papers[column.type];
         });
@@ -1135,7 +1201,9 @@ export default function ReportCardsPage() {
     classId: string,
     gradesFromCache = false,
   ): Promise<{ savedCount: number; failedNames: string[]; queued: boolean }> => {
-    if (isDemo) return { savedCount: 0, failedNames: [], queued: false };
+    // A school layout is a view of some of the marks. It must not replace the
+    // saved official card that parents and records rely on.
+    if (isDemo || activeTemplate) return { savedCount: 0, failedNames: [], queued: false };
     const persistableReports = reportList.filter((report) => report.isComplete !== false);
     const incompleteNames = reportList.filter((report) => report.isComplete === false).map((report) => report.name);
     const configurationCapturedAt = new Date().toISOString();
@@ -2076,6 +2144,7 @@ export default function ReportCardsPage() {
           : [],
         feeBalance: printedFeeBalance(report.studentId, report.feeBalance),
         nextTermBegins: ctx.nextTermBegins,
+        qrSvg: reportQrSvg(report),
       });
     }
     const studentComment = comments[report.studentId] || { classTeacher: "", hm: "" };
@@ -2105,6 +2174,7 @@ export default function ReportCardsPage() {
       grade: s.uganda?.grade ?? "—",
       remarks: s.teacherRemark || s.competencyNotes || suggestSubjectRemark(s.uganda?.avg),
       initials: s.teacherInitials || "",
+      marks: s.uganda?.marks,
     }));
     // With configured report rows the card's line order IS the school's
     // chosen order — the canonical subject re-sort would scatter grouped
@@ -2116,7 +2186,11 @@ export default function ReportCardsPage() {
     );
     const att = ctx.byStudent.get(report.studentId);
     return generateUgandaPrimaryBody({
-      title: selectedClassStage === "secondary" ? "STUDENT'S PROGRESS REPORT" : undefined,
+      title:
+        activeTemplate?.name.toUpperCase() ??
+        (selectedClassStage === "secondary" ? "STUDENT'S PROGRESS REPORT" : undefined),
+      template: activeTemplate ?? undefined,
+      qrSvg: reportQrSvg(report),
       school: {
         name: school?.name || "SCHOOL NAME",
         address: (school as any)?.address || "",
@@ -2147,13 +2221,21 @@ export default function ReportCardsPage() {
           ? totals
           : { ...totals, aggSum: report.aggregate ?? null, division: report.division },
       comments: { classTeacher: classTeacherComment, hm: headTeacherComment },
-      behaviour: BEHAVIOUR_SKILLS.map((skill) => ({
-        skill,
-        rating: behaviour[report.studentId]?.[skill] ?? null,
-      })),
+      behaviour:
+        activeTemplate && !activeTemplate.extras.includes("conduct")
+          ? []
+          : BEHAVIOUR_SKILLS.map((skill) => ({
+              skill,
+              rating: behaviour[report.studentId]?.[skill] ?? null,
+            })),
       showBot,
       // Schools that do not rank pupils switch this off.
-      position: (school as any)?.show_position_in_report !== false && report.position > 0 ? report.position : null,
+      position:
+        (school as any)?.show_position_in_report !== false &&
+        (!activeTemplate || activeTemplate.extras.includes("position")) &&
+        report.position > 0
+          ? report.position
+          : null,
       feeBalance: printedFeeBalance(report.studentId, report.feeBalance),
       nextTermBegins: ctx.nextTermBegins,
       requirements: ctx.requirements,
@@ -2243,12 +2325,7 @@ export default function ReportCardsPage() {
       },
       termEnds: ctx.termEnds ?? null,
       nextTermBegins: ctx.nextTermBegins,
-      qrSvg: renderToStaticMarkup(
-        createElement(QRCodeSVG, {
-          value: `${school?.name || ""} | ${report.studentNumber} | ${report.name} | Term ${currentTerm} ${academicYear}`,
-          size: 72,
-        }),
-      ),
+      qrSvg: reportQrSvg(report),
     });
   };
 
@@ -2266,6 +2343,22 @@ export default function ReportCardsPage() {
     });
     void printWhenReady(printWindow);
   };
+
+  /** A printed summary a reader can compare with the paper in their hand. */
+  const reportQrSvg = (report: StudentReport) =>
+    renderToStaticMarkup(
+      createElement(QRCodeSVG, {
+        value: [
+          school?.name || "",
+          `${report.name} ${report.studentNumber}`.trim(),
+          `${report.className}, Term ${currentTerm} ${academicYear}`,
+          report.maxMarks > 0 ? `Average ${report.average}%` : "",
+        ]
+          .filter(Boolean)
+          .join(" | "),
+        size: 72,
+      }),
+    );
 
   const progressivePrintOptions = (
     report: StudentReport,
@@ -2313,6 +2406,8 @@ export default function ReportCardsPage() {
       feeBalance: printedFeeBalance(report.studentId, report.feeBalance),
       gradingNote,
       assessmentColumns: progressiveVisibleColumns,
+      template: activeTemplate,
+      qrSvg: reportQrSvg(report),
     };
   };
 
@@ -2453,7 +2548,9 @@ export default function ReportCardsPage() {
     }
 
     const printCardStyles = `
-      body{font-family:Arial,sans-serif;padding:16px;max-width:950px;margin:0 auto;color:#1f2937}
+      body{font-family:Arial,sans-serif;padding:16px;max-width:950px;margin:0 auto;color:#1f2937;position:relative}
+      .signatures{display:flex;gap:24px;margin-top:10px}.signature{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-height:40px}
+      .signature img{max-height:34px;max-width:140px;object-fit:contain}.signature span{width:100%;border-bottom:1px solid #475569}.signature small{font-size:9px;text-transform:uppercase;color:#475569}
       .header{text-align:center;border:1px solid #cbd5e1;padding:12px 90px 10px;margin-bottom:10px;position:relative;min-height:94px}
       .logo{position:absolute;left:12px;top:12px;max-width:64px;max-height:58px;object-fit:contain}
       .student-photo{position:absolute;right:12px;top:8px;width:64px;height:76px;object-fit:cover;border:1px solid #cbd5e1;border-radius:4px}
@@ -2549,9 +2646,22 @@ export default function ReportCardsPage() {
       </div>
       ${isSecondaryProgressive ? `<div class="notes">HPG = Holiday Package. Midterm / Mock = the school's mid-term examination. Final mark uses the assessment basis configured for this school. Grade bands: A 85–100, B 75–84, C 65–74, D 50–64, E below 50.</div>` : ""}
       ${feeBlock}
+      <div class="signatures">
+        ${[
+          ["Class teacher", (school as any)?.signature_class_teacher_url],
+          ["Headteacher", (school as any)?.signature_headteacher_url],
+        ]
+          .map(
+            ([label, url]) =>
+              `<div class="signature">${url ? `<img src="${escapeHtml(url)}" alt="${label} signature">` : `<span></span>`}<small>${label}</small></div>`,
+          )
+          .join("")}
+      </div>
+      ${qrBlockHtml(reportQrSvg(report))}
       <div class="footer">
         <div>${escapeHtml(reportFooter || `Generated by ${APP_NAME}`)}</div>
       </div>
+      ${watermarkHtml(logoUrl)}
     `;
 
     // Was document.open() + body.innerHTML, which threw because Chrome leaves
@@ -2563,9 +2673,10 @@ export default function ReportCardsPage() {
     void printWhenReady(printWindow);
   };
 
-  const handlePrintCBCReport = (report: StudentReport) => {
+  const buildCBCHtml = (report: StudentReport): string | null => {
     const student = classStudents.find((s) => s.id === report.studentId);
-    if (!student) return;
+    // A card with no scores at all would be a blank sheet: print nothing for it.
+    if (!student || report.subjects.every((subject) => subject.isMissing)) return null;
     const classTeacherName = report.classTeacherName || classTeacherNameFor(selectedClass);
     const studentComment = comments[report.studentId] || { classTeacher: "", hm: "" };
     const classTeacherComment =
@@ -2574,7 +2685,9 @@ export default function ReportCardsPage() {
       suggestClassTeacherRemark(remarkFactsFor(report));
     const headTeacherComment =
       studentComment.hm.trim() || report.hmComment.trim() || suggestHeadTeacherRemark(remarkFactsFor(report));
-    const cbcSubjects: CBCSubjectEntry[] = report.subjects.map((subject) => {
+    // Only the subjects this pupil has marks in, not every subject the school teaches.
+    const assessed = report.subjects.filter((subject) => !subject.isMissing);
+    const cbcSubjects: CBCSubjectEntry[] = assessed.map((subject) => {
       const details = subject as typeof subject & Partial<CBCSubjectEntry>;
       return {
         name: subject.name,
@@ -2612,7 +2725,7 @@ export default function ReportCardsPage() {
         studentNumber: report.studentNumber,
         photoUrl: report.photoUrl || "",
         className: report.className,
-        formClass: "Form",
+        formClass: "Class",
         gender: report.gender,
       },
       term: currentTerm,
@@ -2644,14 +2757,30 @@ export default function ReportCardsPage() {
           max: 1.49,
         },
       ],
-      classTeacher: { name: classTeacherName || "Class Teacher", comment: classTeacherComment },
-      headTeacher: { name: (school as any)?.principal_name || "Headteacher", comment: headTeacherComment },
+      classTeacher: {
+        name: classTeacherName || "Class Teacher",
+        comment: classTeacherComment,
+        signatureUrl: (school as any)?.signature_class_teacher_url || "",
+      },
+      headTeacher: {
+        name: (school as any)?.principal_name || "Headteacher",
+        comment: headTeacherComment,
+        signatureUrl: (school as any)?.signature_headteacher_url || "",
+      },
+      qrSvg: reportQrSvg(report),
       nextTermOpens: "—",
       dateOfIssue: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }),
     };
 
-    const printHtml = generateCBCReportHTML(cbcData);
+    return generateCBCReportHTML(cbcData);
+  };
 
+  const handlePrintCBCReport = (report: StudentReport) => {
+    const printHtml = buildCBCHtml(report);
+    if (!printHtml) {
+      toast.info(NO_CBC_SCORES);
+      return;
+    }
     const printWindow = window.open("", "_blank");
     if (!printWindow) return;
     printWindow.document.open();
@@ -2670,7 +2799,17 @@ export default function ReportCardsPage() {
       return;
     }
     if (reportFormat === "cbc") {
-      toast.info("Print individual reports using the print button per student");
+      const documents = displayedReports.map(buildCBCHtml).filter((html): html is string => Boolean(html));
+      if (documents.length === 0) {
+        printWindow.close();
+        toast.info(NO_CBC_SCORES);
+        return;
+      }
+      printWindow.document.open();
+      printWindow.document.write(combineCBCReportHTML(documents));
+      printWindow.document.close();
+      setPrintProgress({ current: documents.length, total: displayedReports.length });
+      void printWhenReady(printWindow);
       return;
     }
 
@@ -2734,10 +2873,6 @@ export default function ReportCardsPage() {
 
   const handlePrintAll = async () => {
     if (displayedReports.length === 0 || printingAll) return;
-    if (reportFormat === "cbc" && !isLowerSecondaryClass(selectedClassName)) {
-      toast.info("Print individual reports using the print button per student");
-      return;
-    }
     // Open synchronously from the click so browsers do not treat the window as
     // a popup after the data and report-building awaits below.
     const printWindow = openPrintWindow();
@@ -2932,6 +3067,16 @@ export default function ReportCardsPage() {
             <AssessmentMaximumsCard />
             <div className="xl:col-span-2">
               <ReportRowsCard />
+            </div>
+            <div className="xl:col-span-2">
+              <ReportTemplatesCard
+                templates={reportTemplates}
+                onSaved={(next) => {
+                  setReportTemplates(next);
+                  setGenerated(false);
+                  setReports([]);
+                }}
+              />
             </div>
             <div className="xl:col-span-2 flex flex-wrap items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-container-low)] p-4">
               <MaterialIcon icon="print" className="text-primary" />
@@ -3189,6 +3334,42 @@ export default function ReportCardsPage() {
                   {filteredStudents.length} students
                 </div>
               </div>
+              {reportTemplates.length > 0 && reportFormat === "numerical" && (
+                <div>
+                  <label
+                    htmlFor="report-card-template"
+                    className="block text-sm font-medium mb-2 text-[var(--on-surface)]"
+                  >
+                    Report to print
+                  </label>
+                  <select
+                    id="report-card-template"
+                    disabled={generating || generatingAll}
+                    value={templateId}
+                    onChange={(event) => {
+                      setTemplateId(event.target.value);
+                      setGenerated(false);
+                      setReports([]);
+                      setComments({});
+                      setSearchQuery("");
+                    }}
+                    className="w-full px-4 py-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--on-surface)]"
+                  >
+                    <option value="">Standard report</option>
+                    {reportTemplates.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                      </option>
+                    ))}
+                  </select>
+                  {activeTemplate && (
+                    <p className="mt-2 text-xs leading-relaxed text-[var(--t3)]">
+                      The final mark counts only the assessments on this report. It prints, and does not replace the
+                      saved term card.
+                    </p>
+                  )}
+                </div>
+              )}
               <div>
                 <label htmlFor="report-card-format" className="block text-sm font-medium mb-2 text-[var(--on-surface)]">
                   Report Format

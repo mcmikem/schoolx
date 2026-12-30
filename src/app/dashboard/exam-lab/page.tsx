@@ -51,7 +51,13 @@ type SavedPaper = {
   exam_date: string;
   term: number;
   academic_year: string;
-  paper_model: ExamPaper & { assignment?: { published?: boolean; due_date?: string; source_path?: string } };
+  paper_model: ExamPaper & {
+    assignment?: {
+      published?: boolean;
+      due_date?: string;
+      source_path?: string;
+    };
+  };
 };
 
 export default function ExamLabPage() {
@@ -118,7 +124,10 @@ export default function ExamLabPage() {
       });
     } catch (e) {
       // A parser that throws should say so here rather than blanking the page.
-      return { paper: null, warnings: [`Parser threw: ${e instanceof Error ? e.message : String(e)}`] };
+      return {
+        paper: null,
+        warnings: [`Parser threw: ${e instanceof Error ? e.message : String(e)}`],
+      };
     }
   }, [text, ocr, extractedPages, extractedPageImages, extractedDiagramCrops]);
 
@@ -185,9 +194,10 @@ export default function ExamLabPage() {
       objectPath = sourcePath;
       if (sourceFile) {
         const upload = await withTimeout(
-          supabase.storage
-            .from("exam-papers")
-            .upload(sourcePath, sourceFile, { contentType: "application/pdf", upsert: false }),
+          supabase.storage.from("exam-papers").upload(sourcePath, sourceFile, {
+            contentType: "application/pdf",
+            upsert: false,
+          }),
           30000,
           {
             data: null,
@@ -202,9 +212,10 @@ export default function ExamLabPage() {
               allowedMimeTypes: ["application/pdf"],
             });
             if (create.error && !/already exists|duplicated/i.test(create.error.message)) throw create.error;
-            const retry = await supabase.storage
-              .from("exam-papers")
-              .upload(sourcePath, sourceFile, { contentType: "application/pdf", upsert: false });
+            const retry = await supabase.storage.from("exam-papers").upload(sourcePath, sourceFile, {
+              contentType: "application/pdf",
+              upsert: false,
+            });
             if (retry.error) throw retry.error;
           } else {
             throw upload.error;
@@ -214,7 +225,11 @@ export default function ExamLabPage() {
       const paperModel = {
         ...paper,
         title: practiceTitle.trim(),
-        assignment: { published: publish, due_date: dueDate, source_path: objectPath },
+        assignment: {
+          published: publish,
+          due_date: dueDate,
+          source_path: objectPath,
+        },
       };
       const saveQuery = selectedSavedId
         ? supabase
@@ -315,7 +330,14 @@ export default function ExamLabPage() {
   };
 
   return (
-    <div style={{ minHeight: "100vh", background: "var(--bg)", color: "var(--t1)", padding: 16 }}>
+    <div
+      style={{
+        minHeight: "100vh",
+        background: "var(--bg)",
+        color: "var(--t1)",
+        padding: 16,
+      }}
+    >
       <div style={{ maxWidth: 1180, margin: "0 auto" }}>
         <header style={{ marginBottom: 16 }}>
           <h1 style={{ fontSize: 20, fontWeight: 700, margin: "0 0 4px" }}>Exam Lab</h1>
@@ -343,26 +365,29 @@ export default function ExamLabPage() {
             >
               Review student submissions
             </Link>
-            <a
-              href="/student-portal/"
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{
-                display: "inline-flex",
-                minHeight: 40,
-                alignItems: "center",
-                padding: "0 12px",
-                border: "1px solid #005ce6",
-                borderRadius: 7,
-                color: "white",
-                background: "#005ce6",
-                fontSize: 13,
-                fontWeight: 700,
-                textDecoration: "none",
-              }}
-            >
-              Open student practice &rarr;
-            </a>
+            {/* Only a pupil can open the portal: for staff the link just bounces back. */}
+            {isDemo && (
+              <a
+                href="/student-portal/"
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  display: "inline-flex",
+                  minHeight: 40,
+                  alignItems: "center",
+                  padding: "0 12px",
+                  border: "1px solid #005ce6",
+                  borderRadius: 7,
+                  color: "white",
+                  background: "#005ce6",
+                  fontSize: 13,
+                  fontWeight: 700,
+                  textDecoration: "none",
+                }}
+              >
+                Open student practice &rarr;
+              </a>
+            )}
           </div>
         </header>
 
@@ -381,7 +406,14 @@ export default function ExamLabPage() {
             tables and formulas against it.
           </p>
           {savedPapers.length > 0 && (
-            <div style={{ marginBottom: 12, border: "1px solid var(--border)", borderRadius: 8, padding: 10 }}>
+            <div
+              style={{
+                marginBottom: 12,
+                border: "1px solid var(--border)",
+                borderRadius: 8,
+                padding: 10,
+              }}
+            >
               <p style={{ fontSize: 12, fontWeight: 700, margin: "0 0 6px" }}>
                 Saved papers — resume a draft or update a published paper
               </p>
@@ -399,7 +431,13 @@ export default function ExamLabPage() {
               </div>
             </div>
           )}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 10 }}>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))",
+              gap: 10,
+            }}
+          >
             <label style={{ fontSize: 12 }}>
               Paper title
               <input
@@ -442,7 +480,14 @@ export default function ExamLabPage() {
             </label>
           </div>
           <label
-            style={{ display: "flex", gap: 8, alignItems: "flex-start", marginTop: 12, fontSize: 12, lineHeight: 1.5 }}
+            style={{
+              display: "flex",
+              gap: 8,
+              alignItems: "flex-start",
+              marginTop: 12,
+              fontSize: 12,
+              lineHeight: 1.5,
+            }}
           >
             <input
               type="checkbox"
@@ -481,7 +526,12 @@ export default function ExamLabPage() {
               type="button"
               disabled={saving || (!sourceFile && !selectedSavedId) || !paper}
               onClick={() => savePaper(true)}
-              style={{ ...actionStyle, background: "#176b45", color: "white", borderColor: "#176b45" }}
+              style={{
+                ...actionStyle,
+                background: "#176b45",
+                color: "white",
+                borderColor: "#176b45",
+              }}
             >
               {saving ? "Saving…" : "Publish to students"}
             </button>
@@ -506,8 +556,23 @@ export default function ExamLabPage() {
         >
           {/* Input */}
           <section>
-            <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8, flexWrap: "wrap" }}>
-              <label style={{ fontSize: 12, display: "flex", gap: 6, alignItems: "center" }}>
+            <div
+              style={{
+                display: "flex",
+                gap: 8,
+                alignItems: "center",
+                marginBottom: 8,
+                flexWrap: "wrap",
+              }}
+            >
+              <label
+                style={{
+                  fontSize: 12,
+                  display: "flex",
+                  gap: 6,
+                  alignItems: "center",
+                }}
+              >
                 <input type="checkbox" checked={ocr} onChange={(e) => setOcr(e.target.checked)} />
                 Text came from a scan (OCR)
               </label>
@@ -571,6 +636,8 @@ export default function ExamLabPage() {
                   setExtractedDiagramCrops(null);
                   setScanPageCount(null);
                   setTeacherConfirmed(false);
+                  // Never leave another paper's (or the sample's) questions on screen.
+                  setText("");
                   setSourceFile(isPdf ? file : null);
                   setSourcePdfData(null);
                   setSourceUrl(isPdf ? URL.createObjectURL(file) : null);
@@ -636,7 +703,14 @@ export default function ExamLabPage() {
                 }}
                 style={{ fontSize: 12 }}
               />
-              <span style={{ fontSize: 11, color: "var(--t3)", display: "block", marginTop: 4 }}>
+              <span
+                style={{
+                  fontSize: 11,
+                  color: "var(--t3)",
+                  display: "block",
+                  marginTop: 4,
+                }}
+              >
                 .txt or .pdf. A scanned PDF is read by OCR in this browser — expect tens of seconds per page, not
                 instantly.
               </span>
@@ -657,7 +731,14 @@ export default function ExamLabPage() {
                     Enter the PDF page numbers with the exam questions. Read up to 10 pages at a time; the book pages
                     stay in their original positions.
                   </p>
-                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      gap: 8,
+                      flexWrap: "wrap",
+                      alignItems: "end",
+                    }}
+                  >
                     <label style={{ display: "grid", gap: 3, fontSize: 11 }}>
                       First page
                       <input
@@ -715,7 +796,13 @@ export default function ExamLabPage() {
                       Read selected pages
                     </button>
                   </div>
-                  <p style={{ margin: "6px 0 0", fontSize: 11, color: "var(--t3)" }}>
+                  <p
+                    style={{
+                      margin: "6px 0 0",
+                      fontSize: 11,
+                      color: "var(--t3)",
+                    }}
+                  >
                     For example, choose pages 35 to 40 if the exam starts on PDF page 35.
                   </p>
                 </div>
@@ -792,7 +879,14 @@ export default function ExamLabPage() {
               )}
 
               {audited.length > 0 && (
-                <ul style={{ margin: "10px 0 0", paddingLeft: 18, fontSize: 12, color: "var(--amber)" }}>
+                <ul
+                  style={{
+                    margin: "10px 0 0",
+                    paddingLeft: 18,
+                    fontSize: 12,
+                    color: "var(--amber)",
+                  }}
+                >
                   {audited.slice(0, 8).map((a) => (
                     <li key={a.question.id}>
                       Question {a.question.number ?? "?"}: {a.issues.join("; ")} — compare with the original page below
@@ -804,7 +898,14 @@ export default function ExamLabPage() {
               )}
 
               {result.warnings.length > 0 && (
-                <ul style={{ margin: "10px 0 0", paddingLeft: 18, fontSize: 12, color: "var(--amber)" }}>
+                <ul
+                  style={{
+                    margin: "10px 0 0",
+                    paddingLeft: 18,
+                    fontSize: 12,
+                    color: "var(--amber)",
+                  }}
+                >
                   {result.warnings.map((w, i) => (
                     <li key={i}>{w}</li>
                   ))}
@@ -827,7 +928,14 @@ export default function ExamLabPage() {
             >
               What a pupil would get
             </h2>
-            <div style={{ border: "1px solid var(--border)", borderRadius: 8, overflow: "hidden", background: "#fff" }}>
+            <div
+              style={{
+                border: "1px solid var(--border)",
+                borderRadius: 8,
+                overflow: "hidden",
+                background: "#fff",
+              }}
+            >
               {html ? (
                 <iframe title="Rendered exam form" srcDoc={html} style={{ width: "100%", height: 560, border: 0 }} />
               ) : (

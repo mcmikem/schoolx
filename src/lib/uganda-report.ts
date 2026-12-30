@@ -47,6 +47,8 @@ export interface UgandaGradeRow {
 }
 
 export interface UgandaSubjectResult {
+  /** Percentage for each kind of assessment, for school-defined report layouts. */
+  marks?: Partial<Record<GradeBasisType, number | null>>;
   /** BOT mark as a percentage, or null when nothing recorded. */
   mid: number | null;
   /** MOT mark as a percentage, or null when nothing recorded. */
@@ -156,6 +158,23 @@ function typePct(rows: UgandaGradeRow[], type: GradeBasisType): number | null {
   return meanOrNull(picked.map((r) => pct(Number(r.score), maxFor(r.assessment_type, r.max_score))));
 }
 
+const MARK_TYPES: GradeBasisType[] = ["bot", "mid_term", "eot", "ca", "holiday_package"];
+
+/** Only the rows that belong to the given assessments. */
+export function rowsForBasis<T extends UgandaGradeRow>(rows: T[], types: GradeBasisType[]): T[] {
+  const examOnly = !rows.some((row) => row.assessment_type === "eot");
+  return rows.filter((row) => {
+    const type = row.assessment_type.toLowerCase();
+    return types.some((wanted) => {
+      if (wanted === "bot") return UG_MID_TYPES.includes(type);
+      if (wanted === "mid_term") return ["mid_term", "mock", "mock_exam"].includes(type);
+      if (wanted === "eot") return type === "eot" || (examOnly && type === "exam");
+      if (wanted === "holiday_package") return ["holiday_package", "hpg"].includes(type);
+      return UG_CA_TYPES.includes(type);
+    });
+  });
+}
+
 /**
  * Weighted mean over the basis types actually on record — a pupil who missed
  * the mid-term is not punished: the remaining types carry the grade on their
@@ -200,6 +219,7 @@ export function bucketUgandaSubject(
   const endRows = eotRows.length > 0 ? eotRows : examRows;
   const holidayRows = rows.filter((r) => ["holiday_package", "hpg"].includes(r.assessment_type.toLowerCase()));
 
+  const marks = rows.length ? Object.fromEntries(MARK_TYPES.map((type) => [type, typePct(rows, type)])) : undefined;
   const mid = meanOrNull(midRows.map((r) => pct(Number(r.score), maxFor(r.assessment_type, r.max_score))));
   const mot = meanOrNull(motRows.map((r) => pct(Number(r.score), maxFor(r.assessment_type, r.max_score))));
   const end = meanOrNull(endRows.map((r) => pct(Number(r.score), maxFor(r.assessment_type, r.max_score))));
@@ -210,7 +230,7 @@ export function bucketUgandaSubject(
   // The school's basis (school_settings) decides; unset keeps the classic
   // simple mean of whatever BOT/MOT/EOT exams were recorded.
   let avg: number | null = null;
-  if (holiday !== null && mot !== null && !basis?.types.includes("holiday_package")) {
+  if (holiday !== null && mot !== null && !basis?.types?.length) {
     // A number of secondary schools report a holiday package with a mid-term
     // mock. Without school-configured weights, the recorded marks count equally.
     avg = meanOrNull([holiday, mot]);
@@ -230,11 +250,12 @@ export function bucketUgandaSubject(
 
   const hasHolidayAssessment = holiday !== null || Boolean(basis?.types.includes("holiday_package"));
   const hasMidtermAssessment = mot !== null || Boolean(basis?.types.includes("mid_term"));
+  // `false` keeps a primary class on its D1 to F9 scale whatever it records.
   const hasProgressiveAssessment =
-    Boolean(options?.progressive) ||
-    (hasHolidayAssessment && hasMidtermAssessment) ||
-    Boolean(basis?.types.includes("holiday_package")) ||
-    Boolean(basis?.types.includes("mid_term"));
+    options?.progressive ??
+    ((hasHolidayAssessment && hasMidtermAssessment) ||
+      Boolean(basis?.types.includes("holiday_package")) ||
+      Boolean(basis?.types.includes("mid_term")));
   const assessmentBreakdown = hasProgressiveAssessment
     ? [
         ...(hasHolidayAssessment ? [{ type: "holiday_package", label: "HPG", score: holiday }] : []),
@@ -242,7 +263,7 @@ export function bucketUgandaSubject(
         { type: "final_average", label: "Final Average", score: avg },
       ]
     : undefined;
-  if (avg === null) return { mid, mot, end, avg: null, agg: null, grade: "—", assessmentBreakdown };
+  if (avg === null) return { mid, mot, end, marks, avg: null, agg: null, grade: "—", assessmentBreakdown };
   if (assessmentBreakdown) {
     const grade = avg >= 85 ? "A" : avg >= 75 ? "B" : avg >= 65 ? "C" : avg >= 50 ? "D" : "E";
     const gradeDescriptor =
@@ -255,10 +276,10 @@ export function bucketUgandaSubject(
             : grade === "D"
               ? "Exhibits a basic level of competency"
               : "Exhibits little or no competency";
-    return { mid, mot, end, avg, agg: null, grade, assessmentBreakdown, gradeDescriptor };
+    return { mid, mot, end, marks, avg, agg: null, grade, assessmentBreakdown, gradeDescriptor };
   }
   const grade = ugandaGrade(avg);
-  return { mid, mot, end, avg, agg: UG_POINTS[grade] ?? null, grade };
+  return { mid, mot, end, marks, avg, agg: UG_POINTS[grade] ?? null, grade };
 }
 
 export function sumUgandaTotals(

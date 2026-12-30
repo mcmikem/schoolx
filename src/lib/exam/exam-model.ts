@@ -181,6 +181,8 @@ export function needsReview(paper: ExamPaper): ExamQuestion[] {
 }
 
 export function strategyFor(question: ExamQuestion): MarkingStrategy {
+  // With no answer key there is nothing to compare against, whatever the shape.
+  if (question.acceptedAnswers.length === 0) return "never";
   switch (question.kind) {
     case "multiple_choice":
       // Only safe when options were actually found. A question parsed as MCQ
