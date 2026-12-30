@@ -17,8 +17,12 @@ export function reportScoreForPrint(isMissing: boolean, value: unknown): number 
   return Number.isFinite(score) ? score : null;
 }
 
-export function classicReportSubject(rows: UgandaGradeRow[], basis?: TermGradeBasis | null) {
-  const uganda = bucketUgandaSubject(rows, basis);
+export function classicReportSubject(
+  rows: UgandaGradeRow[],
+  basis?: TermGradeBasis | null,
+  options?: { progressive?: boolean },
+) {
+  const uganda = bucketUgandaSubject(rows, basis, options);
   return { score: uganda.avg ?? 0, grade: uganda.grade, isMissing: uganda.avg === null, uganda };
 }
 
@@ -32,13 +36,12 @@ export function summarizeClassicReport(
   // Social Studies) — never the best four arbitrary scores. Filtering here keeps
   // the summary in line with the saved best4 field and the printed report.
   const coreRecorded = recorded.filter((subject) => isPleCoreSubject({ name: subject.name, code: subject.code }));
-  const recordedForAggregate =
-    level === "primary"
-      ? (coreRecorded.length > 0 ? coreRecorded : recorded)
-      : recorded;
+  const recordedForAggregate = level === "primary" ? (coreRecorded.length > 0 ? coreRecorded : recorded) : recorded;
   const totalMarks = Math.round(recorded.reduce((total, subject) => total + subject.uganda!.avg!, 0) * 10) / 10;
   const complete = subjects.length > 0 && recorded.length === subjects.length;
-  const points = recordedForAggregate.map((subject) => subject.uganda!.agg).filter((value): value is number => value != null);
+  const points = recordedForAggregate
+    .map((subject) => subject.uganda!.agg)
+    .filter((value): value is number => value != null);
   const aggregate = !complete
     ? { aggregate: null, division: "Incomplete" }
     : level === "nursery" || isALevel(className)

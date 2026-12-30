@@ -65,6 +65,7 @@ import {
   suggestHeadTeacherRemark,
   suggestSubjectRemark,
 } from "@/lib/report-remarks";
+import { PAPER_ASSESSMENT_TYPES, alevelPoints, collapsePaperRows, isUpperSecondaryClass } from "@/lib/alevel-report";
 import { followingTerm, nextTermRequirements, type ReportRequirement } from "@/lib/report-requirements";
 import { classicReportSubject, rankCompleteReports, summarizeClassicReport } from "@/lib/report-summary";
 import {
@@ -189,9 +190,10 @@ function buildSecondaryProgressMarkup(
     .filter(([, rating]) => rating != null)
     .map(([skill, rating]) => `<div class="conduct-item"><span>${esc(skill)}</span><strong>${rating}/5</strong></div>`)
     .join("");
-  const conductHtml = options.showConduct
-    ? `<section class="conduct-section"><h2>Behaviour &amp; Co-curricular</h2>${conductRows || `<p>Not recorded this term.</p>`}</section>`
-    : "";
+  const conductHtml =
+    options.showConduct && (conductRows || !isUpperSecondaryClass(report.className))
+      ? `<section class="conduct-section"><h2>Behaviour &amp; Co-curricular</h2>${conductRows || `<p>Not recorded this term.</p>`}</section>`
+      : "";
   const assessmentTypes = Array.from(
     new Set(
       report.subjects.flatMap((subject) => (subject.uganda?.assessmentBreakdown || []).map((column) => column.type)),
@@ -210,6 +212,9 @@ function buildSecondaryProgressMarkup(
     ...(showsFinalResult
       ? [
           "Grades: A 85–100 · B 75–84 · C 65–74 · D 50–64 · E below 50. Points: A=5, B=4, C=3, D=2, E=1.",
+          ...(isUpperSecondaryClass(report.className)
+            ? ["Subsidiary subjects earn 1 point for D or better. Papers are averaged."]
+            : []),
           options.gradingNote,
         ]
       : []),
@@ -220,6 +225,9 @@ function buildSecondaryProgressMarkup(
     ),
   );
   Object.assign(columnLabels, { grade: "Grade", descriptor: "Grade descriptor", teacherInitials: "TR" });
+  if (isUpperSecondaryClass(report.className)) {
+    Object.assign(columnLabels, { mid_term: "Mock (%)", final_average: "Final (%)" });
+  }
   const subjectRows = report.subjects
     .map((subject) => {
       const values = subject.uganda?.assessmentBreakdown || [];
@@ -232,10 +240,12 @@ function buildSecondaryProgressMarkup(
                 ? subject.uganda?.gradeDescriptor || "—"
                 : key === "teacherInitials"
                   ? subject.teacherInitials || "—"
-                  : (values.find((item) => item.type === key)?.score ?? "—");
+                  : (values.find((item) => item.type === key)?.display ??
+                    values.find((item) => item.type === key)?.score ??
+                    "—");
           const emphasis = ["grade", "final_average"].includes(key) ? " emphasis" : "";
           const numeric = !["descriptor", "teacherInitials"].includes(key) ? " numeric" : "";
-          return `<td class="${numeric}${emphasis}">${esc(value)}</td>`;
+          return `<td class="${numeric}${emphasis}">${esc(value).replace(/\n/g, "<br>")}</td>`;
         })
         .join("");
       return `<tr><td>${esc(subject.name)}</td>${cells}</tr>`;
@@ -273,12 +283,12 @@ function buildSecondaryProgressMarkup(
     ${conductHtml}
     <section class="report-bottom">
       <div class="fees-balance"><strong>Fees balance:</strong> ${esc(feeBalance)}</div>
-      <div class="stamp-box"><strong>SCHOOL STAMP</strong></div>
       <div class="signature-row">
         <div class="signature">${options.classTeacherSignatureUrl ? `<img src="${esc(options.classTeacherSignatureUrl)}" alt="School-authorized class-teacher signatory">` : `<span class="signature-line"></span>`}<small>${options.classTeacherSignatureUrl ? "School-authorized signatory" : "Class teacher"}</small><strong>${options.classTeacherName ? `Assigned: ${esc(options.classTeacherName)}` : ""}</strong></div>
         <div class="signature">${options.headTeacherSignatureUrl ? `<img src="${esc(options.headTeacherSignatureUrl)}" alt="Headteacher signature">` : `<span class="signature-line"></span>`}<small>Headteacher</small><strong>${esc(options.headTeacherName || "Headteacher")}</strong></div>
       </div>
     </section>
+    <div class="stamp-note">NOT VALID WITHOUT THE SCHOOL STAMP</div>
     ${footerNotes.length ? `<footer>${footerNotes.map((note) => esc(note)).join("<br>")}</footer>` : ""}
   </article>`;
 }
@@ -314,8 +324,8 @@ const SECONDARY_PROGRESS_STYLES = (schoolColor: string) => `
   .points-row{display:flex;gap:32px;align-items:center;border:1px solid #cbd5e1;padding:5px 8px;margin:5px 0;font-size:10px}
   .remark{border:1px solid #cbd5e1;padding:6px 8px;margin:5px 0;min-height:36px}.remark strong{font-size:8px;text-transform:uppercase;color:var(--t3, #475569)}.remark p{margin:4px 0 0;min-height:14px}
   .conduct-section{border:1px solid #cbd5e1;padding:5px 8px;margin:5px 0}.conduct-section h2{font-size:8px;text-transform:uppercase;margin:0 0 4px}.conduct-section p{margin:0;font-size:8px;color:var(--t3, #475569)}.conduct-item{display:inline-flex;gap:6px;min-width:130px;margin:2px 10px 2px 0;font-size:8px}
-  .report-bottom{display:grid;grid-template-columns:1fr 70px 2fr;gap:8px;align-items:center;margin-top:5px;min-height:48px}
-  .fees-balance{font-size:9px}.stamp-box{height:45px;border:1px dashed #64748b;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:7px;letter-spacing:.3px}
+  .report-bottom{display:grid;grid-template-columns:1fr 2fr;gap:8px;align-items:center;margin-top:5px;min-height:48px}
+  .fees-balance{font-size:9px}.stamp-note{margin-top:8px;text-align:center;font-size:7px;letter-spacing:.3px;color:#64748b}
   .signature-row{display:flex;gap:12px;justify-content:space-between}.signature{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:90px;flex:1;font-size:7px}.signature img{height:24px;max-width:90px;object-fit:contain}.signature-line{width:100%;height:23px;border-bottom:1px solid var(--t3, #475569)}.signature small{margin-top:2px;color:var(--t3, #475569);text-transform:uppercase}.signature strong{font-size:7px}
   footer{border-top:1px solid #cbd5e1;margin-top:5px;padding-top:4px;font-size:7px;color:var(--t3, #475569);line-height:1.35}
   @media print{body{width:auto}.secondary-progress-report{width:100%;break-after:page}.secondary-progress-report:last-child{break-after:auto}}
@@ -521,7 +531,7 @@ export default function ReportCardsPage() {
       : selectedClassStage === "secondary" && selectedForm >= 1 && selectedForm <= 4
         ? "Lower secondary: CBC/NCDC format can show AOI or identifier evidence, continuous assessment, projects and end-of-term results with a grading key."
         : selectedClassStage === "secondary" && selectedForm >= 5
-          ? "Upper secondary: use the numerical format for principal and subsidiary subjects, or add competency notes where your school records them."
+          ? "Upper secondary: the report shows the holiday package and mock by paper, the final mark, A to E grades and points."
           : selectedClassStage === "primary" && /P\.?\s*[1-3]/i.test(selectedClassName)
             ? "Lower primary: choose competency ratings for thematic learning areas, or use Combined when your school reports both ratings and marks."
             : selectedClassStage === "primary"
@@ -621,7 +631,12 @@ export default function ReportCardsPage() {
   // the school uses for its other classes.
   useEffect(() => {
     if (!selectedClassName) return;
-    setReportFormat(isLowerSecondaryClass(selectedClassName) || reportLayout === "ncdc_cbc" ? "cbc" : "numerical");
+    setReportFormat(
+      !isUpperSecondaryClass(selectedClassName) &&
+        (isLowerSecondaryClass(selectedClassName) || reportLayout === "ncdc_cbc")
+        ? "cbc"
+        : "numerical",
+    );
   }, [selectedClassName, reportLayout]);
   // Whether the school runs a beginning-of-term test. Drives whether the printed
   // report has a BOT column at all.
@@ -776,6 +791,7 @@ export default function ReportCardsPage() {
         "hpg",
         "mock",
         "mock_exam",
+        ...PAPER_ASSESSMENT_TYPES,
       ]);
       gradesData = main.rows;
       usedOffline = main.offline;
@@ -847,10 +863,12 @@ export default function ReportCardsPage() {
     const classHasMidterm = gradesData.some((grade) =>
       ["mid_term", "mock", "mock_exam"].includes(String(grade.assessment_type).toLowerCase()),
     );
+    const upperSecondary = isUpperSecondaryClass(className);
     const secondaryProgressive =
-      detectLevelFromClass(className) === "secondary" &&
-      ((classHasHolidayPackage && classHasMidterm) ||
-        Boolean(gradeBasis?.types.some((type) => type === "holiday_package" || type === "mid_term")));
+      upperSecondary ||
+      (detectLevelFromClass(className) === "secondary" &&
+        ((classHasHolidayPackage && classHasMidterm) ||
+          Boolean(gradeBasis?.types.some((type) => type === "holiday_package" || type === "mid_term"))));
     const competencyOnly = reportFormat === "competency";
     const classTeacherName = classTeacherNameFor(classId);
 
@@ -858,7 +876,13 @@ export default function ReportCardsPage() {
       const subjScores = studentSubjectScores[student.id] || {};
       const studentComp = studentCompetencies[student.id] || {};
       const subjectDetails = Object.entries(subjScores).map(([subjId, data]) => {
-        const result = classicReportSubject(data.rows, gradeBasis);
+        const { rows: markRows, papers } = upperSecondary
+          ? collapsePaperRows(data.rows)
+          : { rows: data.rows, papers: {} as Partial<Record<string, string>> };
+        const result = classicReportSubject(markRows, gradeBasis, { progressive: upperSecondary });
+        result.uganda.assessmentBreakdown?.forEach((column) => {
+          if (papers[column.type]) column.display = papers[column.type];
+        });
         const comp = studentComp[subjId];
         return {
           subjectId: subjId,
@@ -938,10 +962,12 @@ export default function ReportCardsPage() {
         ...(secondaryProgressive ? { assessmentModel: "secondary_progressive" as const } : {}),
         ...(secondaryProgressive
           ? {
-              secondaryPoints: cardSubjects.reduce((total, subject) => {
-                const points: Record<string, number> = { A: 5, B: 4, C: 3, D: 2, E: 1 };
-                return total + (points[subject.grade] || 0);
-              }, 0),
+              secondaryPoints: upperSecondary
+                ? alevelPoints(cardSubjects)
+                : cardSubjects.reduce((total, subject) => {
+                    const points: Record<string, number> = { A: 5, B: 4, C: 3, D: 2, E: 1 };
+                    return total + (points[subject.grade] || 0);
+                  }, 0),
             }
           : {}),
         ...summary,
@@ -3592,16 +3618,18 @@ export default function ReportCardsPage() {
                             </td>
                             <td className="col-span-2 md:px-6 md:py-4">
                               <div className="flex flex-wrap gap-1.5 md:justify-end">
-                                {reportFormat !== "cbc" && !isLowerSecondaryClass(report.className) && (
-                                  <button
-                                    onClick={() => handlePrintUganda(report)}
-                                    title="Print Uganda progress report"
-                                    aria-label={`Print Uganda progress report for ${report.name}`}
-                                    className="p-2 rounded-lg hover:bg-[var(--surface-container)] text-[var(--t3)] min-h-[44px] min-w-[44px] flex items-center justify-center"
-                                  >
-                                    <MaterialIcon className="text-xl">print</MaterialIcon>
-                                  </button>
-                                )}
+                                {reportFormat !== "cbc" &&
+                                  !isLowerSecondaryClass(report.className) &&
+                                  !isUpperSecondaryClass(report.className) && (
+                                    <button
+                                      onClick={() => handlePrintUganda(report)}
+                                      title="Print Uganda progress report"
+                                      aria-label={`Print Uganda progress report for ${report.name}`}
+                                      className="p-2 rounded-lg hover:bg-[var(--surface-container)] text-[var(--t3)] min-h-[44px] min-w-[44px] flex items-center justify-center"
+                                    >
+                                      <MaterialIcon className="text-xl">print</MaterialIcon>
+                                    </button>
+                                  )}
                                 <button
                                   onClick={() => handlePrintReport(report)}
                                   title={reportFormat === "cbc" ? "Print CBC report" : "Print standard card"}

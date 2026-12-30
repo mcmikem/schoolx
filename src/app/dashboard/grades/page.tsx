@@ -352,7 +352,9 @@ export default function GradesPage() {
     if (isLowerSecondaryClass) {
       return ["aoi", "identifier_score", "u1", "u2", "ca1", "ca2", "ca3", "ca4", "project", "exam"];
     }
-    if (isUpperSecondaryClass) return ["ca1", "ca2", "project", "exam"];
+    if (isUpperSecondaryClass) {
+      return ["holiday_package", "hpg_p1", "hpg_p2", "mock_p1", "mock_p2", "mock_p3", "ca1", "ca2", "project", "exam"];
+    }
     if (isUpperPrimaryClass) {
       return ["ca1", "ca2", "ca3", "ca4", "project"];
     }
@@ -390,8 +392,22 @@ export default function GradesPage() {
         };
       }
     }
+    if (isUpperSecondaryClass) {
+      const names: Record<string, [string, string]> = {
+        holiday_package: ["HPG", "Holiday package"],
+        hpg_p1: ["HPG P1", "Holiday package, paper 1"],
+        hpg_p2: ["HPG P2", "Holiday package, paper 2"],
+        mid_term: ["Mock", "Mock, one paper"],
+        mock_p1: ["Mock P1", "Mock, paper 1"],
+        mock_p2: ["Mock P2", "Mock, paper 2"],
+        mock_p3: ["Mock P3", "Mock, paper 3"],
+      };
+      for (const [type, [label, explain]] of Object.entries(names)) {
+        labels[type] = { label, explain: `${explain} · /${getAssessmentMaximum(type)}` };
+      }
+    }
     return labels;
-  }, [track, assessmentMaximums]);
+  }, [track, assessmentMaximums, isUpperSecondaryClass]);
   const [selectedSubject, setSelectedSubject] = useState("");
   const { sittings: assessmentSittings } = useAssessmentSittings(
     school?.id,
@@ -1031,7 +1047,7 @@ export default function GradesPage() {
     () =>
       competencyMode
         ? [...assessmentTypesFor(true, useBotEnabled)]
-        : [...gradingTotalAssessmentTypes, ...classEvidenceAssessmentTypes],
+        : [...new Set([...gradingTotalAssessmentTypes, ...classEvidenceAssessmentTypes])],
     [competencyMode, useBotEnabled, gradingTotalAssessmentTypes, classEvidenceAssessmentTypes],
   );
   useEffect(() => {
@@ -1042,7 +1058,7 @@ export default function GradesPage() {
     } else {
       setCompetencyMode(false);
       if (isLowerSecondaryClass) setEntryAssessment("aoi");
-      else if (isUpperSecondaryClass) setEntryAssessment("exam");
+      else if (isUpperSecondaryClass) setEntryAssessment("mid_term");
     }
   }, [selectedClass, isNurseryClass, isLowerSecondaryClass, isUpperSecondaryClass]);
   const currentEntryAssessment = activeAssessmentTypes.includes(entryAssessment)
@@ -2356,8 +2372,8 @@ export default function GradesPage() {
                 role="note"
                 className="rounded-xl border border-[var(--border)] bg-[var(--surface-container)] px-3 py-2 text-xs text-[var(--t2)]"
               >
-                Enter principal and subsidiary subjects separately. Projects and continuous-assessment marks remain
-                supporting evidence; the school&apos;s grading recipe determines the term total.
+                For a subject with papers, enter Mock P1 and P2 (and HPG P1 and P2). The report averages the papers,
+                then counts the holiday package and mock in the final mark.
               </div>
             )}
             {/*

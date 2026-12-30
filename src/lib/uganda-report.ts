@@ -60,7 +60,8 @@ export interface UgandaSubjectResult {
   /** PLE grade band for avg, or "—" when avg is null. */
   grade: string;
   /** Secondary-school marks displayed on a progressive report card. */
-  assessmentBreakdown?: Array<{ type: string; label: string; score: number | null }>;
+  /** `display` replaces the score in a cell, e.g. one line per exam paper. */
+  assessmentBreakdown?: Array<{ type: string; label: string; score: number | null; display?: string }>;
   /** Human-readable descriptor for the secondary A–E scale. */
   gradeDescriptor?: string;
 }
@@ -174,7 +175,12 @@ export function gradeBasisAvg(rows: UgandaGradeRow[], basis: TermGradeBasis): nu
   return Math.round(weighted / totalWeight);
 }
 
-export function bucketUgandaSubject(rows: UgandaGradeRow[], basis?: TermGradeBasis | null): UgandaSubjectResult {
+export function bucketUgandaSubject(
+  rows: UgandaGradeRow[],
+  basis?: TermGradeBasis | null,
+  /** S5 and S6 always use the progressive columns and the A to E scale. */
+  options?: { progressive?: boolean },
+): UgandaSubjectResult {
   const invalid = rows.some((row) => {
     const score = Number(row.score);
     const maximum = maxFor(row.assessment_type, row.max_score);
@@ -225,6 +231,7 @@ export function bucketUgandaSubject(rows: UgandaGradeRow[], basis?: TermGradeBas
   const hasHolidayAssessment = holiday !== null || Boolean(basis?.types.includes("holiday_package"));
   const hasMidtermAssessment = mot !== null || Boolean(basis?.types.includes("mid_term"));
   const hasProgressiveAssessment =
+    Boolean(options?.progressive) ||
     (hasHolidayAssessment && hasMidtermAssessment) ||
     Boolean(basis?.types.includes("holiday_package")) ||
     Boolean(basis?.types.includes("mid_term"));
