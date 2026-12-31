@@ -84,6 +84,168 @@ ${includeMarking ? markingScript(paper) : ""}
 </html>`;
 }
 
+export interface PrintOptions {
+  schoolName?: string;
+  /** Defaults to the title read from the paper. */
+  title?: string;
+  /** Defaults to the class printed on the paper. */
+  className?: string;
+}
+
+/** Height cap for one question's ruled lines, so it still fits on one A4 page. */
+const MAX_PRINT_LINES = 18;
+/** Height shared by the figures of one question, for the same reason. */
+const FIGURE_HEIGHT_MM = 90;
+
+/**
+ * The pupil's paper copy: body markup and CSS for an A4 print window.
+ *
+ * Deliberately separate from the on-screen form. Paper has no inputs, so every
+ * answer gets ruled lines, and nothing meant for the teacher (flags, warnings,
+ * marking notes, the key) is carried across.
+ */
+export function renderPrintablePaper(paper: ExamPaper, options: PrintOptions = {}): { body: string; styles: string } {
+  const marks = reconcile(paper);
+  const total = marks.stated ?? marks.counted;
+  const meta = [
+    ["Class", options.className || paper.classLevel],
+    ["Subject", paper.subject],
+    ["Term", paper.term],
+    ["Year", paper.year],
+    ["Total marks", total],
+  ]
+    .filter(([, value]) => value)
+    .map(([label, value]) => `<span><strong>${label}:</strong> ${escapeHtml(String(value))}</span>`)
+    .join("");
+
+  // PDF page number -> picture number. Full scanned pages go on their own
+  // sheets at the end: inside a question they either split it or shrink until
+  // unreadable.
+  const pictures = new Map<number, { picture: number; src: string }>();
+  const questions = paper.questions
+    .map((q, index) => printQuestion(q, String(q.number ?? index + 1), pictures))
+    .join("\n");
+  const sheets = [...pictures.values()]
+    .map(
+      ({ picture, src }) =>
+        `<figure class="sheet"><figcaption>Picture ${picture} (from the original paper)</figcaption><img src="${escapeHtml(src)}" alt="Picture ${picture}"></figure>`,
+    )
+    .join("\n");
+
+  const body = `<header class="paper-head">
+  ${options.schoolName ? `<p class="school">${escapeHtml(options.schoolName)}</p>` : ""}
+  <h1>${escapeHtml(options.title || paper.title || "Exam paper")}</h1>
+  <p class="meta">${meta}</p>
+  <p class="pupil"><span>Name:</span><span>Date:</span></p>
+</header>
+<main>
+${questions}
+${sheets}
+</main>`;
+
+  return { body, styles: PRINT_CSS };
+}
+
+function printQuestion(
+  q: ExamQuestion,
+  number: string,
+  pictures: Map<number, { picture: number; src: string }>,
+): string {
+  const hasText = q.contentBlocks?.length || q.text || q.tables?.length;
+  const marks = q.marks === null ? "" : `[${q.marks} mark${q.marks === 1 ? "" : "s"}]`;
+
+  const crops = q.diagrams.filter((d) => d.imageDataUri && d.imageKind !== "page");
+  const height = Math.floor(FIGURE_HEIGHT_MM / Math.max(1, crops.length));
+  const figures = crops
+    .map((d) => {
+      const caption = d.label.replace(/\s+on page \d+$/i, "");
+      return `<figure class="figure"><img src="${escapeHtml(d.imageDataUri ?? "")}" alt="${escapeHtml(caption)}" style="max-height:${height}mm"><figcaption>${escapeHtml(caption)}</figcaption></figure>`;
+    })
+    .join("");
+
+  const wanted = new Set<number>();
+  for (const d of q.diagrams) {
+    if (!d.imageDataUri || d.imageKind !== "page") continue;
+    const found = pictures.get(d.page) ?? { picture: pictures.size + 1, src: d.imageDataUri };
+    pictures.set(d.page, found);
+    wanted.add(found.picture);
+  }
+  const references = [...wanted]
+    .map((picture) => `<p class="see">Look at Picture ${picture} at the end of this paper.</p>`)
+    .join("");
+
+  // Better said on paper than a question nobody can answer.
+  const missing = q.diagrams.some((d) => !d.imageDataUri)
+    ? `<p class="see">The picture for this question is missing. Ask your teacher.</p>`
+    : "";
+
+  const choices = q.choices.length
+    ? `<ul class="options">${q.choices
+        .map((c) => `<li><strong>${escapeHtml(c.label)}.</strong> ${escapeHtml(c.text)}</li>`)
+        .join("")}</ul>`
+    : "";
+
+  return `<section class="q">
+  <div class="q__head"><strong>${escapeHtml(number)}.</strong><span>${marks}</span></div>
+  ${hasText ? renderQuestionContent(q) : ""}
+  ${figures}
+  ${references}
+  ${missing}
+  ${choices}
+  ${printAnswerSpace(q, Math.max(6, MAX_PRINT_LINES - 2 * crops.length))}
+</section>`;
+}
+
+function printAnswerSpace(q: ExamQuestion, maxLines: number): string {
+  const parts = q.subTasks ?? [];
+  if (parts.length) {
+    const wanted = Math.min(maxLines, (q.marks ?? 0) * 2 || 5 * parts.length);
+    const each = Math.max(2, Math.floor(wanted / parts.length));
+    return parts
+      .map(
+        (part, i) => `<div class="part">
+    <p><strong>${escapeHtml(displayQuestionSubTaskLabel(q.number ?? "", q, i))}</strong> ${escapeHtml(part.text)}</p>
+    ${ruledLines(each)}
+  </div>`,
+      )
+      .join("");
+  }
+  if (q.choices.length) return `<p class="answer">Answer: <span></span></p>`;
+  const least = q.kind === "long_answer" ? 8 : q.kind === "diagram" ? 10 : 2;
+  return ruledLines(Math.min(maxLines, Math.max(least, (q.marks ?? 0) * 2)));
+}
+
+function ruledLines(count: number): string {
+  return `<div class="lines" aria-hidden="true">${"<div></div>".repeat(count)}</div>`;
+}
+
+const PRINT_CSS = `
+  body { padding: 0; font-size: 11.5pt; line-height: 1.45; }
+  p { margin: 1.5mm 0; }
+  .paper-head { text-align: center; border-bottom: 1.5pt solid #000; padding-bottom: 3mm; }
+  .paper-head .school { font-size: 15pt; font-weight: 700; text-transform: uppercase; margin: 0; }
+  .paper-head h1 { font-size: 13pt; margin: 1mm 0 2mm; }
+  .meta span { display: inline-block; margin: 0 3mm; }
+  .pupil { display: flex; gap: 8mm; text-align: left; margin-top: 5mm; }
+  .pupil span { flex: 1; border-bottom: 0.75pt solid #000; }
+  .pupil span:first-child { flex: 3; }
+  .q { padding-top: 5mm; break-inside: avoid; page-break-inside: avoid; }
+  .part, .options li, .figure, tr { break-inside: avoid; page-break-inside: avoid; }
+  .q__head { display: flex; justify-content: space-between; gap: 4mm; break-after: avoid; }
+  .q__table { width: 100%; margin: 2mm 0; }
+  .q__table th, .q__table td { border: 0.75pt solid #000; padding: 1.5mm 2mm; text-align: left; vertical-align: top; }
+  .options { list-style: none; margin: 2mm 0; padding-left: 6mm; }
+  .options li { padding: 0.8mm 0; }
+  .figure { margin: 3mm 0; text-align: center; }
+  .figure img { max-width: 100%; }
+  .figure figcaption, .see { font-size: 9.5pt; font-style: italic; }
+  .sheet { margin: 0; text-align: center; break-before: page; page-break-before: always; }
+  .sheet img { max-width: 100%; max-height: 255mm; }
+  .lines div { height: 8mm; border-bottom: 0.75pt solid #777; }
+  .answer { display: flex; gap: 2mm; margin-top: 4mm; }
+  .answer span { width: 50mm; border-bottom: 0.75pt solid #777; }
+`;
+
 function renderQuestion(q: ExamQuestion, paper: ExamPaper): string {
   const doubtful = q.confidence < REVIEW_THRESHOLD;
   const strategy = strategyFor(q);

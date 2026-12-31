@@ -191,12 +191,22 @@ export function normaliseOcr(text: string): string {
 }
 
 /** Pull the printed header facts off the top of the paper. */
+/**
+ * Most papers do not underline their heading; they print it in capitals on the
+ * first line. Anything else is left untitled rather than guessed.
+ */
+function headingLine(head: string): string | null {
+  const first = head.trim().split("\n")[0].trim();
+  const looksLikeHeading = /^[A-Z][A-Z0-9 .,'&()\/-]{5,69}$/.test(first) && /[A-Z]{3,} +[A-Z0-9]{2,}/.test(first);
+  return looksLikeHeading && !/^SECTION\b/.test(first) ? first : null;
+}
+
 function readHeader(text: string, options: ParseOptions) {
   const head = text.slice(0, 600);
   const pick = (re: RegExp) => head.match(re)?.[1]?.trim() ?? null;
 
   return {
-    title: options.title ?? pick(/(?:^|\n)\s*([A-Z][^\n]{6,70})\s*\n\s*-+/),
+    title: options.title ?? pick(/(?:^|\n)\s*([A-Z][^\n]{6,70})\s*\n\s*-+/) ?? headingLine(head),
     classLevel: options.classLevel ?? pick(/\bclass\s*[:\-]?\s*([A-Za-z0-9. ]{1,12})/i),
     subject: options.subject ?? pick(/\bsubject\s*[:\-]?\s*([A-Za-z ]{3,30})/i),
     year: options.year ?? (pick(/\b(20\d{2})\b/) ? Number(pick(/\b(20\d{2})\b/)) : null),

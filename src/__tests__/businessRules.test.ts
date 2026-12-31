@@ -132,6 +132,11 @@ describe("Fee Balance", () => {
 });
 
 describe("Age Calculation", () => {
+  // A fixed "today": built from the real clock, the second case fails on
+  // 31 December, when its birthday has already arrived.
+  beforeEach(() => jest.useFakeTimers().setSystemTime(new Date("2026-06-15T12:00:00Z")));
+  afterEach(() => jest.useRealTimers());
+
   test("calculates correct age", () => {
     const birthDate = new Date();
     birthDate.setFullYear(birthDate.getFullYear() - 10);
@@ -142,8 +147,8 @@ describe("Age Calculation", () => {
   test("handles birthday not yet passed this year", () => {
     const birthDate = new Date();
     birthDate.setFullYear(birthDate.getFullYear() - 10);
-    // Two days ahead: one is not enough once toISOString shifts to UTC.
-    birthDate.setDate(birthDate.getDate() + 2);
+    birthDate.setMonth(11); // December
+    birthDate.setDate(31);
     const age = calculateAge(birthDate.toISOString().split("T")[0]);
     expect(age).toBe(9);
   });

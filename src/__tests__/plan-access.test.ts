@@ -89,3 +89,15 @@ describe("Documents (letters and Exam Lab printing)", () => {
     }
   });
 });
+
+it("keeps canteen, discipline and assets for Enterprise", () => {
+  for (const path of ["/dashboard/canteen", "/dashboard/store/pos", "/dashboard/discipline", "/dashboard/assets"]) {
+    expect(planNeededFor(paying("starter"), path)).toBe("enterprise");
+    expect(planNeededFor(paying("enterprise"), path)).toBeNull();
+  }
+});
+
+it("treats the old basic plan as Starter", () => {
+  expect(canUseDocuments(paying("basic"), [])).toBe(false);
+  expect(planNeededFor(paying("basic"), "/dashboard/budget")).toBe("growth");
+});

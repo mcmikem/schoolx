@@ -283,6 +283,20 @@ describe("parsePaper when it cannot read the paper at all", () => {
   });
 });
 
+describe("paper title", () => {
+  const titleOf = (text: string) => parsePaper(text).paper?.title;
+
+  it("reads a capitalised first line as the heading", () => {
+    expect(titleOf(CLEAN)).toBe("MATHEMATICS END OF TERM TEST");
+  });
+
+  it("leaves a paper untitled rather than guessing", () => {
+    expect(titleOf("SECTION A ANSWERS\n1. What is 2 plus 2? (1 mark)")).toBeNull();
+    expect(titleOf("Answer all questions.\n1. What is 2 plus 2? (1 mark)")).toBeNull();
+    expect(titleOf("1. WHAT IS TWO PLUS TWO? (1 mark)")).toBeNull();
+  });
+});
+
 describe("normaliseOcr", () => {
   it("fixes a letter where a question number should be", () => {
     expect(normaliseOcr("l. First question")).toContain("1. First question");
