@@ -242,6 +242,7 @@ const MODULE_ROUTE_MAP: Record<ModuleKey, string[]> = {
   communications: [
     "/dashboard/messages",
     "/dashboard/notices",
+    "/dashboard/letters",
     "/dashboard/bulk-sms",
     "/dashboard/sms-templates",
     "/dashboard/sms-delivery",
