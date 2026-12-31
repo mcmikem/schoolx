@@ -35,7 +35,6 @@ jest.mock("@/lib/hooks/useSyllabusPlanner", () => ({
     loading: false,
     refetch: jest.fn(),
   }),
-  useTopicPerformance: () => ({ performance: [], loading: false }),
   useAutoPlannerConfig: () => ({ config: { enable_ai_generation: false }, updateConfig: jest.fn() }),
   useLessonPlanGeneration: () => ({ generating: false, generateLessonPlans: jest.fn() }),
 }));
@@ -79,7 +78,6 @@ jest.mock("@/components/syllabus/SyllabusTimelineView", () => ({
     </div>
   ),
 }));
-jest.mock("@/components/syllabus/TopicPerformanceCard", () => ({ __esModule: true, default: () => null }));
 jest.mock("@/components/syllabus/AutoPlannerPanel", () => ({ __esModule: true, default: () => null }));
 
 describe("Syllabus tracker mobile controls", () => {
@@ -95,7 +93,7 @@ describe("Syllabus tracker mobile controls", () => {
     fireEvent.click(screen.getByRole("button", { name: /list view/i }));
     expect(screen.getByText("list mode")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("tab", { name: /topic performance/i }));
-    expect(screen.getByText(/no performance data yet/i)).toBeInTheDocument();
+    // The performance tab never had data, so it is not offered.
+    expect(screen.queryByRole("tab", { name: /topic performance/i })).not.toBeInTheDocument();
   });
 });

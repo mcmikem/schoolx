@@ -2,9 +2,10 @@
  * React hooks for Syllabus Tracker and Auto Lesson Planner
  */
 
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import { logger } from "@/lib/logger";
+import { topicPercentage, assertSaved } from "@/lib/syllabus-progress";
 import { withTimeout, timeoutFallback, getLocalDateString } from "@/lib/hooks/utils";
 import type { AutoPlannerConfig } from "@/lib/syllabus-planner-utils";
 
@@ -67,10 +68,12 @@ export function useSyllabusTracker(
   const [syllabi, setSyllabi] = useState<SyllabusTopicWithCoverage[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const latestRequest = useRef(0);
 
   const fetchSyllabusWithCoverage = useCallback(async () => {
     if (!schoolId || !classId || !subjectId) return;
 
+    const request = ++latestRequest.current;
     setLoading(true);
     setError(null);
 
@@ -119,7 +122,7 @@ export function useSyllabusTracker(
         const timeline = timelineMap.get(row.id) || [];
         const weeksTotal = timeline.length;
         const weeksCompleted = timeline.filter((t: any) => t.status === "completed").length;
-        const overallPercentage = weeksTotal > 0 ? Math.round((weeksCompleted / weeksTotal) * 100) : 0;
+        const overallPercentage = topicPercentage(cov.status, weeksCompleted, weeksTotal);
 
         return {
           id: row.id,
@@ -142,7 +145,7 @@ export function useSyllabusTracker(
             overall_percentage: overallPercentage,
             weeks_completed: weeksCompleted,
             weeks_total: weeksTotal,
-            on_track: overallPercentage >= 50,
+            on_track: cov.status === "completed",
           },
           timeline: timeline.map((t: any) => ({
             id: t.id,
@@ -157,7 +160,7 @@ export function useSyllabusTracker(
         };
       });
 
-      setSyllabi(mapped);
+      if (request === latestRequest.current) setSyllabi(mapped);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to fetch syllabus");
       logger.error(err);
@@ -495,7 +498,8 @@ export function useLessonPlanGeneration(schoolId: string | undefined) {
           10000,
           timeoutFallback(),
         );
-        if (existingResult.error) throw existingResult.error;
+        // A timed-out read looks empty and would create every lesson a second time.
+        assertSaved(existingResult);
 
         const existingTopics = new Set((existingResult.data || []).map((r) => r.topic));
 
@@ -526,10 +530,7 @@ export function useLessonPlanGeneration(schoolId: string | undefined) {
             10000,
             timeoutFallback(),
           );
-          if (insertResult.error) {
-            logger.error("Failed to create lesson plan from syllabus topic:", insertResult.error);
-            throw insertResult.error;
-          }
+          assertSaved(insertResult);
           if (insertResult.data?.id) {
             generatedIds.push(insertResult.data.id);
           }

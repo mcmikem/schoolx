@@ -174,6 +174,11 @@ function printQuestion(
     .map((picture) => `<p class="see">Look at Picture ${picture} at the end of this paper.</p>`)
     .join("");
 
+  // Better said on paper than a question nobody can answer.
+  const missing = q.diagrams.some((d) => !d.imageDataUri)
+    ? `<p class="see">The picture for this question is missing. Ask your teacher.</p>`
+    : "";
+
   const choices = q.choices.length
     ? `<ul class="options">${q.choices
         .map((c) => `<li><strong>${escapeHtml(c.label)}.</strong> ${escapeHtml(c.text)}</li>`)
@@ -185,6 +190,7 @@ function printQuestion(
   ${hasText ? renderQuestionContent(q) : ""}
   ${figures}
   ${references}
+  ${missing}
   ${choices}
   ${printAnswerSpace(q, Math.max(6, MAX_PRINT_LINES - 2 * crops.length))}
 </section>`;

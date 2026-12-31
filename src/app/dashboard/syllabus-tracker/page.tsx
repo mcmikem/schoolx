@@ -9,14 +9,8 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import LoadingState from "@/components/ui/LoadingState";
 import { Button } from "@/components/ui/index";
 import { Card } from "@/components/ui/Card";
-import {
-  useSyllabusTracker,
-  useTopicPerformance,
-  useAutoPlannerConfig,
-  useLessonPlanGeneration,
-} from "@/lib/hooks/useSyllabusPlanner";
+import { useSyllabusTracker, useAutoPlannerConfig, useLessonPlanGeneration } from "@/lib/hooks/useSyllabusPlanner";
 import SyllabusTimelineView from "@/components/syllabus/SyllabusTimelineView";
-import TopicPerformanceCard from "@/components/syllabus/TopicPerformanceCard";
 import AutoPlannerPanel from "@/components/syllabus/AutoPlannerPanel";
 import { PageErrorBoundary } from "@/components/PageErrorBoundary";
 
@@ -31,7 +25,7 @@ export default function SyllabusTrackerPage() {
   const [selectedClass, setSelectedClass] = useState("");
   const [selectedSubject, setSelectedSubject] = useState("");
   const [selectedTerm, setSelectedTerm] = useState(currentTerm?.toString() || "1");
-  const [activeTab, setActiveTab] = useState<"timeline" | "performance" | "auto-planner">("timeline");
+  const [activeTab, setActiveTab] = useState<"timeline" | "auto-planner">("timeline");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
 
   // Data hooks
@@ -40,14 +34,6 @@ export default function SyllabusTrackerPage() {
     loading: syllabusLoading,
     refetch: refetchSyllabi,
   } = useSyllabusTracker(school?.id, selectedClass, selectedSubject, parseInt(selectedTerm), academicYear);
-
-  const { performance, loading: performanceLoading } = useTopicPerformance(
-    school?.id,
-    selectedClass,
-    selectedSubject,
-    parseInt(selectedTerm),
-    academicYear,
-  );
 
   const { config, updateConfig } = useAutoPlannerConfig(school?.id);
   const { generating, generateLessonPlans } = useLessonPlanGeneration(school?.id);
@@ -90,7 +76,7 @@ export default function SyllabusTrackerPage() {
     toast,
   ]);
 
-  const isLoading = syllabusLoading || performanceLoading;
+  const isLoading = syllabusLoading;
   const completedTopicCount = syllabi.filter((syllabus) => syllabus.status === "completed").length;
   const inProgressTopicCount = syllabi.filter((syllabus) => syllabus.status === "in_progress").length;
   const averageProgress = syllabi.length
@@ -114,7 +100,7 @@ export default function SyllabusTrackerPage() {
       <div className="min-h-screen bg-[var(--bg)]">
         <PageHeader
           title="Syllabus Tracker & Auto Lesson Planner"
-          subtitle="Track syllabus progress, view topic performance, and auto-generate lesson plans with AI."
+          subtitle="Track syllabus progress and create draft lesson plans from your topics."
           actions={
             <Button
               onClick={handleGenerateLessonPlans}
@@ -222,7 +208,6 @@ export default function SyllabusTrackerPage() {
           <div role="tablist" aria-label="Syllabus views" className="flex min-w-max px-4 sm:px-6">
             {[
               { id: "timeline", label: "Timeline & Progress" },
-              { id: "performance", label: "Topic Performance" },
               { id: "auto-planner", label: "Auto Planner Config" },
             ].map((tab) => (
               <button
@@ -299,20 +284,6 @@ export default function SyllabusTrackerPage() {
                 syllabi.map((syllabus) => (
                   <SyllabusTimelineView key={syllabus.id} syllabus={syllabus} viewMode={viewMode} />
                 ))
-              )}
-            </div>
-          )}
-
-          {!isLoading && activeTab === "performance" && (
-            <div className={viewMode === "grid" ? "grid grid-cols-1 md:grid-cols-2 gap-4" : "space-y-4"}>
-              {performance.length === 0 ? (
-                <Card className="p-8 text-center col-span-full">
-                  <MaterialIcon className="text-4xl text-[var(--t3)] mb-3">trending_up</MaterialIcon>
-                  <p className="text-[var(--t2)] font-medium mb-2">No performance data yet</p>
-                  <p className="text-[var(--t3)] text-sm">Performance analytics will appear after assessments</p>
-                </Card>
-              ) : (
-                performance.map((perf) => <TopicPerformanceCard key={perf.id} performance={perf} />)
               )}
             </div>
           )}

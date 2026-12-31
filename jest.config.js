@@ -11,7 +11,7 @@ const customJestConfig = {
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',
   },
-  testPathIgnorePatterns: ['<rootDir>/node_modules/', '<rootDir>/.next/', '<rootDir>/tests/e2e/', '<rootDir>/tests/offline/', '<rootDir>/test-results/', '<rootDir>/.agents/', '<rootDir>/src/__tests__/fixtures/', '<rootDir>/elephant-goldfish-model/'],
+  testPathIgnorePatterns: ['<rootDir>/node_modules/', '<rootDir>/.next/', '<rootDir>/tests/e2e/', '<rootDir>/tests/offline/', '<rootDir>/test-results/', '<rootDir>/.agents/', '<rootDir>/.claude/', '<rootDir>/src/__tests__/fixtures/', '<rootDir>/elephant-goldfish-model/'],
   collectCoverageFrom: [
     'src/**/*.{ts,tsx}',
     '!src/**/*.d.ts',

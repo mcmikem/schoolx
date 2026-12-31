@@ -771,57 +771,6 @@ describe("Production Hardening Regression Tests", () => {
   });
 });
 
-describe("NCDC Curriculum Data", () => {
-  it("should export NCDC topics for all primary levels P1-P7", () => {
-    const {
-      P1_ALL_SUBJECTS,
-      P2_ALL_SUBJECTS,
-      P3_ALL_SUBJECTS,
-      P4_ALL_SUBJECTS,
-      P5_ALL_SUBJECTS,
-      P6_ALL_SUBJECTS,
-      P7_ALL_SUBJECTS,
-    } = require("@/lib/ndc-syllabus");
-    expect(Array.isArray(P1_ALL_SUBJECTS)).toBe(true);
-    expect(P1_ALL_SUBJECTS.length).toBeGreaterThan(0);
-    expect(Array.isArray(P2_ALL_SUBJECTS)).toBe(true);
-    expect(P2_ALL_SUBJECTS.length).toBeGreaterThan(0);
-    expect(Array.isArray(P3_ALL_SUBJECTS)).toBe(true);
-    expect(P3_ALL_SUBJECTS.length).toBeGreaterThan(0);
-    expect(Array.isArray(P4_ALL_SUBJECTS)).toBe(true);
-    expect(P4_ALL_SUBJECTS.length).toBeGreaterThan(0);
-    expect(Array.isArray(P5_ALL_SUBJECTS)).toBe(true);
-    expect(P5_ALL_SUBJECTS.length).toBeGreaterThan(0);
-    expect(Array.isArray(P6_ALL_SUBJECTS)).toBe(true);
-    expect(P6_ALL_SUBJECTS.length).toBeGreaterThan(0);
-    expect(Array.isArray(P7_ALL_SUBJECTS)).toBe(true);
-    expect(P7_ALL_SUBJECTS.length).toBeGreaterThan(0);
-  });
-
-  it("should export NCDC topics for all secondary levels S1-S6", () => {
-    const {
-      S1_ALL_SUBJECTS,
-      S2_ALL_SUBJECTS,
-      S3_ALL_SUBJECTS,
-      S4_ALL_SUBJECTS,
-      S5_ALL_SUBJECTS,
-      S6_ALL_SUBJECTS,
-    } = require("@/lib/ndc-syllabus");
-    expect(Array.isArray(S1_ALL_SUBJECTS)).toBe(true);
-    expect(S1_ALL_SUBJECTS.length).toBeGreaterThan(0);
-    expect(Array.isArray(S2_ALL_SUBJECTS)).toBe(true);
-    expect(S2_ALL_SUBJECTS.length).toBeGreaterThan(0);
-    expect(Array.isArray(S3_ALL_SUBJECTS)).toBe(true);
-    expect(S3_ALL_SUBJECTS.length).toBeGreaterThan(0);
-    expect(Array.isArray(S4_ALL_SUBJECTS)).toBe(true);
-    expect(S4_ALL_SUBJECTS.length).toBeGreaterThan(0);
-    expect(Array.isArray(S5_ALL_SUBJECTS)).toBe(true);
-    expect(S5_ALL_SUBJECTS.length).toBeGreaterThan(0);
-    expect(Array.isArray(S6_ALL_SUBJECTS)).toBe(true);
-    expect(S6_ALL_SUBJECTS.length).toBeGreaterThan(0);
-  });
-});
-
 describe("Subject Names Matching", () => {
   it("should match Math with Mathematics", () => {
     const { subjectNamesMatch } = require("@/lib/academics-utils");

@@ -153,6 +153,29 @@ describe("quoteAddOnPurchase", () => {
     expect(quote.totalDue).toBe(0);
   });
 
+  test.each([
+    ["small", 150000],
+    ["medium", 300000],
+    ["large", 525000],
+  ] as const)("a %s Starter school pays for Documents", (sizeBand, price) => {
+    const quote = quoteAddOnPurchase({
+      moduleKeys: ["documents"],
+      sizeBand,
+      plan: "starter",
+      billingMode: "full_suite",
+    });
+    expect(quote.totalDue).toBe(price);
+    expect(quote.lines.map((line) => line.id)).toEqual(["pack:documents"]);
+  });
+
+  test("Growth and above have nothing to pay for Documents; a pack school does", () => {
+    const base = { moduleKeys: ["documents" as const], sizeBand: "small" as const };
+    for (const plan of ["growth", "enterprise", "lifetime"] as const) {
+      expect(quoteAddOnPurchase({ ...base, plan, billingMode: "full_suite" }).totalDue).toBe(0);
+    }
+    expect(quoteAddOnPurchase({ ...base, plan: "growth", billingMode: "modular" }).totalDue).toBe(150000);
+  });
+
   test("free modules produce nothing to pay", () => {
     const quote = quoteAddOnPurchase({
       moduleKeys: ["dashboard", "attendance", "staff", "operations"],

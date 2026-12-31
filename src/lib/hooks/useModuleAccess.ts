@@ -22,6 +22,7 @@ import {
   isModuleInFeatureStage,
   type ModuleKey,
 } from "@/lib/modules/catalog";
+import { canUseDocuments } from "@/lib/billing/plan-access";
 import { DEFAULT_FEATURE_STAGE, type FeatureStage } from "@/lib/featureStages";
 
 interface EntitlementLite {
@@ -91,7 +92,9 @@ export function useModuleAccess() {
     }
     let cancelled = false;
     const cached = readCache(schoolId);
-    if (cached) {
+    // A saved "no pack" answer is asked again: the payment may be confirmed by now.
+    const locked = cached && !canUseDocuments({ ...school, billing_mode: cached.billing_mode }, cached.entitlements);
+    if (cached && !locked) {
       setCtx(cached);
       setLoaded(true);
       return;
@@ -132,6 +135,11 @@ export function useModuleAccess() {
   }, [schoolId, user]);
 
   function isModuleAllowed(moduleKey: ModuleKey): boolean {
+    // Plan and bought pack decide this one. Without the context, leave it to the proxy.
+    if (moduleKey === "documents") {
+      if (!ctx) return true;
+      return canUseDocuments({ ...school, billing_mode: ctx.billing_mode, is_tester: ctx.is_tester }, ctx.entitlements);
+    }
     if (ctx?.is_tester) return true;
     if (!ctx) {
       // Cached/fetched context unavailable: fall back to feature-stage logic
@@ -161,7 +169,7 @@ export function useModuleAccess() {
       return isModuleAllowed(moduleKey);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ctx, featureStage],
+    [ctx, featureStage, school],
   );
 
   return { loaded, ctx, isModuleAllowed, canAccessPath, invalidateModuleAccessCache };

@@ -10,6 +10,8 @@ import { renderPrintablePaper } from "@/lib/exam/render-form";
 import { printDocument } from "@/lib/print-window";
 
 jest.mock("@/lib/print-window", () => ({ printDocument: jest.fn(() => true) }));
+const mockAllowed = jest.fn(() => true);
+jest.mock("@/lib/hooks/useModuleAccess", () => ({ useModuleAccess: () => ({ isModuleAllowed: mockAllowed }) }));
 
 const SOURCE = `MATHEMATICS END OF TERM TEST
 Class: P.7
@@ -91,6 +93,19 @@ describe("renderPrintablePaper", () => {
 });
 
 describe("PrintPaperButton", () => {
+  it("offers the Documents pack instead when the school does not have it", () => {
+    mockAllowed.mockReturnValueOnce(false);
+    render(<PrintPaperButton paper={paper()} />);
+    expect(screen.getByRole("link", { name: /Documents pack/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("says on paper when a question's picture is missing", () => {
+    const broken = paper();
+    broken.questions[0].diagrams = [{ page: 1, label: "figure", imageDataUri: "", imageKind: "crop" }];
+    expect(renderPrintablePaper(broken).body).toContain("picture for this question is missing");
+  });
+
   it("sends the pupil copy to the print window", () => {
     render(<PrintPaperButton paper={paper()} schoolName="Hill School" title="Holiday work" className="P.7" />);
     fireEvent.click(screen.getByRole("button", { name: "Print / Save as PDF" }));

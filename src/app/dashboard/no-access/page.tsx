@@ -37,6 +37,12 @@ export default function NoAccessPage() {
         message: `This screen opens when your school is on ${plan}. Nothing you have saved is lost.`,
       };
     }
+    if (reason === "feature" && moduleName === "documents") {
+      return {
+        title: "Documents pack needed",
+        message: "Your head teacher or bursar can get it under Settings, Billing & Plans.",
+      };
+    }
     if (reason === "feature") {
       return {
         title: "Upgrade required",

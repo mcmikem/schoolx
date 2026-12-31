@@ -385,10 +385,11 @@ export function quotePlanPurchase(params: {
   };
 }
 
+const PLANS_WITH_DOCUMENTS: PlanKey[] = ["growth", "enterprise", "lifetime"];
+
 /**
  * Quote for buying add-on modules (annual license, sized to the school).
- * Only modules NOT already included by the plan's feature stage should be
- * quoted — pass the school's billing context so duplicated lines never happen.
+ * Only packs NOT already included by the school's plan are quoted — pass the school's billing context so duplicated lines never happen.
  */
 export function quoteAddOnPurchase(params: {
   moduleKeys: ModuleKey[];
@@ -409,7 +410,12 @@ export function quoteAddOnPurchase(params: {
   const packs = new Set(moduleKeys.map((key) => getPackForModule(key)).filter((pack) => pack !== undefined));
 
   for (const pack of packs) {
-    if (billingMode !== "modular" && planStage && pack.modules.every((key) => isModuleInFeatureStage(planStage, key))) {
+    // Documents sits in every stage, so the plan itself says whether it is included.
+    const includedInPlan =
+      pack.key === "documents"
+        ? plan !== undefined && PLANS_WITH_DOCUMENTS.includes(plan)
+        : planStage !== undefined && pack.modules.every((key) => isModuleInFeatureStage(planStage, key));
+    if (billingMode !== "modular" && includedInPlan) {
       // Already included by the plan — no charge, no noise line.
       continue;
     }

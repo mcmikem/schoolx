@@ -852,6 +852,7 @@ CREATE TABLE IF NOT EXISTS fee_adjustments (
     notes TEXT,
     recorded_by UUID REFERENCES users(id),
     deleted_at TIMESTAMPTZ,
+    deleted_by UUID REFERENCES users(id) ON DELETE SET NULL,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_fee_adjustments_student ON fee_adjustments(student_id);
@@ -4001,8 +4002,7 @@ CREATE TABLE IF NOT EXISTS school_module_entitlements (
 CREATE INDEX IF NOT EXISTS idx_school_module_entitlements_school_status ON school_module_entitlements (school_id, status);
 CREATE INDEX IF NOT EXISTS idx_school_module_entitlements_module ON school_module_entitlements (module_key);
 ALTER TABLE school_module_entitlements ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "School users read own entitlements" ON school_module_entitlements FOR SELECT TO authenticated USING (school_id = my_school_id() OR is_school_admin());
-CREATE POLICY "School admins manage entitlements" ON school_module_entitlements FOR ALL TO authenticated USING (school_id = my_school_id() AND is_school_admin()) WITH CHECK (school_id = my_school_id() AND is_school_admin());
+CREATE POLICY "School users read own entitlements" ON school_module_entitlements FOR SELECT TO authenticated USING (school_id = my_school_id() OR is_super_admin());
 
 -- ============================================
 -- SCHOOL MODULE PURCHASES TABLE
@@ -4026,8 +4026,7 @@ CREATE TABLE IF NOT EXISTS school_module_purchases (
 CREATE INDEX IF NOT EXISTS idx_school_module_purchases_school_status ON school_module_purchases (school_id, purchase_status);
 CREATE INDEX IF NOT EXISTS idx_school_module_purchases_module ON school_module_purchases (module_key);
 ALTER TABLE school_module_purchases ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "School users read own purchases" ON school_module_purchases FOR SELECT TO authenticated USING (school_id = my_school_id() OR is_school_admin());
-CREATE POLICY "School admins manage purchases" ON school_module_purchases FOR ALL TO authenticated USING (school_id = my_school_id() AND is_school_admin()) WITH CHECK (school_id = my_school_id() AND is_school_admin());
+CREATE POLICY "School users read own purchases" ON school_module_purchases FOR SELECT TO authenticated USING (school_id = my_school_id() OR is_super_admin());
 
 -- ============================================
 -- SUPPORT TICKETS TABLE
@@ -5936,3 +5935,116 @@ COMMENT ON TABLE public.school_payment_provider_configs IS
   'School-scoped mobile-money collection credentials encrypted by the application; never returned to browsers.';
 COMMENT ON TABLE public.parent_mobile_money_payments IS
   'Parent mobile-money payment intents. Pending intents do not credit a wallet or reduce a fee balance.';
+
+-- From migration 20261231000004_close_app_database_gaps.
+-- Payment webhooks claim an event by marking it 'processing'.
+alter table public.webhook_events drop constraint if exists webhook_events_status_check;
+alter table public.webhook_events
+  add constraint webhook_events_status_check
+  check (status in ('received', 'processing', 'processed', 'failed'));
+
+-- student_enrollments could be written but never read back.
+drop policy if exists student_enrollments_select on public.student_enrollments;
+create policy student_enrollments_select on public.student_enrollments
+  for select to authenticated
+  using (
+    (
+      public.is_staff_role()
+      and student_id in (select id from public.students where school_id = public.my_school_id())
+    )
+    or student_id in (select public.my_student_ids())
+    or public.is_super_admin()
+  );
+
+-- Pictures on notices. Public like the other picture buckets, because parents
+-- and pupils open them by address. Staff add them under their school's folder.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('notices', 'notices', true, 5242880, array['image/jpeg', 'image/png', 'image/webp', 'image/gif'])
+on conflict (id) do nothing;
+
+drop policy if exists "School staff add notice pictures" on storage.objects;
+create policy "School staff add notice pictures" on storage.objects
+  for insert to authenticated
+  with check (
+    bucket_id = 'notices'
+    and (
+      (public.is_staff_role() and (storage.foldername(name))[1] = public.my_school_id()::text)
+      or public.is_super_admin()
+    )
+  );
+
+drop policy if exists "School staff remove notice pictures" on storage.objects;
+create policy "School staff remove notice pictures" on storage.objects
+  for delete to authenticated
+  using (
+    bucket_id = 'notices'
+    and (
+      (public.is_staff_role() and (storage.foldername(name))[1] = public.my_school_id()::text)
+      or public.is_super_admin()
+    )
+  );
+-- Parent and pupil logins could add, change and delete school records (fees,
+-- payments, marks, salaries...) because many policies only checked the school.
+-- A restrictive policy is ANDed with the existing ones, so staff are unaffected
+-- and reading does not change. Parents and pupils keep writing what the app
+-- needs: messages, canteen orders, paper answers, feedback and reports.
+
+create or replace function public.is_family_only()
+returns boolean
+language sql
+stable
+security definer
+set search_path to 'public'
+as $$
+  select exists (
+    select 1 from public.users u
+    where u.auth_id = auth.uid()
+      and u.role in ('parent', 'student')
+      and not exists (
+        select 1 from public.user_roles ur
+        where ur.user_id = u.id and ur.role::text not in ('parent', 'student')
+      )
+  );
+$$;
+
+do $$
+declare
+  t text;
+begin
+  foreach t in array array[
+    'assessment_sittings', 'asset_assignments', 'assets', 'auto_planner_config',
+    'automated_message_logs', 'behavior_logs', 'budget_items', 'bursaries',
+    'canteen_items', 'clearance_records', 'co_curricular_activities',
+    'dropout_interventions', 'exam_scores', 'exams', 'expense_approvals',
+    'fee_adjustments', 'fee_payments', 'fee_structure', 'health_visits',
+    'homework_submissions', 'inventory_alerts', 'leave_approvals',
+    'leave_requests', 'lesson_plan_generations', 'lesson_plans', 'library_books',
+    'library_checkouts', 'library_issues', 'meal_scan_logs', 'other_income',
+    'payment_history', 'payment_plan_installments', 'payment_plans', 'payments',
+    'payroll_deductions', 'payroll_history', 'payroll_records',
+    'payroll_summaries', 'promotion_history', 'receipts', 'report_templates',
+    'requirement_items', 'salary_payments', 'scan_event_logs', 'scheme_of_work',
+    'sms_automations', 'sms_logs', 'sms_quota', 'sms_templates', 'sms_triggers',
+    'sms_usage', 'staff', 'staff_attendance', 'staff_reviews', 'student_conduct',
+    'student_enrollments', 'student_fees', 'student_promotions',
+    'student_requirements', 'student_transfers', 'subject_allocations',
+    'syllabus', 'syllabus_timeline', 'teacher_substitutions',
+    'teacher_timetable', 'timetable_constraints', 'timetable_slots',
+    'transport_routes', 'transport_students', 'uneb_candidates',
+    'uneb_remittances'
+  ]
+  loop
+    if to_regclass('public.' || t) is null then
+      continue;
+    end if;
+    execute format('drop policy if exists family_no_insert on public.%I', t);
+    execute format('drop policy if exists family_no_update on public.%I', t);
+    execute format('drop policy if exists family_no_delete on public.%I', t);
+    execute format(
+      'create policy family_no_insert on public.%I as restrictive for insert to authenticated with check (not public.is_family_only())', t);
+    execute format(
+      'create policy family_no_update on public.%I as restrictive for update to authenticated using (not public.is_family_only())', t);
+    execute format(
+      'create policy family_no_delete on public.%I as restrictive for delete to authenticated using (not public.is_family_only())', t);
+  end loop;
+end $$;

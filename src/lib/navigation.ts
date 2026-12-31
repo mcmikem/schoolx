@@ -124,6 +124,7 @@ export const navigationByRole: Record<NavigationRole, readonly NavGroup[]> = dee
           label: "Reports",
           icon: "analytics",
         },
+        { href: "/dashboard/letters", label: "Letters", icon: "mail" },
         {
           href: "/dashboard/timetable",
           label: "Timetable",
@@ -335,6 +336,7 @@ export const navigationByRole: Record<NavigationRole, readonly NavGroup[]> = dee
       defaultOpen: true,
       items: [
         { href: "/dashboard/students", label: "Students", icon: "group" },
+        { href: "/dashboard/letters", label: "Letters", icon: "mail" },
         {
           href: "/dashboard/timetable",
           label: "Timetable",
@@ -631,6 +633,7 @@ export const navigationByRole: Record<NavigationRole, readonly NavGroup[]> = dee
       label: "Services",
       defaultOpen: false,
       items: [
+        { href: "/dashboard/letters", label: "Letters", icon: "mail" },
         { href: "/dashboard/messages", label: "Messages", icon: "chat" },
         { href: "/dashboard/health", label: "Health", icon: "local_hospital" },
         {
@@ -703,6 +706,7 @@ export const navigationByRole: Record<NavigationRole, readonly NavGroup[]> = dee
       label: "System",
       defaultOpen: false,
       items: [
+        { href: "/dashboard/letters", label: "Letters", icon: "mail" },
         { href: "/dashboard/messages", label: "Messages", icon: "chat" },
         { href: "/dashboard/parent-inbox", label: "Parent Inbox", icon: "inbox" },
         { href: "/dashboard/settings", label: "Settings", icon: "settings" },
@@ -730,6 +734,7 @@ export const navigationByRole: Record<NavigationRole, readonly NavGroup[]> = dee
       label: "Communication",
       defaultOpen: true,
       items: [
+        { href: "/dashboard/letters", label: "Letters", icon: "mail" },
         { href: "/dashboard/messages", label: "Social Hub", icon: "chat" },
         { href: "/dashboard/bulk-sms", label: "Bulk SMS", icon: "sms" },
       ],
@@ -873,6 +878,13 @@ export function isKnownNavigationRole(role: string | null | undefined): boolean 
 }
 
 export function getNavigationForRole(role: string): readonly NavGroup[] {
+  if (role === "board") {
+    // The board shares the head teacher's menu but not the school letterhead.
+    return navigationByRole.headmaster.map((group) => ({
+      ...group,
+      items: group.items.filter((item) => item.href !== "/dashboard/letters"),
+    }));
+  }
   if (HEADMASTER_EQUIVALENT_NAV_ROLES.some((allowedRole) => allowedRole === role)) {
     return navigationByRole.headmaster;
   }

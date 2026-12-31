@@ -44,6 +44,13 @@ const SCREENS: Record<NeededPlan, string[]> = {
     "/dashboard/uneb-registration",
     "/dashboard/moes",
     "/dashboard/moes-reports",
+    "/dashboard/canteen",
+    "/dashboard/store",
+    "/dashboard/discipline",
+    "/dashboard/behavior",
+    "/dashboard/warnings",
+    "/dashboard/assets",
+    "/dashboard/inventory",
   ],
 };
 
@@ -55,7 +62,9 @@ export const UNCOUNTED_LOGIN_ROLES = ["teacher", "parent", "student", "super_adm
 function payingPlan(school: PlanSchool | null | undefined): "starter" | "growth" | "enterprise" | null {
   if (!school || school.is_tester || school.billing_mode === "modular") return null;
   if (school.subscription_status === "trial") return null;
-  const plan = school.subscription_plan;
+  // Old rows carry the ledger's names for the same three plans.
+  const stored = school.subscription_plan ?? "";
+  const plan = { basic: "starter", premium: "growth", max: "enterprise" }[stored] ?? stored;
   return plan === "starter" || plan === "growth" || plan === "enterprise" ? plan : null;
 }
 
@@ -67,6 +76,36 @@ export function planNeededFor(school: PlanSchool | null | undefined, path: strin
   const needs = (tier: NeededPlan) => SCREENS[tier].some((p) => clean === p || clean.startsWith(`${p}/`));
   if (needs("enterprise")) return "enterprise";
   return plan === "starter" && needs("growth") ? "growth" : null;
+}
+
+export interface DocumentsEntitlement {
+  module_key: string;
+  status: string;
+  ends_at?: string | null;
+}
+
+/**
+ * Whether the school has to buy the Documents pack: it pays for Starter, or buys
+ * packs. Trials, testers, Lifetime, Growth and Enterprise have it already.
+ */
+export function needsDocumentsPack(school: PlanSchool | null | undefined): boolean {
+  if (!school || school.is_tester || school.subscription_plan === "lifetime") return false;
+  return school.billing_mode === "modular" || payingPlan(school) === "starter";
+}
+
+/** Letters and Exam Lab printing. */
+export function canUseDocuments(
+  school: PlanSchool | null | undefined,
+  entitlements: DocumentsEntitlement[],
+  now: Date = new Date(),
+): boolean {
+  if (!needsDocumentsPack(school)) return true;
+  return entitlements.some(
+    (e) =>
+      e.module_key === "documents" &&
+      (e.status === "active" || e.status === "trial") &&
+      (!e.ends_at || new Date(e.ends_at) > now),
+  );
 }
 
 export function officeLoginLimit(school: PlanSchool | null | undefined): number | null {

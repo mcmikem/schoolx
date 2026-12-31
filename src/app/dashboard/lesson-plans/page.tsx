@@ -16,6 +16,7 @@ import { ErrorState } from "@/components/EmptyState";
 import { buildAcademicYear, buildLessonProcedure, splitLessonProcedure } from "@/lib/academics-utils";
 import { getErrorMessage } from "@/lib/validation";
 import { logger } from "@/lib/logger";
+import { assertSaved } from "@/lib/syllabus-progress";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 interface LessonPlan {
@@ -23,6 +24,7 @@ interface LessonPlan {
   title: string;
   class_id: string;
   subject_id: string;
+  term?: number;
   week: number;
   lesson: number;
   duration: number;
@@ -78,6 +80,7 @@ export default function LessonPlansPage() {
   const [form, setForm] = useState({
     class_id: "",
     subject_id: "",
+    term: "",
     week: "1",
     lesson: "1",
     duration: "40",
@@ -107,7 +110,7 @@ export default function LessonPlansPage() {
           .select("*, subjects(name), classes(name)")
           .eq("school_id", school.id)
           .order("created_at", { ascending: false })
-          .limit(20)
+          .limit(200)
           .then((r) => {
             if (r.error) throw r.error;
             return r;
@@ -121,6 +124,7 @@ export default function LessonPlansPage() {
         title: row.lesson_title || row.title || "Untitled lesson",
         class_id: row.class_id,
         subject_id: row.subject_id,
+        term: row.term || undefined,
         week: row.week_number || 1,
         lesson: row.lesson_number || 1,
         duration: row.duration || 40,
@@ -155,6 +159,65 @@ export default function LessonPlansPage() {
   useEffect(() => {
     fetchPlans();
   }, [fetchPlans]);
+
+  // Arriving from the scheme or syllabus screens opens a part-filled plan.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const topic = params.get("topic");
+    if (!topic) return;
+    setForm((current) => ({
+      ...current,
+      class_id: params.get("class") || "",
+      subject_id: params.get("subject") || "",
+      term: params.get("term") || "",
+      week: params.get("week") || "1",
+      topic,
+      title: topic,
+    }));
+    setShowForm(true);
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
+
+  // The weeks already planned for the chosen class and subject this term.
+  const [schemeWeeks, setSchemeWeeks] = useState<any[]>([]);
+  useEffect(() => {
+    if (!showForm || !school?.id || !form.class_id || !form.subject_id) {
+      setSchemeWeeks([]);
+      return;
+    }
+    let current = true;
+    void Promise.resolve(
+      supabase
+        .from("scheme_of_work")
+        .select("week_number, topic, subtopics, objectives, resources")
+        .eq("school_id", school.id)
+        .eq("class_id", form.class_id)
+        .eq("subject_id", form.subject_id)
+        .eq("term", Number(form.term || currentTerm || 1))
+        .eq("academic_year", buildAcademicYear(academicYear))
+        .order("week_number"),
+    ).then(({ data, error }) => {
+      if (error) logger.warn("Could not load the scheme of work:", error);
+      if (current) setSchemeWeeks(data || []);
+    });
+    return () => {
+      current = false;
+    };
+  }, [showForm, school?.id, form.class_id, form.subject_id, form.term, currentTerm, academicYear]);
+
+  const applySchemeWeek = (weekNumber: string) => {
+    const row = schemeWeeks.find((w) => String(w.week_number) === weekNumber);
+    if (!row) return;
+    setForm((current) => ({
+      ...current,
+      week: weekNumber,
+      topic: row.topic || "",
+      title: current.title || row.topic || "",
+      subtopic: row.subtopics || "",
+      objectives: row.objectives || "",
+      resources: row.resources || current.resources,
+    }));
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -198,17 +261,16 @@ export default function LessonPlansPage() {
         lesson_date: form.lesson_date || null,
         status: selectedPlan?.status || "draft",
         academic_year: buildAcademicYear(academicYear),
-        term: currentTerm || 1,
+        term: Number(form.term || currentTerm || 1),
       };
 
       const { withTimeout, timeoutFallback } = await import("@/lib/hooks/utils");
       const query = selectedPlan
-        ? supabase.from("lesson_plans").update(payload).eq("id", selectedPlan.id)
-        : supabase.from("lesson_plans").insert(payload);
+        ? supabase.from("lesson_plans").update(payload).eq("id", selectedPlan.id).select("id")
+        : supabase.from("lesson_plans").insert(payload).select("id");
 
       const planResult = await withTimeout(query, 15000, timeoutFallback());
-      const error = planResult?.error;
-      if (error) throw error;
+      assertSaved(planResult, { expectRows: Boolean(selectedPlan) });
 
       toast.success(selectedPlan ? "Lesson plan updated!" : "Lesson plan saved!");
       setShowForm(false);
@@ -227,6 +289,7 @@ export default function LessonPlansPage() {
     setForm({
       class_id: "",
       subject_id: "",
+      term: "",
       week: "1",
       lesson: "1",
       duration: "40",
@@ -251,6 +314,7 @@ export default function LessonPlansPage() {
     setForm({
       class_id: plan.class_id,
       subject_id: plan.subject_id,
+      term: plan.term ? String(plan.term) : "",
       week: String(plan.week),
       lesson: String(plan.lesson),
       duration: String(plan.duration),
@@ -283,12 +347,11 @@ export default function LessonPlansPage() {
     try {
       const { withTimeout, timeoutFallback } = await import("@/lib/hooks/utils");
       const delPlanResult = await withTimeout(
-        supabase.from("lesson_plans").delete().eq("id", selectedPlan.id),
+        supabase.from("lesson_plans").delete().eq("id", selectedPlan.id).select("id"),
         15000,
         timeoutFallback(),
       );
-      const error = delPlanResult?.error;
-      if (error) throw error;
+      assertSaved(delPlanResult, { expectRows: true });
       toast.success("Lesson plan deleted");
       setShowForm(false);
       setSelectedPlan(null);
@@ -395,8 +458,11 @@ export default function LessonPlansPage() {
               <form onSubmit={handleSubmit} className="space-y-6 p-4 sm:p-6">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4">
                   <div>
-                    <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="class">Class *</label>
-                    <select id="class"
+                    <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="class">
+                      Class *
+                    </label>
+                    <select
+                      id="class"
                       value={form.class_id}
                       onChange={(e) => setForm({ ...form, class_id: e.target.value })}
                       className="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-sm"
@@ -411,8 +477,11 @@ export default function LessonPlansPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="subject">Subject *</label>
-                    <select id="subject"
+                    <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="subject">
+                      Subject *
+                    </label>
+                    <select
+                      id="subject"
                       value={form.subject_id}
                       onChange={(e) => setForm({ ...form, subject_id: e.target.value })}
                       className="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-sm"
@@ -427,8 +496,26 @@ export default function LessonPlansPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="week">Week</label>
-                    <select id="week"
+                    <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="plan-term">
+                      Term
+                    </label>
+                    <select
+                      id="plan-term"
+                      value={form.term || String(currentTerm || 1)}
+                      onChange={(e) => setForm({ ...form, term: e.target.value })}
+                      className="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-sm"
+                    >
+                      <option value="1">Term 1</option>
+                      <option value="2">Term 2</option>
+                      <option value="3">Term 3</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="week">
+                      Week
+                    </label>
+                    <select
+                      id="week"
                       value={form.week}
                       onChange={(e) => setForm({ ...form, week: e.target.value })}
                       className="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-sm"
@@ -441,8 +528,11 @@ export default function LessonPlansPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="lesson">Lesson #</label>
-                    <select id="lesson"
+                    <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="lesson">
+                      Lesson #
+                    </label>
+                    <select
+                      id="lesson"
                       value={form.lesson}
                       onChange={(e) => setForm({ ...form, lesson: e.target.value })}
                       className="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-sm"
@@ -455,6 +545,27 @@ export default function LessonPlansPage() {
                     </select>
                   </div>
                 </div>
+
+                {schemeWeeks.length > 0 && (
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="from-scheme">
+                      Take from scheme of work
+                    </label>
+                    <select
+                      id="from-scheme"
+                      value=""
+                      onChange={(e) => applySchemeWeek(e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-sm"
+                    >
+                      <option value="">Choose a week to fill topic and objectives</option>
+                      {schemeWeeks.map((w) => (
+                        <option key={w.week_number} value={w.week_number}>
+                          Week {w.week_number}: {w.topic}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
@@ -472,8 +583,11 @@ export default function LessonPlansPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="duration-min">Duration (min)</label>
-                    <select id="duration-min"
+                    <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="duration-min">
+                      Duration (min)
+                    </label>
+                    <select
+                      id="duration-min"
                       value={form.duration}
                       onChange={(e) => setForm({ ...form, duration: e.target.value })}
                       className="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-sm"
@@ -487,8 +601,11 @@ export default function LessonPlansPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="lesson-date">Lesson Date</label>
-                  <input id="lesson-date"
+                  <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="lesson-date">
+                    Lesson Date
+                  </label>
+                  <input
+                    id="lesson-date"
                     type="date"
                     value={form.lesson_date}
                     onChange={(e) => setForm({ ...form, lesson_date: e.target.value })}
@@ -512,8 +629,11 @@ export default function LessonPlansPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="subtopic">Subtopic</label>
-                    <input id="subtopic"
+                    <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="subtopic">
+                      Subtopic
+                    </label>
+                    <input
+                      id="subtopic"
                       type="text"
                       value={form.subtopic}
                       onChange={(e) => setForm({ ...form, subtopic: e.target.value })}
@@ -524,8 +644,11 @@ export default function LessonPlansPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="learning-objectives">Learning Objectives</label>
-                  <textarea id="learning-objectives"
+                  <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="learning-objectives">
+                    Learning Objectives
+                  </label>
+                  <textarea
+                    id="learning-objectives"
                     value={form.objectives}
                     onChange={(e) => setForm({ ...form, objectives: e.target.value })}
                     className="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-sm"
@@ -538,8 +661,11 @@ export default function LessonPlansPage() {
                   <h3 className="text-sm font-bold text-[var(--t1)]">Lesson Structure</h3>
 
                   <div>
-                    <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="introduction-5-min">Introduction (5 min)</label>
-                    <textarea id="introduction-5-min"
+                    <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="introduction-5-min">
+                      Introduction (5 min)
+                    </label>
+                    <textarea
+                      id="introduction-5-min"
                       value={form.introduction}
                       onChange={(e) => setForm({ ...form, introduction: e.target.value })}
                       className="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-sm"
@@ -549,8 +675,11 @@ export default function LessonPlansPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="presentation-15-min">Presentation (15 min)</label>
-                    <textarea id="presentation-15-min"
+                    <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="presentation-15-min">
+                      Presentation (15 min)
+                    </label>
+                    <textarea
+                      id="presentation-15-min"
                       value={form.presentation}
                       onChange={(e) => setForm({ ...form, presentation: e.target.value })}
                       className="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-sm"
@@ -560,8 +689,11 @@ export default function LessonPlansPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="consolidation-15-min">Consolidation (15 min)</label>
-                    <textarea id="consolidation-15-min"
+                    <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="consolidation-15-min">
+                      Consolidation (15 min)
+                    </label>
+                    <textarea
+                      id="consolidation-15-min"
                       value={form.consolidation}
                       onChange={(e) => setForm({ ...form, consolidation: e.target.value })}
                       className="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-sm"
@@ -571,8 +703,11 @@ export default function LessonPlansPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="evaluation-5-min">Evaluation (5 min)</label>
-                    <textarea id="evaluation-5-min"
+                    <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="evaluation-5-min">
+                      Evaluation (5 min)
+                    </label>
+                    <textarea
+                      id="evaluation-5-min"
                       value={form.evaluation}
                       onChange={(e) => setForm({ ...form, evaluation: e.target.value })}
                       className="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-sm"
@@ -584,8 +719,11 @@ export default function LessonPlansPage() {
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="resources">Resources</label>
-                    <textarea id="resources"
+                    <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="resources">
+                      Resources
+                    </label>
+                    <textarea
+                      id="resources"
                       value={form.resources}
                       onChange={(e) => setForm({ ...form, resources: e.target.value })}
                       className="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-sm"
@@ -594,8 +732,11 @@ export default function LessonPlansPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="homework">Homework</label>
-                    <textarea id="homework"
+                    <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="homework">
+                      Homework
+                    </label>
+                    <textarea
+                      id="homework"
                       value={form.homework}
                       onChange={(e) => setForm({ ...form, homework: e.target.value })}
                       className="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-sm"

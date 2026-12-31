@@ -520,17 +520,21 @@ async function applyIntent(
 
   if (intent.type === "module") {
     // Extend or create entitlements for each module, stacking on any
-    // unexpired end date so renewals never shorten coverage.
-    const moduleKeys = (intent.moduleKeys || []).map((k) => resolveModuleKey(k));
+    // unexpired end date so renewals never shorten coverage. Every row is saved
+    // in one write and any failure throws, so the payment stays pending and a
+    // retry cannot extend half a pack twice.
+    const moduleKeys = [...new Set((intent.moduleKeys || []).map((k) => resolveModuleKey(k)))];
     const now = new Date();
+    const rows = [];
 
     for (const key of moduleKeys) {
-      const { data: existing } = await admin
+      const { data: existing, error: readError } = await admin
         .from("school_module_entitlements")
-        .select("id, starts_at, ends_at")
+        .select("starts_at, ends_at")
         .eq("school_id", schoolId)
         .eq("module_key", key)
         .maybeSingle();
+      if (readError) throw new BillingError(`Failed to read the add-on: ${readError.message}`, 500);
 
       let startBase = new Date(now);
       if (existing?.ends_at && new Date(existing.ends_at).getTime() > now.getTime()) {
@@ -540,28 +544,19 @@ async function applyIntent(
       const newEnd = new Date(startBase);
       newEnd.setMonth(newEnd.getMonth() + months);
 
-      if (existing) {
-        await admin
-          .from("school_module_entitlements")
-          .update({
-            status: "active",
-            starts_at: (existing.starts_at as string) || now.toISOString(),
-            ends_at: newEnd.toISOString(),
-          })
-          .eq("id", existing.id);
-      } else {
-        await admin.from("school_module_entitlements").upsert(
-          {
-            school_id: schoolId,
-            module_key: key,
-            status: "active",
-            starts_at: now.toISOString(),
-            ends_at: newEnd.toISOString(),
-          },
-          { onConflict: "school_id,module_key" },
-        );
-      }
+      rows.push({
+        school_id: schoolId,
+        module_key: key,
+        status: "active",
+        starts_at: (existing?.starts_at as string) || now.toISOString(),
+        ends_at: newEnd.toISOString(),
+      });
     }
+
+    const { error: saveError } = await admin
+      .from("school_module_entitlements")
+      .upsert(rows, { onConflict: "school_id,module_key" });
+    if (saveError) throw new BillingError(`Failed to turn on the add-on: ${saveError.message}`, 500);
 
     // Purchases can breathe life back into an expired school deal for that
     // module only; school plan untouched.
