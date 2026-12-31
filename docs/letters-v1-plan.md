@@ -77,10 +77,9 @@ Templates are a static list in code: end of term, visitation day, parents' meeti
 
 ## Build order
 
-1. **Print only.** Renderer, templates, letterhead from existing school details, editor, print. No database change. This can go to a head for feedback.
+1. **Print only.** Renderer, templates, letterhead from existing school details, signature image, editor, print. No database change. This can go to a head for feedback.
 2. **Letterhead setup.** Pre-printed mode, motto, address, extra line, two-up.
 3. **Save and issue.** Migration, drafts, issue function, reference numbers, copy.
-4. **Signature.** Optional signature image on issued letters.
 
 ## Tests
 
@@ -91,9 +90,12 @@ Templates are a static list in code: end of term, visitation day, parents' meeti
 
 ## Decision: the signature
 
-The signature image sits in the `school-logos` bucket, which anyone with the link can read. Only school admins can replace it, but any member of the school who can see the address could copy it.
+Version one prints the head teacher's signature image (`schools.signature_headteacher_url`).
 
-Recommended for version one: print a blank signature line and let the head sign by hand. Add the image (step 4) only after moving signatures to a private bucket, which also touches report cards. So "only the head can sign" is not true of the image until then.
+- Offered only when the head teacher or a school admin is printing, behind a tick box. Anyone else, or a school with no signature uploaded, gets a blank line.
+- Once letters can be issued (step 3), an issued letter carries the signature the head applied.
+
+Known limit: the image sits in the `school-logos` bucket, which anyone with the link can read. Only school admins can replace it, but someone who has the address could copy it. The tick box controls what the app prints, not copies of the image. Moving signatures to a private bucket is separate work that also touches report cards.
 
 ## To ask the head teachers
 
