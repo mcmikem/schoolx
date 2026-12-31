@@ -1,6 +1,9 @@
 import { canWriteLetters, signatureFor } from "@/lib/letters/access";
+import { DEFAULT_LETTERHEAD, normalizeLetterhead } from "@/lib/letters/letterhead";
 import { escapeHtml, findBlanks, markupToHtml } from "@/lib/letters/markup";
 import {
+  effectiveLayout,
+  fitsHalfPage,
   formatLetterDate,
   letterheadHtml,
   letterPreviewDocument,
@@ -242,5 +245,54 @@ describe("the head teacher's signature", () => {
     image.dispatchEvent(new Event("load"));
     await printing;
     expect(target.print).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("letterhead settings and layout", () => {
+  const preprinted = {
+    ...DEFAULT_LETTERHEAD,
+    mode: "preprinted" as const,
+    topMarginMm: 55,
+  };
+
+  it("repairs whatever was stored", () => {
+    expect(normalizeLetterhead(null)).toEqual(DEFAULT_LETTERHEAD);
+    expect(normalizeLetterhead("junk")).toEqual(DEFAULT_LETTERHEAD);
+    expect(normalizeLetterhead({ mode: "x", topMarginMm: 9999 }).topMarginMm).toBe(120);
+    expect(normalizeLetterhead({ topMarginMm: "2" }).topMarginMm).toBe(15);
+    expect(normalizeLetterhead({ topMarginMm: "50; } body{" }).topMarginMm).toBe(45);
+  });
+
+  it("leaves the top of pre-printed paper empty on the first sheet only", () => {
+    const doc = parse(renderLetter(school, letter, { letterhead: preprinted }));
+    expect(doc.querySelector(".letterhead")).toBeNull();
+    expect(letterStyles("#000000", { letterhead: preprinted })).toContain("@page :first { margin-top: 55mm; }");
+    expect(letterStyles("#000000")).not.toContain("@page :first");
+    expect(letterPreviewDocument(school, letter, { letterhead: preprinted })).toContain("padding: 55mm 18mm 16mm");
+  });
+
+  it("hides the motto and adds the extra line", () => {
+    const head = letterheadHtml(school, {
+      ...DEFAULT_LETTERHEAD,
+      showMotto: false,
+      extraLine: "Reg <12>",
+    });
+    expect(head).not.toContain("Work and Pray");
+    expect(head).toContain("<p>Reg &lt;12&gt;</p>");
+  });
+
+  it("prints two copies on one sheet", () => {
+    const doc = parse(renderLetter(school, letter, { layout: "two_up" }));
+    expect(doc.querySelectorAll(".copy .letter")).toHaveLength(2);
+    expect(letterStyles("#000000", { layout: "two_up" })).toContain("margin: 0");
+  });
+
+  it("never cuts pre-printed paper in two", () => {
+    expect(effectiveLayout({ letterhead: preprinted, layout: "two_up" })).toBe("full");
+  });
+
+  it("knows what fits in half a page", () => {
+    expect(fitsHalfPage(400)).toBe(true);
+    expect(fitsHalfPage(520)).toBe(false);
   });
 });

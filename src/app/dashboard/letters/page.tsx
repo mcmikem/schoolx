@@ -5,6 +5,7 @@ import { PageErrorBoundary } from "@/components/PageErrorBoundary";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { EmptyState } from "@/components/EmptyState";
 import { useToast } from "@/components/Toast";
+import { LetterheadSetup, type LetterheadValues } from "@/components/letters/LetterheadSetup";
 import { Card, CardBody } from "@/components/ui/Card";
 import { Button } from "@/components/ui/index";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -12,10 +13,26 @@ import LoadingState from "@/components/ui/LoadingState";
 import { useAuth } from "@/lib/auth-context";
 import { getKampalaDate } from "@/lib/kampala-date";
 import { canUseSignature, canWriteLetters, signatureFor } from "@/lib/letters/access";
+import {
+  DEFAULT_LETTERHEAD,
+  LETTERHEAD_KEY,
+  normalizeLetterhead,
+  type LetterheadSettings,
+} from "@/lib/letters/letterhead";
 import { findBlanks } from "@/lib/letters/markup";
-import { letterPreviewDocument, letterStyles, renderLetter, type LetterContent } from "@/lib/letters/render";
+import {
+  effectiveLayout,
+  fitsHalfPage,
+  letterPreviewDocument,
+  letterStyles,
+  renderLetter,
+  type LetterContent,
+  type LetterLayout,
+} from "@/lib/letters/render";
 import { LETTER_TEMPLATES, type LetterTemplate } from "@/lib/letters/templates";
 import { printDocument } from "@/lib/print-window";
+import { loadSchoolSetting, saveSchoolSetting } from "@/lib/school-settings";
+import { supabase } from "@/lib/supabase";
 
 /** A4 at CSS pixels (96 per inch). */
 const PAGE_WIDTH = 794;
@@ -72,8 +89,34 @@ function LetterPreview({ html }: { html: string }) {
   );
 }
 
+/** Lays the two-up letter out off screen to see whether one copy fits its half. */
+function HalfPageCheck({ html, onResult }: { html: string; onResult: (fits: boolean) => void }) {
+  return (
+    <iframe
+      title="Half page check"
+      aria-hidden="true"
+      tabIndex={-1}
+      sandbox="allow-same-origin"
+      srcDoc={html}
+      onLoad={(event) => {
+        // Load waits for the logo and signature, so the height is the real one.
+        const copy = event.currentTarget.contentDocument?.querySelector<HTMLElement>(".copy .letter");
+        if (copy) onResult(fitsHalfPage(copy.offsetHeight));
+      }}
+      style={{
+        position: "fixed",
+        left: -10000,
+        top: 0,
+        width: PAGE_WIDTH,
+        height: PAGE_HEIGHT,
+        border: 0,
+      }}
+    />
+  );
+}
+
 function LetterEditor() {
-  const { user, school } = useAuth();
+  const { user, school, isDemo, refreshSchool } = useAuth();
   const toast = useToast();
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const [templateKey, setTemplateKey] = useState(LETTER_TEMPLATES[0].key);
@@ -88,6 +131,42 @@ function LetterEditor() {
   const maySign = canUseSignature(user);
   const signatureUrl = signatureFor(user, school, printSignature);
   const signed = useMemo(() => ({ ...letter, signatureUrl }), [letter, signatureUrl]);
+
+  const [letterhead, setLetterhead] = useState<LetterheadSettings>(DEFAULT_LETTERHEAD);
+  const [settingUp, setSettingUp] = useState(false);
+  const [layout, setLayout] = useState<LetterLayout>("full");
+  const [tooLong, setTooLong] = useState(false);
+  // The demo has no database, so its letterhead edits live on this screen only.
+  const [demoText, setDemoText] = useState<{
+    motto: string;
+    address: string;
+  } | null>(null);
+  const schoolId = school?.id;
+  const head = useMemo(() => (school && demoText ? { ...school, ...demoText } : school), [school, demoText]);
+
+  useEffect(() => {
+    if (!schoolId || isDemo) return;
+    let cancelled = false;
+    loadSchoolSetting<unknown>(schoolId, LETTERHEAD_KEY, null).then((stored) => {
+      if (!cancelled) setLetterhead(normalizeLetterhead(stored));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [schoolId, isDemo]);
+
+  const wanted = effectiveLayout({ letterhead, layout });
+  const options = useMemo(
+    () => ({
+      letterhead,
+      layout: wanted === "two_up" && !tooLong ? ("two_up" as const) : ("full" as const),
+    }),
+    [letterhead, wanted, tooLong],
+  );
+  const checkHtml = useMemo(
+    () => (head && wanted === "two_up" ? letterPreviewDocument(head, signed, { letterhead, layout: "two_up" }) : ""),
+    [head, signed, letterhead, wanted],
+  );
 
   const template = LETTER_TEMPLATES.find((item) => item.key === templateKey) ?? LETTER_TEMPLATES[0];
   const edited =
@@ -153,13 +232,34 @@ function LetterEditor() {
     () => findBlanks([letter.recipient, letter.title, letter.body, letter.signatoryName].join("\n")),
     [letter],
   );
-  const previewHtml = useMemo(() => (school ? letterPreviewDocument(school, signed) : ""), [school, signed]);
+  const previewHtml = useMemo(
+    () => (head ? letterPreviewDocument(head, signed, options) : ""),
+    [head, signed, options],
+  );
 
-  if (!school) return <LoadingState />;
+  if (!school || !head) return <LoadingState />;
+
+  const saveLetterhead = async (values: LetterheadValues) => {
+    const text = { motto: values.motto, address: values.address };
+    if (isDemo) {
+      setDemoText(text);
+    } else {
+      if (text.motto !== (school.motto ?? "") || text.address !== (school.address ?? "")) {
+        // Row security refuses silently, so ask for the row back.
+        const { data, error } = await supabase.from("schools").update(text).eq("id", school.id).select("id");
+        if (error) throw error;
+        if (!data?.length) throw new Error("School details were not updated");
+        await refreshSchool();
+      }
+      await saveSchoolSetting(school.id, LETTERHEAD_KEY, values.settings);
+    }
+    setLetterhead(values.settings);
+    toast.success("Letterhead saved");
+  };
 
   const print = () => {
-    const opened = printDocument(letter.title.trim() || "Letter", renderLetter(school, signed), {
-      styles: letterStyles(school.primary_color),
+    const opened = printDocument(letter.title.trim() || "Letter", renderLetter(head, signed, options), {
+      styles: letterStyles(head.primary_color, options),
     });
     if (!opened) toast.error("The print window was blocked. Allow pop-ups for this site, then try again.");
   };
@@ -174,9 +274,16 @@ function LetterEditor() {
         title="Letters"
         subtitle="Write a letter or circular on the school letterhead, then print it or save it as a PDF. Letters are not saved yet."
         actions={
-          <Button onClick={print} disabled={!letter.body.trim()}>
-            Print / Save as PDF
-          </Button>
+          <>
+            {maySign && (
+              <Button variant="outline" onClick={() => setSettingUp(true)}>
+                Letterhead
+              </Button>
+            )}
+            <Button onClick={print} disabled={!letter.body.trim()}>
+              Print / Save as PDF
+            </Button>
+          </>
         }
       />
 
@@ -268,6 +375,20 @@ function LetterEditor() {
               </label>
             </div>
 
+            {letterhead.mode === "app" && (
+              <label className="block">
+                <span className={labelClass}>Copies on each sheet</span>
+                <select
+                  className={fieldClass}
+                  value={layout}
+                  onChange={(e) => setLayout(e.target.value as LetterLayout)}
+                >
+                  <option value="full">One, on a full page</option>
+                  <option value="two_up">Two, to cut apart (short letters)</option>
+                </select>
+              </label>
+            )}
+
             {maySign &&
               (school.signature_headteacher_url ? (
                 <label className="flex min-h-11 items-center gap-3 text-sm text-[var(--t1)]">
@@ -293,9 +414,32 @@ function LetterEditor() {
               Still to fill in: {blanks.join(", ")}
             </p>
           )}
+          {wanted === "two_up" && tooLong && (
+            <p role="status" className="rounded-xl bg-[var(--amber-soft)] px-3 py-2 text-sm text-[var(--amber-ink)]">
+              This letter is too long for half a page, so it will print on a full page.
+            </p>
+          )}
+          {letterhead.mode === "preprinted" && (
+            <p className="text-sm text-[var(--t3)]">
+              The blank space at the top is for your printed letterhead. Put that paper in the printer.
+            </p>
+          )}
           <LetterPreview html={previewHtml} />
+          {checkHtml && <HalfPageCheck html={checkHtml} onResult={(fits) => setTooLong(!fits)} />}
         </div>
       </div>
+
+      {settingUp && (
+        <LetterheadSetup
+          initial={{
+            settings: letterhead,
+            motto: head.motto ?? "",
+            address: head.address ?? "",
+          }}
+          onClose={() => setSettingUp(false)}
+          onSave={saveLetterhead}
+        />
+      )}
 
       <ConfirmDialog
         isOpen={!!pendingTemplate}
