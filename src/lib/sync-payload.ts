@@ -70,6 +70,26 @@ export function toServerWrite(
   return { row, onConflict };
 }
 
+/**
+ * After a register mark is replayed, which saved copies of that pupil's slot
+ * are out of date? Copies still waiting in the queue are left alone, and the
+ * server row is only stored when nothing newer is waiting.
+ */
+export function reconcileReplayedSlot(
+  cached: Record<string, unknown>[],
+  waiting: Record<string, unknown>[],
+  saved: Record<string, unknown>,
+  keys: readonly string[],
+): { remove: string[]; store: boolean } {
+  const sameSlot = (row: Record<string, unknown>) => keys.every((key) => String(row[key]) === String(saved[key]));
+  const waitingIds = new Set(waiting.filter(sameSlot).map((row) => String(row.id)));
+  const remove = cached
+    .filter(sameSlot)
+    .map((row) => String(row.id))
+    .filter((id) => id !== String(saved.id) && !waitingIds.has(id));
+  return { remove, store: waitingIds.size === 0 };
+}
+
 export function stripProtectedSyncUpdateKeys(data: Record<string, unknown>): Record<string, unknown> {
   const result = stripLocalOnlySyncKeys(data);
   for (const key of PROTECTED_SYNC_UPDATE_KEYS) delete result[key];
