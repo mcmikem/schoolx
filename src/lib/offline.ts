@@ -4,7 +4,7 @@
 import { runBackgroundWork } from "@/lib/background-work";
 import { useEffect, useState } from "react";
 import { logger } from "@/lib/logger";
-import { payloadMatchesServerRow, stripLocalOnlySyncKeys } from "@/lib/sync-payload";
+import { payloadMatchesServerRow, stripLocalOnlySyncKeys, toServerWrite } from "@/lib/sync-payload";
 import { FEE_PAYMENT_SYNCED_EVENT } from "@/lib/fee-payment-status";
 import { isOutsideOfflineClassSelection } from "@/lib/offline-cache-scope";
 import { reconcileCachedWalletRows } from "@/lib/offline-wallet";
@@ -1336,7 +1336,9 @@ class OfflineDB {
       const data = item.data as Record<string, unknown>;
       const rowId = data?.id as string | undefined;
       const localUpdatedAt = data?.updated_at as string | undefined;
-      const payload = this.stripSyncKeys(data);
+      const { row: serverShape, onConflict } = toServerWrite(item.table, data);
+      // The id is still needed to look the row up, even where the write omits it.
+      const payload = onConflict && rowId ? { ...serverShape, id: rowId } : serverShape;
 
       // Server-wins conflict policy for mutable records when updated_at is
       // available. The row is fetched whole so a replay can first check whether
@@ -1444,6 +1446,9 @@ class OfflineDB {
         }
 
         return { status: "synced" };
+      } else if (onConflict) {
+        const { error } = await supabase.from(item.table).upsert(serverShape, { onConflict });
+        if (error) throw error;
       } else if (item.action === "update") {
         const { id, ...updateData } = payload as Record<string, unknown> & { id: string };
         const { error } = await supabase.from(item.table).update(updateData).eq("id", id);
