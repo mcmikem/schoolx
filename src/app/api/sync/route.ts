@@ -48,6 +48,10 @@ const OWNED_RELATION_TABLES = new Set(["attendance", "grades", "fee_payments"]);
 // role, so RLS never gets a chance to refuse it.
 const SYNC_CLASS_SCOPED_TABLES = new Set(["attendance", "grades"]);
 const SYNC_CLASS_SCOPED_ALLOWED_TABLES = new Set(["attendance", "grades", "audit_log"]);
+// Money rows: the same roles as the database's can_manage_fees(). This route
+// writes with the service role, so the database rules do not apply to it.
+const SYNC_FEE_TABLES = new Set(["fee_payments", "fee_structure", "fee_adjustments"]);
+const SYNC_FEE_ROLES = new Set(["super_admin", "school_admin", "admin", "headmaster", "bursar", "secretary"]);
 const SYNC_ALLOWED_ROLES = [
   "super_admin",
   "school_admin",
@@ -367,6 +371,12 @@ async function handleSyncPost(request: NextRequest) {
             errors.push(`You can only sync ${item.table} for classes you teach`);
             continue;
           }
+        }
+
+        if (SYNC_FEE_TABLES.has(item.table) && !SYNC_FEE_ROLES.has(callerRole)) {
+          failedCount++;
+          errors.push(`Not permitted for your role: ${item.table}`);
+          continue;
         }
 
         // Basic tenancy enforcement: require school_id to match on all scoped tables.
