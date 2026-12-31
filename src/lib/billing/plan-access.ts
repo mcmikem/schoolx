@@ -69,6 +69,36 @@ export function planNeededFor(school: PlanSchool | null | undefined, path: strin
   return plan === "starter" && needs("growth") ? "growth" : null;
 }
 
+export interface DocumentsEntitlement {
+  module_key: string;
+  status: string;
+  ends_at?: string | null;
+}
+
+/**
+ * Whether the school has to buy the Documents pack: it pays for Starter, or buys
+ * packs. Trials, testers, Lifetime, Growth and Enterprise have it already.
+ */
+export function needsDocumentsPack(school: PlanSchool | null | undefined): boolean {
+  if (!school || school.is_tester || school.subscription_plan === "lifetime") return false;
+  return school.billing_mode === "modular" || payingPlan(school) === "starter";
+}
+
+/** Letters and Exam Lab printing. */
+export function canUseDocuments(
+  school: PlanSchool | null | undefined,
+  entitlements: DocumentsEntitlement[],
+  now: Date = new Date(),
+): boolean {
+  if (!needsDocumentsPack(school)) return true;
+  return entitlements.some(
+    (e) =>
+      e.module_key === "documents" &&
+      (e.status === "active" || e.status === "trial") &&
+      (!e.ends_at || new Date(e.ends_at) > now),
+  );
+}
+
 export function officeLoginLimit(school: PlanSchool | null | undefined): number | null {
   const plan = payingPlan(school);
   return plan === "starter" || plan === "growth" ? OFFICE_LOGINS[plan] : null;

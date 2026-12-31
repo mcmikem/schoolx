@@ -2,6 +2,7 @@
 import { invalidateModuleAccessCache } from "@/lib/hooks/useModuleAccess";
 import HiddenAreas from "@/components/settings/HiddenAreas";
 import ModulePacks from "@/components/billing/ModulePacks";
+import { needsDocumentsPack } from "@/lib/billing/plan-access";
 import type { ModulePack } from "@/lib/modules/catalog";
 import ModulePaymentModal from "@/components/billing/ModulePaymentModal";
 import { waitForMomoPayment } from "@/lib/payments/wait-for-momo";
@@ -168,6 +169,7 @@ export default function SettingsPage() {
   const [paymentHistoryLoading, setPaymentHistoryLoading] = useState(false);
   const [loadingModules, setLoadingModules] = useState(false);
   const [payingPack, setPayingPack] = useState<ModulePack | null>(null);
+  const [isTester, setIsTester] = useState(false);
   const [switchingBillingMode, setSwitchingBillingMode] = useState(false);
   const [supportPhone, setSupportPhone] = useState("");
   const [savingSupportPhone, setSavingSupportPhone] = useState(false);
@@ -360,11 +362,13 @@ export default function SettingsPage() {
         school?: {
           billing_mode?: "full_suite" | "modular";
           school_size_band?: "small" | "medium" | "large";
+          is_tester?: boolean;
         };
         entitlements?: ModuleEntitlement[];
       };
       setBillingMode(payload.school?.billing_mode || "full_suite");
       setSchoolSizeBand(payload.school?.school_size_band || "small");
+      setIsTester(payload.school?.is_tester === true);
       setModuleEntitlements(Array.isArray(payload.entitlements) ? payload.entitlements : []);
 
       const payRes = await fetch("/api/payment/invoices/?limit=10");
@@ -1306,14 +1310,25 @@ export default function SettingsPage() {
                   <div className="text-sm text-[var(--t3)]">Loading your packs...</div>
                 ) : !isSupabaseConfigured ? (
                   <div className="text-sm text-[var(--t3)]">Connect to a database to view and manage your modules.</div>
+                ) : billingMode === "modular" ? (
+                  <ModulePacks
+                    sizeBand={schoolSizeBand}
+                    entitlements={moduleEntitlements}
+                    highlight={searchParams?.get("module")}
+                    onPay={setPayingPack}
+                  />
                 ) : (
-                  billingMode === "modular" && (
-                    <ModulePacks
-                      sizeBand={schoolSizeBand}
-                      entitlements={moduleEntitlements}
-                      highlight={searchParams?.get("module")}
-                      onPay={setPayingPack}
-                    />
+                  needsDocumentsPack({ ...school, billing_mode: billingMode, is_tester: isTester }) && (
+                    <>
+                      <h3 className="mb-2 font-semibold text-[var(--on-surface)]">Add to your Starter plan</h3>
+                      <ModulePacks
+                        sizeBand={schoolSizeBand}
+                        entitlements={moduleEntitlements}
+                        highlight={searchParams?.get("module")}
+                        onPay={setPayingPack}
+                        addOnsOnly={["documents"]}
+                      />
+                    </>
                   )
                 )}
                 <div className="mt-5">
