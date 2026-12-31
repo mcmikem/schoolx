@@ -248,6 +248,7 @@ function ParentDashboardContent() {
               .from("fee_adjustments")
               .select("id, adjustment_type, amount, notes, created_at")
               .eq("student_id", scopedChild.id)
+              .is("deleted_at", null)
               .order("created_at", { ascending: false }),
             12000,
             { data: [], error: null } as never,
