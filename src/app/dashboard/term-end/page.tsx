@@ -351,13 +351,16 @@ export default function TermEndPage() {
           success = await runStep(step.key, async () => {
             let cloned = 0;
             for (const fee of feeStructureForClone || []) {
-              await supabase.from("fee_structure").insert({
+              if (fee.deleted_at) continue;
+              const { error } = await supabase.from("fee_structure").insert({
                 ...fee,
                 term: parseInt(nextTerm),
                 id: undefined,
                 created_at: undefined,
               });
-              cloned++;
+              // 23505: already copied by an earlier run.
+              if (error && error.code !== "23505") throw new Error(`Could not copy ${fee.name}: ${error.message}`);
+              if (!error) cloned++;
             }
             return `New Term ${nextTerm} opened with ${cloned} fee items`;
           });
@@ -696,8 +699,11 @@ export default function TermEndPage() {
           <CardBody>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label className="label" htmlFor="current-term">Current Term</label>
-                <select id="current-term"
+                <label className="label" htmlFor="current-term">
+                  Current Term
+                </label>
+                <select
+                  id="current-term"
                   value={currentTerm}
                   onChange={(e) => setCurrentTerm(e.target.value)}
                   className="input"
@@ -709,8 +715,11 @@ export default function TermEndPage() {
                 </select>
               </div>
               <div>
-                <label className="label" htmlFor="academic-year">Academic Year</label>
-                <input id="academic-year"
+                <label className="label" htmlFor="academic-year">
+                  Academic Year
+                </label>
+                <input
+                  id="academic-year"
                   type="text"
                   value={academicYear}
                   onChange={(e) => setAcademicYear(e.target.value)}
@@ -719,8 +728,11 @@ export default function TermEndPage() {
                 />
               </div>
               <div>
-                <label className="label" htmlFor="next-term">Next Term</label>
-                <select id="next-term"
+                <label className="label" htmlFor="next-term">
+                  Next Term
+                </label>
+                <select
+                  id="next-term"
                   value={nextTerm}
                   onChange={(e) => setNextTerm(e.target.value)}
                   className="input"

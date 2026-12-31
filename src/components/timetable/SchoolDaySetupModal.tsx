@@ -193,7 +193,10 @@ export default function SchoolDaySetupModal({
         await run(supabase.from("timetable_slots").delete().eq("school_id", schoolId), "Replacing the bell schedule");
 
         try {
-          await run(supabase.from("timetable_slots").insert(rows), "Saving the bell schedule");
+          await run(
+            supabase.from("timetable_slots").insert(rows.map((row) => ({ ...row, school_id: schoolId }))),
+            "Saving the bell schedule",
+          );
         } catch (insertError) {
           if (existingRows && existingRows.length > 0) {
             try {

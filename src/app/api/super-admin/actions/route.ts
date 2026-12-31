@@ -279,10 +279,10 @@ export async function POST(request: NextRequest) {
 
         if (academicYear) {
           const terms = buildUgandaAcademicTerms(schoolData.id, currentYear);
-          const { error: termsError } = await admin.from("academic_terms").upsert(
-            terms.map((t: any) => ({ ...t, academic_year_id: academicYear.id })),
-            { onConflict: "school_id,academic_year,term_number" },
-          );
+          // academic_terms is keyed by the year text; it has no academic_year_id.
+          const { error: termsError } = await admin
+            .from("academic_terms")
+            .upsert(terms, { onConflict: "school_id,academic_year,term_number" });
           if (termsError) throw termsError;
         }
         const { error: eventsError } = await admin

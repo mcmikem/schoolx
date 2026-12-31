@@ -859,8 +859,7 @@ CREATE INDEX IF NOT EXISTS idx_fee_adjustments_student ON fee_adjustments(studen
 CREATE INDEX IF NOT EXISTS idx_fee_adjustments_type ON fee_adjustments(adjustment_type);
 CREATE INDEX IF NOT EXISTS idx_fee_adjustments_fee_id ON fee_adjustments(fee_id);
 ALTER TABLE fee_adjustments ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "School users fee_adjustments all" ON fee_adjustments;
-CREATE POLICY "School users fee_adjustments all" ON fee_adjustments FOR ALL TO authenticated USING (school_id = my_school_id()) WITH CHECK (school_id = my_school_id());
+-- Rules for fee_adjustments: see migrations/20261231000006_fee_adjustments_role_rules.sql
 
 -- ============================================
 -- 26b. BURSAR FINANCE: OTHER INCOME, BURSARIES, UNEB, REQUIREMENTS, CLEARANCE
@@ -1657,8 +1656,7 @@ CREATE INDEX IF NOT EXISTS idx_enrollment_student ON student_enrollments(student
 CREATE INDEX IF NOT EXISTS idx_enrollment_class ON student_enrollments(class_id);
 CREATE INDEX IF NOT EXISTS idx_enrollment_year ON student_enrollments(academic_year);
 ALTER TABLE student_enrollments ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "School users student_enrollments all" ON student_enrollments;
-CREATE POLICY "School users student_enrollments all" ON student_enrollments FOR ALL TO authenticated USING (school_id = my_school_id()) WITH CHECK (school_id = my_school_id());
+-- Rules for student_enrollments: see migrations/20261231000006_fee_adjustments_role_rules.sql
 
 -- ============================================
 -- 52. STUDENT FEE TERMS
