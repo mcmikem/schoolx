@@ -272,6 +272,14 @@ export function useAccessControl() {
       safeSessionStorage.removeItem("lastDeniedPath");
       return;
     }
+    if (moduleKey === "documents") {
+      if (!canAccessPath(pathname)) {
+        router.replace("/dashboard/no-access?reason=feature&module=documents");
+        return;
+      }
+      safeSessionStorage.removeItem("lastDeniedPath");
+      return;
+    }
     // Full-suite schools: gate by feature stage from auth context (always fresh).
     // Tester schools bypass all module gates (they get full access).
     if (school?.is_tester === true) {

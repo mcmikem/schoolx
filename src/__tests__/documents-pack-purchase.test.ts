@@ -5,7 +5,7 @@ import { buildQuote, confirmManualPayment, createPendingSubscriptionPayment } fr
 type Row = Record<string, any>;
 
 /** Just enough of the Supabase client for a quote, a ledger row and an entitlement. */
-function fakeAdmin(tables: Record<string, Row[]>) {
+function fakeAdmin(tables: Record<string, Row[]>, fail = "") {
   const from = (table: string) => {
     const rows = (tables[table] ??= []);
     const filters: ((row: Row) => boolean)[] = [];
@@ -24,7 +24,11 @@ function fakeAdmin(tables: Record<string, Row[]>) {
       neq: (key: string, value: unknown) => (filters.push((row) => row[key] !== value), query),
       update: (values: Row) => ((patch = values), query),
       insert: (values: Row) => ((added = { id: `${table}-${rows.length + 1}`, ...values }), rows.push(added), query),
-      upsert: (values: Row) => query.insert(values),
+      upsert: (values: Row | Row[]) => {
+        if (fail) return Promise.resolve({ error: { message: fail } });
+        for (const value of [values].flat()) query.insert(value);
+        return query;
+      },
       single: one,
       maybeSingle: one,
       then: (resolve: (value: unknown) => unknown) => {
@@ -67,4 +71,24 @@ test("confirming a Starter school's manual payment turns Documents on and leaves
 
   expect(canUseDocuments(school, tables.school_module_entitlements as any)).toBe(true);
   expect(tables.schools[0]).toEqual(school);
+});
+
+test("a payment stays pending when the pack cannot be saved", async () => {
+  const tables: Record<string, Row[]> = {
+    subscription_payments: [
+      {
+        id: "pay-1",
+        school_id: "school-1",
+        transaction_id: "MOD-1",
+        payment_status: "pending",
+        provider: "cash",
+        intent: { type: "module", moduleKeys: ["documents"], months: 12 },
+      },
+    ],
+  };
+
+  await expect(confirmManualPayment(fakeAdmin(tables, "disk full"), "pay-1", "super-admin")).rejects.toThrow(
+    "disk full",
+  );
+  expect(tables.subscription_payments[0].payment_status).toBe("pending");
 });

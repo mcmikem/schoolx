@@ -4001,8 +4001,7 @@ CREATE TABLE IF NOT EXISTS school_module_entitlements (
 CREATE INDEX IF NOT EXISTS idx_school_module_entitlements_school_status ON school_module_entitlements (school_id, status);
 CREATE INDEX IF NOT EXISTS idx_school_module_entitlements_module ON school_module_entitlements (module_key);
 ALTER TABLE school_module_entitlements ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "School users read own entitlements" ON school_module_entitlements FOR SELECT TO authenticated USING (school_id = my_school_id() OR is_school_admin());
-CREATE POLICY "School admins manage entitlements" ON school_module_entitlements FOR ALL TO authenticated USING (school_id = my_school_id() AND is_school_admin()) WITH CHECK (school_id = my_school_id() AND is_school_admin());
+CREATE POLICY "School users read own entitlements" ON school_module_entitlements FOR SELECT TO authenticated USING (school_id = my_school_id() OR is_super_admin());
 
 -- ============================================
 -- SCHOOL MODULE PURCHASES TABLE
@@ -4026,8 +4025,7 @@ CREATE TABLE IF NOT EXISTS school_module_purchases (
 CREATE INDEX IF NOT EXISTS idx_school_module_purchases_school_status ON school_module_purchases (school_id, purchase_status);
 CREATE INDEX IF NOT EXISTS idx_school_module_purchases_module ON school_module_purchases (module_key);
 ALTER TABLE school_module_purchases ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "School users read own purchases" ON school_module_purchases FOR SELECT TO authenticated USING (school_id = my_school_id() OR is_school_admin());
-CREATE POLICY "School admins manage purchases" ON school_module_purchases FOR ALL TO authenticated USING (school_id = my_school_id() AND is_school_admin()) WITH CHECK (school_id = my_school_id() AND is_school_admin());
+CREATE POLICY "School users read own purchases" ON school_module_purchases FOR SELECT TO authenticated USING (school_id = my_school_id() OR is_super_admin());
 
 -- ============================================
 -- SUPPORT TICKETS TABLE
