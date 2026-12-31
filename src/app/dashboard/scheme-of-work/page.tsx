@@ -12,8 +12,16 @@ import LoadingState from "@/components/ui/LoadingState";
 import { EmptyState } from "@/components/EmptyState";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/index";
-import { buildAcademicYear, mapSchemeWeekFromRecord } from "@/lib/academics-utils";
+import {
+  buildAcademicYear,
+  mapSchemeWeekFromRecord,
+  parseStoredSubtopics,
+  resolveCurriculumStage,
+} from "@/lib/academics-utils";
 import { logger } from "@/lib/logger";
+import { assertSaved } from "@/lib/syllabus-progress";
+import { planWeeks, type PlanTopic } from "@/lib/scheme-planner";
+import Link from "next/link";
 
 interface SchemeWeek {
   week: number;
@@ -34,7 +42,7 @@ const createEmptyWeeks = (): SchemeWeek[] =>
 
 export default function SchemeOfWorkPage() {
   const { school, user } = useAuth();
-  const { academicYear } = useAcademic();
+  const { academicYear, currentTerm } = useAcademic();
   const toast = useToast();
   const { classes } = useClasses(school?.id);
   const { subjects } = useSubjects(school?.id, false);
@@ -47,6 +55,8 @@ export default function SchemeOfWorkPage() {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
+  const [filling, setFilling] = useState(false);
+  useEffect(() => setTerm(String(currentTerm || 1)), [currentTerm]);
 
   const loadScheme = useCallback(async () => {
     if (!school?.id || !selectedClass || !selectedSubject) return;
@@ -109,6 +119,75 @@ export default function SchemeOfWorkPage() {
     setHasChanges(true);
   };
 
+  // Uses the topics in the school's own syllabus list first, so anything a
+  // teacher added or changed there carries through; otherwise the official set.
+  const fillFromSyllabus = async () => {
+    if (!school?.id || !selectedClass || !selectedSubject) return;
+    setFilling(true);
+    try {
+      const { withTimeout: wt, timeoutFallback: tf } = await import("@/lib/hooks/utils");
+      const own = await wt(
+        supabase
+          .from("syllabus")
+          .select("topic, subtopics, objectives, weeks_covered")
+          .eq("school_id", school.id)
+          .eq("class_id", selectedClass)
+          .eq("subject_id", selectedSubject)
+          .eq("term", parseInt(term))
+          .eq("academic_year", buildAcademicYear(academicYear))
+          .order("created_at"),
+        10000,
+        tf(),
+      );
+      assertSaved(own);
+
+      let topics: PlanTopic[] = ((own.data as any[]) || []).map((row) => ({
+        topic: row.topic,
+        subtopics: parseStoredSubtopics(row.subtopics).join(", "),
+        objectives: row.objectives,
+        periods: Number(/^(\d+) periods$/.exec(row.weeks_covered || "")?.[1]) || null,
+      }));
+      if (topics.length === 0) {
+        const className = classes.find((c) => c.id === selectedClass)?.name || "";
+        const subjectName = subjects.find((s) => s.id === selectedSubject)?.name || "";
+        const { stage, level } = resolveCurriculumStage(className);
+        const { getNcdcTopics } = await import("@/lib/ncdc");
+        topics = getNcdcTopics(stage, level, subjectName, parseInt(term));
+      }
+
+      const planned = planWeeks(topics, weeks.length);
+      if (planned.length === 0) {
+        toast.error("No syllabus topics for this class, subject and term yet. Add them under Syllabus.");
+        return;
+      }
+
+      const filled = weeks.filter((w) => !w.topic.trim()).length;
+      if (filled === 0) {
+        toast.error("Every week already has a topic. Clear the weeks you want refilled.");
+        return;
+      }
+      setWeeks(
+        weeks.map((week, i) =>
+          week.topic.trim() || !planned[i]
+            ? week
+            : {
+                ...week,
+                topic: planned[i].topic,
+                subtopics: planned[i].subtopics,
+                objectives: planned[i].objectives,
+              },
+        ),
+      );
+      setHasChanges(true);
+      toast.success(`Filled ${filled} weeks. Check them, then press Save Scheme.`);
+    } catch (err) {
+      logger.error("Failed to fill scheme from syllabus:", err);
+      toast.error("Could not read the syllabus. Check your connection and try again.");
+    } finally {
+      setFilling(false);
+    }
+  };
+
   const saveScheme = async () => {
     if (!school?.id || !selectedClass || !selectedSubject || !user?.id) {
       toast.error("Please select class and subject");
@@ -120,10 +199,12 @@ export default function SchemeOfWorkPage() {
       const targetYear = buildAcademicYear(academicYear);
       const { withTimeout: wt, timeoutFallback: tf } = await import("@/lib/hooks/utils");
 
-      await wt(
+      // Read the old rows first and remove them only after the new ones are in,
+      // so a failed save never leaves the term empty.
+      const previous = await wt(
         supabase
           .from("scheme_of_work")
-          .delete()
+          .select("id")
           .eq("school_id", school.id)
           .eq("class_id", selectedClass)
           .eq("subject_id", selectedSubject)
@@ -132,6 +213,8 @@ export default function SchemeOfWorkPage() {
         10000,
         tf(),
       );
+      assertSaved(previous);
+      const previousIds = ((previous.data as { id: string }[] | null) || []).map((row) => row.id);
 
       const toInsert = weeks
         .filter((w) => w.topic.trim())
@@ -150,8 +233,15 @@ export default function SchemeOfWorkPage() {
         }));
 
       if (toInsert.length > 0) {
-        const result = await wt(supabase.from("scheme_of_work").insert(toInsert), 15000, tf());
-        if (result?.error) throw result.error;
+        assertSaved(await wt(supabase.from("scheme_of_work").insert(toInsert), 15000, tf()));
+      }
+      if (previousIds.length > 0) {
+        const removed = await wt(
+          supabase.from("scheme_of_work").delete().in("id", previousIds).select("id"),
+          10000,
+          tf(),
+        );
+        assertSaved(removed, { expectRows: true });
       }
 
       toast.success("Scheme of work saved!");
@@ -183,7 +273,8 @@ export default function SchemeOfWorkPage() {
         />
 
         <div className="flex flex-wrap gap-3 mb-6">
-          <select aria-label="Class"
+          <select
+            aria-label="Class"
             value={selectedClass}
             onChange={(e) => {
               setSelectedClass(e.target.value);
@@ -198,7 +289,8 @@ export default function SchemeOfWorkPage() {
               </option>
             ))}
           </select>
-          <select aria-label="Subject"
+          <select
+            aria-label="Subject"
             value={selectedSubject}
             onChange={(e) => {
               setSelectedSubject(e.target.value);
@@ -213,7 +305,8 @@ export default function SchemeOfWorkPage() {
               </option>
             ))}
           </select>
-          <select aria-label="Term"
+          <select
+            aria-label="Term"
             value={term}
             onChange={(e) => {
               setTerm(e.target.value);
@@ -226,6 +319,15 @@ export default function SchemeOfWorkPage() {
             <option value="3">Term 3</option>
           </select>
         </div>
+
+        {selectedClass && selectedSubject && !loading && (
+          <div className="mb-4">
+            <Button variant="secondary" onClick={fillFromSyllabus} disabled={filling}>
+              <MaterialIcon className="text-base">auto_fix_high</MaterialIcon>
+              {filling ? "Filling..." : "Fill from syllabus"}
+            </Button>
+          </div>
+        )}
 
         {loading ? (
           <LoadingState size="section" />
@@ -275,12 +377,24 @@ export default function SchemeOfWorkPage() {
                     {week.week}
                   </div>
                   <span className="text-sm font-semibold text-[var(--primary)]">Week {week.week}</span>
+                  {week.topic.trim() && (
+                    <Link
+                      href={`/dashboard/lesson-plans?class=${selectedClass}&subject=${selectedSubject}&term=${term}&week=${week.week}&topic=${encodeURIComponent(week.topic)}`}
+                      className="ml-auto flex min-h-11 items-center gap-1 text-sm font-semibold text-[var(--primary)] hover:underline"
+                    >
+                      <MaterialIcon className="text-base">edit_note</MaterialIcon>
+                      Plan a lesson
+                    </Link>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="topic-s">Topic(s)</label>
-                    <input id="topic-s"
+                    <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="topic-s">
+                      Topic(s)
+                    </label>
+                    <input
+                      id="topic-s"
                       type="text"
                       value={week.topic}
                       onChange={(e) => updateWeek(idx, "topic", e.target.value)}
@@ -289,8 +403,11 @@ export default function SchemeOfWorkPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="resources">Resources</label>
-                    <input id="resources"
+                    <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="resources">
+                      Resources
+                    </label>
+                    <input
+                      id="resources"
                       type="text"
                       value={week.resources}
                       onChange={(e) => updateWeek(idx, "resources", e.target.value)}
@@ -299,8 +416,11 @@ export default function SchemeOfWorkPage() {
                     />
                   </div>
                   <div className="md:col-span-2">
-                    <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="subtopics">Subtopics</label>
-                    <input id="subtopics"
+                    <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="subtopics">
+                      Subtopics
+                    </label>
+                    <input
+                      id="subtopics"
                       type="text"
                       value={week.subtopics}
                       onChange={(e) => updateWeek(idx, "subtopics", e.target.value)}
@@ -309,8 +429,11 @@ export default function SchemeOfWorkPage() {
                     />
                   </div>
                   <div className="md:col-span-2">
-                    <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="learning-objectives">Learning Objectives</label>
-                    <input id="learning-objectives"
+                    <label className="block text-xs font-medium text-[var(--t3)] mb-1" htmlFor="learning-objectives">
+                      Learning Objectives
+                    </label>
+                    <input
+                      id="learning-objectives"
                       type="text"
                       value={week.objectives}
                       onChange={(e) => updateWeek(idx, "objectives", e.target.value)}

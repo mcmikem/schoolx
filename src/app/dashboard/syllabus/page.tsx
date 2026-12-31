@@ -7,17 +7,12 @@ import { useAcademic } from "@/lib/academic-context";
 import { supabase } from "@/lib/supabase";
 import MaterialIcon from "@/components/MaterialIcon";
 import { useToast } from "@/components/Toast";
-import type { NSDCTopic } from "@/lib/ndc-syllabus";
 import { logger } from "@/lib/logger";
+import { assertSaved } from "@/lib/syllabus-progress";
 import { Button } from "@/components/ui/index";
 import LoadingState from "@/components/ui/LoadingState";
 import { EmptyState } from "@/components/EmptyState";
-import {
-  buildAcademicYear,
-  parseStoredSubtopics,
-  resolveCurriculumStage,
-  subjectNamesMatch,
-} from "@/lib/academics-utils";
+import { buildAcademicYear, parseStoredSubtopics, resolveCurriculumStage } from "@/lib/academics-utils";
 import { hasFeature, normalizePlanType } from "@/lib/payments/subscription-client";
 import Link from "next/link";
 
@@ -61,62 +56,25 @@ export default function SyllabusPage() {
   });
   const [populating, setPopulating] = useState(false);
 
-  const getNDCCTopics = async (): Promise<NSDCTopic[]> => {
-    const className = classes.find((c) => c.id === selectedClass)?.name || "";
-    const subjectName = subjects.find((s) => s.id === selectedSubject)?.name || "";
-    const { stage, level } = resolveCurriculumStage(className);
-
-    const {
-      P1_ALL_SUBJECTS,
-      P2_ALL_SUBJECTS,
-      P3_ALL_SUBJECTS,
-      P4_ALL_SUBJECTS,
-      P5_ALL_SUBJECTS,
-      P6_ALL_SUBJECTS,
-      P7_ALL_SUBJECTS,
-      S1_ALL_SUBJECTS,
-      S2_ALL_SUBJECTS,
-      S3_ALL_SUBJECTS,
-      S4_ALL_SUBJECTS,
-      S5_ALL_SUBJECTS,
-      S6_ALL_SUBJECTS,
-    } = await import("@/lib/ndc-syllabus");
-
-    const primaryMap: Record<number, NSDCTopic[]> = {
-      1: P1_ALL_SUBJECTS,
-      2: P2_ALL_SUBJECTS,
-      3: P3_ALL_SUBJECTS,
-      4: P4_ALL_SUBJECTS,
-      5: P5_ALL_SUBJECTS,
-      6: P6_ALL_SUBJECTS,
-      7: P7_ALL_SUBJECTS,
-    };
-
-    const secondaryMap: Record<number, NSDCTopic[]> = {
-      1: S1_ALL_SUBJECTS,
-      2: S2_ALL_SUBJECTS,
-      3: S3_ALL_SUBJECTS,
-      4: S4_ALL_SUBJECTS,
-      5: S5_ALL_SUBJECTS,
-      6: S6_ALL_SUBJECTS,
-    };
-
-    const source =
-      stage === "primary" ? primaryMap[level] || [] : stage === "secondary" ? secondaryMap[level] || [] : [];
-
-    return source.filter((topic) => subjectNamesMatch(topic.subject, subjectName));
-  };
-
   const handleAutoPopulate = async () => {
     if (!school?.id || !selectedClass || !selectedSubject || !user?.id) return;
     setPopulating(true);
     try {
       const targetYear = buildAcademicYear(academicYear);
       const termNumber = Number(selectedTerm);
-      const ncdcTopics = (await getNDCCTopics()).filter((topic) => topic.term === termNumber);
+      const className = classes.find((c) => c.id === selectedClass)?.name || "";
+      const subjectName = subjects.find((s) => s.id === selectedSubject)?.name || "";
+      const { stage, level } = resolveCurriculumStage(className);
+      const { getNcdcTopics, ncdcSubjects } = await import("@/lib/ncdc");
+      const ncdcTopics = getNcdcTopics(stage, level, subjectName, termNumber);
 
       if (ncdcTopics.length === 0) {
-        toast.error("No NCDC topics found for this class, subject, and term");
+        const covered = ncdcSubjects(stage, level);
+        toast.error(
+          covered.length
+            ? `No official topics for this subject and term. Loaded for ${className}: ${covered.join(", ")}.`
+            : `The official syllabus for ${className || "this class"} is not loaded yet. Use Add Topic to enter it.`,
+        );
         return;
       }
 
@@ -148,13 +106,10 @@ export default function SyllabusPage() {
           class_id: selectedClass,
           subject_id: selectedSubject,
           topic: topic.topic,
-          subtopics: JSON.stringify(topic.subtopics || []),
-          objectives: topic.objectives.join("; "),
-          weeks_covered: `Week ${topic.weeks}`,
+          weeks_covered: topic.periods ? `${topic.periods} periods` : null,
           term: termNumber,
           academic_year: targetYear,
           created_by: user.id,
-          cross_cutting_theme: topic.cross_cutting_theme || null,
         }));
 
       if (toInsert.length === 0) {
@@ -165,8 +120,7 @@ export default function SyllabusPage() {
 
       const { withTimeout, timeoutFallback } = await import("@/lib/hooks/utils");
       const sylResult = await withTimeout(supabase.from("syllabus").insert(toInsert), 15000, timeoutFallback());
-      const error = sylResult?.error;
-      if (error) throw error;
+      assertSaved(sylResult);
       toast.success(`Added ${toInsert.length} NCDC topics`);
       fetchSyllabus();
     } catch (err) {
@@ -266,16 +220,21 @@ export default function SyllabusPage() {
         tf(),
       );
 
+      if (error) throw error;
+      if (!syllabus) throw new Error("Not saved: the connection timed out. Please try again.");
+
       // Create initial topic coverage
-      await wt(
-        supabase.from("topic_coverage").insert({
-          syllabus_id: syllabus.id,
-          class_id: selectedClass,
-          teacher_id: user.id,
-          status: "not_started",
-        }),
-        8000,
-        tf(),
+      assertSaved(
+        await wt(
+          supabase.from("topic_coverage").insert({
+            syllabus_id: syllabus.id,
+            class_id: selectedClass,
+            teacher_id: user.id,
+            status: "not_started",
+          }),
+          8000,
+          tf(),
+        ),
       );
 
       toast.success("Topic added to syllabus");
@@ -323,19 +282,21 @@ export default function SyllabusPage() {
       if (coverageError) throw coverageError;
 
       if (existingCoverage?.id) {
-        await wt(
+        const updated = await wt(
           supabase
             .from("topic_coverage")
             .update({
               ...updateData,
               teacher_id: user?.id || null,
             })
-            .eq("id", existingCoverage.id),
+            .eq("id", existingCoverage.id)
+            .select("id"),
           8000,
           tf(),
         );
+        assertSaved(updated, { expectRows: true });
       } else {
-        await wt(
+        const inserted = await wt(
           supabase.from("topic_coverage").insert({
             syllabus_id: topicId,
             class_id: selectedClass,
@@ -345,6 +306,7 @@ export default function SyllabusPage() {
           8000,
           tf(),
         );
+        assertSaved(inserted);
       }
 
       fetchSyllabus();
@@ -593,7 +555,7 @@ export default function SyllabusPage() {
                     {selectedSubject && selectedClass && (
                       <div className="mt-2">
                         <Link
-                          href={`/dashboard/lesson-plans?topic=${encodeURIComponent(topic.topic)}&subject=${encodeURIComponent(selectedSubject)}&class=${encodeURIComponent(selectedClass)}`}
+                          href={`/dashboard/lesson-plans?topic=${encodeURIComponent(topic.topic)}&subject=${encodeURIComponent(selectedSubject)}&class=${encodeURIComponent(selectedClass)}&term=${selectedTerm}`}
                           className="text-xs text-[var(--primary)] hover:underline flex items-center gap-1"
                         >
                           <span className="material-symbols-outlined text-[14px]">add_circle</span>

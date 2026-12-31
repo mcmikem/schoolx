@@ -2,7 +2,6 @@
 import { useState } from "react";
 import MaterialIcon from "@/components/MaterialIcon";
 import { Card } from "@/components/ui/Card";
-import { Button } from "@/components/ui/index";
 import type { SyllabusWithTimeline } from "@/lib/hooks/useSyllabusPlanner";
 
 interface SyllabusTimelineViewProps {
@@ -73,7 +72,11 @@ export default function SyllabusTimelineView({ syllabus, viewMode }: SyllabusTim
                   progress.on_track ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"
                 }`}
               >
-                {progress.on_track ? "On Track" : "Behind"}
+                {syllabus.status === "completed"
+                  ? "Completed"
+                  : syllabus.status === "in_progress"
+                    ? "In progress"
+                    : "Not started"}
               </span>
             </div>
 
@@ -92,9 +95,11 @@ export default function SyllabusTimelineView({ syllabus, viewMode }: SyllabusTim
             </div>
 
             {/* Summary */}
-            <p className="text-xs text-[var(--t3)]">
-              {progress.weeks_completed} of {progress.weeks_total} weeks completed
-            </p>
+            {progress.weeks_total > 0 && (
+              <p className="text-xs text-[var(--t3)]">
+                {progress.weeks_completed} of {progress.weeks_total} weeks completed
+              </p>
+            )}
           </div>
 
           {/* Expand Icon */}
@@ -193,18 +198,6 @@ export default function SyllabusTimelineView({ syllabus, viewMode }: SyllabusTim
                 <p className="text-sm text-[var(--t2)]">{syllabus.resources}</p>
               </div>
             )}
-
-            {/* Action Buttons */}
-            <div className="flex gap-2 pt-2 border-t border-[var(--border)]">
-              <Button variant="ghost" size="sm" className="flex-1">
-                <MaterialIcon className="text-sm">edit</MaterialIcon>
-                Edit
-              </Button>
-              <Button variant="ghost" size="sm" className="flex-1">
-                <MaterialIcon className="text-sm">assessment</MaterialIcon>
-                View Performance
-              </Button>
-            </div>
           </div>
         </>
       )}

@@ -435,17 +435,11 @@ export const lowerSecondarySubjects: CurriculumSubject[] = [
 ];
 
 // Combined lists
-export const allSubjects = [
-  ...primaryThematicSubjects,
-  ...primarySubjects,
-  ...lowerSecondarySubjects,
-];
+export const allSubjects = [...primaryThematicSubjects, ...primarySubjects, ...lowerSecondarySubjects];
 export const allPrimary = [...primaryThematicSubjects, ...primarySubjects];
 
 // Helper functions
-export function getSubjectsByLevel(
-  level: "primary" | "secondary",
-): CurriculumSubject[] {
+export function getSubjectsByLevel(level: "primary" | "secondary"): CurriculumSubject[] {
   if (level === "primary") return allPrimary;
   return lowerSecondarySubjects;
 }
@@ -470,13 +464,9 @@ export function getSubjectsByStream(stream: string): CurriculumSubject[] {
   return lowerSecondarySubjects.filter((s) => s.streams?.includes(stream));
 }
 
-export function getCompulsorySubjects(
-  level: "primary" | "secondary",
-): CurriculumSubject[] {
+export function getCompulsorySubjects(level: "primary" | "secondary"): CurriculumSubject[] {
   if (level === "primary") {
-    return [...primaryThematicSubjects, ...primarySubjects].filter(
-      (s) => s.is_compulsory,
-    );
+    return [...primaryThematicSubjects, ...primarySubjects].filter((s) => s.is_compulsory);
   }
   return lowerSecondarySubjects.filter((s) => s.is_compulsory);
 }
@@ -493,31 +483,20 @@ export function getDefaultSubjects(
 ): CurriculumSubject[] {
   if (schoolType === "primary") {
     const thematic = includeThematic ? primaryThematicSubjects : [];
-    const core = primarySubjects.filter(
-      (s) =>
-        s.is_compulsory || ["ENG", "MTC", "SCI", "SST", "REL"].includes(s.code),
-    );
+    const core = primarySubjects.filter((s) => s.is_compulsory || ["ENG", "MTC", "SCI", "SST", "REL"].includes(s.code));
     return [...thematic, ...core];
   } else if (schoolType === "secondary") {
     // NCDC 2025: English, Mathematics, CST, Entrepreneurship, PE, Kiswahili are compulsory
     return lowerSecondarySubjects.filter(
-      (s) =>
-        s.is_compulsory ||
-        ["ENG", "MTC", "BIO", "CHEM", "PHY", "CST", "ENT", "KIS"].includes(
-          s.code,
-        ),
+      (s) => s.is_compulsory || ["ENG", "MTC", "BIO", "CHEM", "PHY", "CST", "ENT", "KIS"].includes(s.code),
     );
   } else {
-    return getCompulsorySubjects("primary").concat(
-      getCompulsorySubjects("secondary"),
-    );
+    return getCompulsorySubjects("primary").concat(getCompulsorySubjects("secondary"));
   }
 }
 
 // Get stream subjects for S1-S4
-export function getStreamSubjects(
-  stream: "Science" | "Arts" | "Commercial",
-): CurriculumSubject[] {
+export function getStreamSubjects(stream: "Science" | "Arts" | "Commercial"): CurriculumSubject[] {
   return lowerSecondarySubjects.filter((s) => s.streams?.includes(stream));
 }
 
@@ -556,11 +535,3 @@ export const COMPETENCY_LEVELS = [
 ] as const;
 
 export type CompetencyLevel = (typeof COMPETENCY_LEVELS)[number]["id"];
-
-// Re-export NCDC syllabus helpers
-export {
-  ALL_NCDC_TOPICS,
-  getTopicsBySubject,
-  getTopicsByClass,
-  getTopicsByTerm,
-} from "./ndc-syllabus";

@@ -41,15 +41,13 @@ export function subjectNamesMatch(a?: string | null, b?: string | null) {
     ["mathematics", "maths", "math"],
     ["science", "integratedscience"],
     ["socialstudies", "sst"],
-    ["religiouseducation", "re", "cre"],
+    ["religiouseducation", "re", "cre", "christianreligiouseducation", "rereligiouseducation"],
     ["physicaleducation", "pe"],
     ["informationcommunicationtechnology", "ict", "computerstudies"],
     ["creativearts", "art", "arts"],
   ];
 
-  const matched = aliasGroups.some(
-    (group) => group.includes(left) && group.includes(right),
-  );
+  const matched = aliasGroups.some((group) => group.includes(left) && group.includes(right));
 
   if (!matched) {
     logger.warn(`[subjectNamesMatch] No match found for "${a}" against "${b}"`);
@@ -60,7 +58,10 @@ export function subjectNamesMatch(a?: string | null, b?: string | null) {
 
 export function parseStoredSubtopics(value: unknown): string[] {
   if (Array.isArray(value)) {
-    return value.map(String).map((item) => item.trim()).filter(Boolean);
+    return value
+      .map(String)
+      .map((item) => item.trim())
+      .filter(Boolean);
   }
 
   if (typeof value !== "string") {
@@ -73,7 +74,10 @@ export function parseStoredSubtopics(value: unknown): string[] {
   try {
     const parsed = JSON.parse(trimmed);
     if (Array.isArray(parsed)) {
-      return parsed.map(String).map((item) => item.trim()).filter(Boolean);
+      return parsed
+        .map(String)
+        .map((item) => item.trim())
+        .filter(Boolean);
     }
   } catch {
     // Fallback to plain text parsing
@@ -86,9 +90,7 @@ export function parseStoredSubtopics(value: unknown): string[] {
 }
 
 export function buildAcademicYear(academicYear?: string | null) {
-  return academicYear && academicYear.trim()
-    ? academicYear.trim()
-    : String(new Date().getFullYear());
+  return academicYear && academicYear.trim() ? academicYear.trim() : String(new Date().getFullYear());
 }
 
 export function mapSchemeWeekFromRecord(record: any) {
