@@ -4,7 +4,12 @@
 import { runBackgroundWork } from "@/lib/background-work";
 import { useEffect, useState } from "react";
 import { logger } from "@/lib/logger";
-import { payloadMatchesServerRow, stripLocalOnlySyncKeys, toServerWrite } from "@/lib/sync-payload";
+import {
+  payloadMatchesServerRow,
+  reconcileReplayedSlot,
+  stripLocalOnlySyncKeys,
+  toServerWrite,
+} from "@/lib/sync-payload";
 import { FEE_PAYMENT_SYNCED_EVENT } from "@/lib/fee-payment-status";
 import { isOutsideOfflineClassSelection } from "@/lib/offline-cache-scope";
 import { reconcileCachedWalletRows } from "@/lib/offline-wallet";
@@ -1329,6 +1334,31 @@ class OfflineDB {
     return stripLocalOnlySyncKeys(data);
   }
 
+  // The server row may have a different id from the copy made offline, so drop
+  // the older copies of that slot and keep the server's.
+  private async replaceCachedSlot(item: OfflineRecord, keys: string[], saved: Record<string, unknown>): Promise<void> {
+    const db = await this.ensureDb();
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction([item.table, "sync_queue"], "readwrite");
+      const store = transaction.objectStore(item.table);
+      const queueRequest = transaction.objectStore("sync_queue").getAll();
+      queueRequest.onsuccess = () => {
+        const waiting = (queueRequest.result as OfflineRecord[])
+          .filter((entry) => entry.table === item.table && !entry.synced && entry.id !== item.id)
+          .map((entry) => entry.data as Record<string, unknown>);
+        const cachedRequest = store.getAll();
+        cachedRequest.onsuccess = () => {
+          const result = reconcileReplayedSlot(cachedRequest.result, waiting, saved, keys);
+          for (const id of result.remove) store.delete(id);
+          if (result.store) store.put(saved);
+        };
+      };
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
+    });
+  }
+
   // Sync a single item to server
   private async syncSingleItem(item: OfflineRecord): Promise<SyncItemResult> {
     try {
@@ -1447,8 +1477,18 @@ class OfflineDB {
 
         return { status: "synced" };
       } else if (onConflict) {
-        const { error } = await supabase.from(item.table).upsert(serverShape, { onConflict });
+        const { data: saved, error } = await supabase
+          .from(item.table)
+          .upsert(serverShape, { onConflict })
+          .select("*")
+          .single();
         if (error) throw error;
+        try {
+          await this.replaceCachedSlot(item, onConflict.split(","), saved as Record<string, unknown>);
+        } catch (cacheError) {
+          // The server has the mark; a later download repairs the local copy.
+          logger.warn("Could not refresh the saved register after sync", cacheError);
+        }
       } else if (item.action === "update") {
         const { id, ...updateData } = payload as Record<string, unknown> & { id: string };
         const { error } = await supabase.from(item.table).update(updateData).eq("id", id);
