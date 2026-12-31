@@ -44,6 +44,32 @@ export function stripLocalOnlySyncKeys(data: Record<string, unknown>): Record<st
   return result;
 }
 
+// Fields the device keeps for display that are not columns on the server:
+// joined rows cached by the screens, and a school id teacher_timetable lacks.
+const NON_COLUMN_KEYS: Record<string, readonly string[]> = {
+  students: ["classes", "houses"],
+  teacher_timetable: ["subjects", "school_id"],
+};
+
+// Registers hold one row per pupil and slot, so a mark made again offline has
+// to replace that row, whatever id the device gave it.
+const REPLAY_NATURAL_KEYS: Record<string, string> = {
+  dorm_attendance: "student_id,dorm_id,date,check_type",
+  period_attendance: "student_id,date,period",
+};
+
+/** Shape a queued record into what the server table accepts. */
+export function toServerWrite(
+  table: string,
+  data: Record<string, unknown>,
+): { row: Record<string, unknown>; onConflict: string | null } {
+  const row = stripLocalOnlySyncKeys(data);
+  for (const key of NON_COLUMN_KEYS[table] ?? []) delete row[key];
+  const onConflict = REPLAY_NATURAL_KEYS[table] ?? null;
+  if (onConflict) delete row.id;
+  return { row, onConflict };
+}
+
 export function stripProtectedSyncUpdateKeys(data: Record<string, unknown>): Record<string, unknown> {
   const result = stripLocalOnlySyncKeys(data);
   for (const key of PROTECTED_SYNC_UPDATE_KEYS) delete result[key];
