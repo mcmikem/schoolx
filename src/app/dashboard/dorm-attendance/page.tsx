@@ -88,8 +88,15 @@ export default function DormAttendancePage() {
 
       for (const [studentId, record] of Array.from(attendanceMap.entries())) {
         if (record.id) {
+          // An upsert checks the row as a new one first, so it needs every
+          // required column and the school, not just what changed.
           toUpdate.push({
             id: record.id,
+            school_id: school?.id,
+            dorm_id: selectedDormId,
+            date,
+            student_id: studentId,
+            check_type: checkType,
             status: record.status,
             absence_reason: record.absence_reason,
             absence_notes: record.absence_notes,
@@ -149,7 +156,8 @@ export default function DormAttendancePage() {
                   No dorms
                 </div>
               ) : (
-                <select aria-label="Select dorm"
+                <select
+                  aria-label="Select dorm"
                   value={selectedDormId || ""}
                   onChange={(e) => setSelectedDormId(e.target.value || undefined)}
                   className="w-full px-4 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-sm"
@@ -164,8 +172,11 @@ export default function DormAttendancePage() {
               )}
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1" htmlFor="date">Date</label>
-              <input id="date"
+              <label className="block text-sm font-medium mb-1" htmlFor="date">
+                Date
+              </label>
+              <input
+                id="date"
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
@@ -173,8 +184,11 @@ export default function DormAttendancePage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1" htmlFor="check-type">Check Type</label>
-              <select id="check-type"
+              <label className="block text-sm font-medium mb-1" htmlFor="check-type">
+                Check Type
+              </label>
+              <select
+                id="check-type"
                 value={checkType}
                 onChange={(e) => setCheckType(e.target.value as CheckType)}
                 className="w-full px-4 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-sm"
@@ -270,7 +284,8 @@ export default function DormAttendancePage() {
                         <td className="p-4">
                           {status === "absent" && editingReason === student.id ? (
                             <div className="flex flex-col gap-1">
-                              <select aria-label="Absence reason"
+                              <select
+                                aria-label="Absence reason"
                                 value={record?.absence_reason || ""}
                                 onChange={(e) => updateReason(student.id, e.target.value as AbsenceReason)}
                                 className="px-3 py-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs"
