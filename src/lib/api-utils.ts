@@ -106,6 +106,18 @@ let lastCleanup = Date.now();
 const CLEANUP_INTERVAL = 60000;
 const MAX_MAP_SIZE = 10000;
 
+// Cloudflare sets cf-connecting-ip itself and overwrites what the caller sent.
+// The first x-forwarded-for entry is whatever the caller typed, so it is only
+// the fallback for hosts that have no such header.
+export function clientIp(request: NextRequest): string {
+  return (
+    request.headers.get("cf-connecting-ip") ||
+    request.headers.get("x-real-ip") ||
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    "unknown"
+  );
+}
+
 async function rateLimitViaSupabase(
   key: string,
   limit: number,
@@ -196,10 +208,10 @@ export async function rateLimitAsync(
   request: NextRequest,
   limit: number = 100,
   windowMs: number = 60000,
+  // Count against something other than the caller's address, e.g. a phone.
+  subject?: string,
 ): Promise<{ success: boolean; remaining: number; resetTime: number }> {
-  const ip =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
-  const key = `rl:${ip}`;
+  const key = `rl:${subject ?? clientIp(request)}`;
 
   const supabaseResult = await rateLimitViaSupabase(key, limit, windowMs);
   if (supabaseResult !== null) return supabaseResult;
@@ -212,8 +224,7 @@ export function rateLimit(
   limit: number = 100,
   windowMs: number = 60000,
 ): { success: boolean; remaining: number; resetTime: number } {
-  const ip = request.headers.get("x-forwarded-for") || request.headers.get("x-real-ip") || "unknown";
-  const key = `rate_limit:${ip}`;
+  const key = `rate_limit:${clientIp(request)}`;
   const now = Date.now();
 
   // Periodic cleanup of expired entries to prevent memory leak

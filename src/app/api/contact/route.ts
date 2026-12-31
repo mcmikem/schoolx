@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { apiSuccess, apiError, handleApiError } from "@/lib/api-utils";
+import { apiSuccess, apiError, handleApiError, clientIp } from "@/lib/api-utils";
 import { logger } from "@/lib/logger";
 
 function escapeHtml(text: string): string {
@@ -24,7 +24,7 @@ function checkRateLimit(ip: string): boolean {
 
 export async function POST(request: NextRequest) {
   try {
-    const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    const ip = clientIp(request);
     if (!checkRateLimit(ip)) {
       return apiError("Too many requests. Please try again later.", 429);
     }

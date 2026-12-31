@@ -18,6 +18,8 @@ import { rateLimitAsync, supabaseClientOptions } from "@/lib/api-utils";
 import { normalizeAuthPhone } from "@/lib/validation";
 import { buildPhoneLookupCandidates } from "@/lib/auth-phone";
 
+const MAX_CODE_GUESSES = 5;
+
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 
@@ -70,6 +72,19 @@ export async function POST(request: NextRequest) {
 
     if (otpRecord.used) {
       return NextResponse.json({ error: "OTP already used. Please request a new one." }, { status: 401 });
+    }
+
+    // Count the guess before comparing, so wrong codes run out.
+    const { data: mayGuess, error: guessError } = await supabaseAdmin.rpc("claim_otp_attempt", {
+      p_id: otpRecord.id,
+      p_max: MAX_CODE_GUESSES,
+    });
+    if (guessError) {
+      logger.error("[verify-otp] Failed to count the attempt:", guessError);
+      return NextResponse.json({ error: "Unable to check the code right now. Please try again." }, { status: 500 });
+    }
+    if (!mayGuess) {
+      return NextResponse.json({ error: "Too many wrong codes. Request a new one." }, { status: 429 });
     }
 
     if (otpRecord.code !== otp) {
