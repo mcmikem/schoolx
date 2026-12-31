@@ -12,6 +12,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import PdfSourceViewer from "@/components/exam/PdfSourceViewer";
+import PrintPaperButton from "@/components/exam/PrintPaperButton";
 import { useAcademic } from "@/lib/academic-context";
 import { useAuth } from "@/lib/auth-context";
 import type { DiagramCrop, ExamPaper } from "@/lib/exam/exam-model";
@@ -535,6 +536,13 @@ export default function ExamLabPage() {
             >
               {saving ? "Saving…" : "Publish to students"}
             </button>
+            <PrintPaperButton
+              paper={paper}
+              schoolName={school?.name}
+              title={practiceTitle}
+              className={classes.find((item) => item.id === classId)?.name}
+              style={actionStyle}
+            />
           </div>
           {sourceUrl && (
             <details style={{ marginTop: 12 }} onToggle={(event) => setShowOriginal(event.currentTarget.open)}>

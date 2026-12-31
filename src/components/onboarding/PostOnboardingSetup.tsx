@@ -229,6 +229,7 @@ export default function PostOnboardingSetup({ onComplete }: Props) {
             {
               school_id: school.id,
               item_key: key,
+              item_label: OPTIONAL_STEPS.find((s) => s.key === key)?.title ?? key,
               is_completed: true,
               completed_at: new Date().toISOString(),
             },
@@ -360,13 +361,11 @@ export default function PostOnboardingSetup({ onComplete }: Props) {
       const compressed = await compressImage(file);
       const filePath = `signature-${school.id}-${type}.${schoolImageFormat(compressed.type).ext}`;
       let { error: uploadError } = await withTimeout(
-        supabase.storage
-          .from("school-logos")
-          .upload(filePath, compressed, {
-            contentType: compressed.type,
-            upsert: true,
-            cacheControl: IMAGE_CACHE_CONTROL,
-          }),
+        supabase.storage.from("school-logos").upload(filePath, compressed, {
+          contentType: compressed.type,
+          upsert: true,
+          cacheControl: IMAGE_CACHE_CONTROL,
+        }),
         30000,
         storageTimeoutFallback(),
       );

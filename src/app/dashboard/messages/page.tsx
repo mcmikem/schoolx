@@ -1264,10 +1264,10 @@ export default function CommunicationHubPage() {
     setUploadingImage(true);
     try {
       const ext = file.name.split(".").pop() || "jpg";
-      const fileName = `notice-${Date.now()}.${ext}`;
+      const fileName = `${school.id}/notice-${Date.now()}.${ext}`;
       const { error } = await supabase.storage
         .from("notices")
-        .upload(fileName, file, { upsert: true, contentType: file.type, cacheControl: IMAGE_CACHE_CONTROL });
+        .upload(fileName, file, { upsert: false, contentType: file.type, cacheControl: IMAGE_CACHE_CONTROL });
       if (error) throw error;
       const {
         data: { publicUrl },
