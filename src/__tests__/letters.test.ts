@@ -1,4 +1,4 @@
-import { canWriteLetters } from "@/lib/letters/access";
+import { canWriteLetters, signatureFor } from "@/lib/letters/access";
 import { escapeHtml, findBlanks, markupToHtml } from "@/lib/letters/markup";
 import {
   formatLetterDate,
@@ -11,6 +11,7 @@ import {
 import { LETTER_TEMPLATES } from "@/lib/letters/templates";
 import { getRequiredModuleForPath } from "@/lib/modules/catalog";
 import { getNavigationForRole, getNavigationForRoles } from "@/lib/navigation";
+import { printWhenReady } from "@/lib/print-window";
 
 const school = {
   name: "St. Kizito Primary School",
@@ -135,7 +136,7 @@ describe("letter rendering", () => {
     expect(doc.querySelector("h2")?.textContent).toBe(evil);
   });
 
-  it("leaves an empty line to sign on and no signature image", () => {
+  it("leaves an empty line to sign on when there is no signature", () => {
     const doc = parse(renderLetter({ ...school, logo_url: "" }, letter));
     const signature = doc.querySelector(".signature");
     expect(signature?.querySelector(".line")?.textContent).toBe("");
@@ -193,5 +194,53 @@ describe("who may write letters", () => {
 
   it("sits in the Communications module", () => {
     expect(getRequiredModuleForPath("/dashboard/letters")).toBe("communications");
+  });
+});
+
+describe("the head teacher's signature", () => {
+  const url = "https://example.test/signature.png";
+  const signing = { signature_headteacher_url: url };
+
+  it("prints on the signature line", () => {
+    const doc = parse(renderLetter(school, { ...letter, signatureUrl: url }));
+    expect(doc.querySelector(".signature .line img")?.getAttribute("src")).toBe(url);
+  });
+
+  it("escapes the address", () => {
+    const doc = parse(renderLetter(school, { ...letter, signatureUrl: `x" onerror="alert(1)` }));
+    expect(doc.querySelector(".signature img")?.getAttribute("onerror")).toBeNull();
+  });
+
+  it.each(["headmaster", "school_admin", "admin"])("is available to %s who asks for it", (role) => {
+    expect(signatureFor({ role }, signing, true)).toBe(url);
+    expect(signatureFor({ role }, signing, false)).toBe("");
+  });
+
+  it.each(["secretary", "dean_of_studies", "teacher", "bursar", "board"])("is not available to %s", (role) => {
+    expect(signatureFor({ role }, signing, true)).toBe("");
+  });
+
+  it("counts an extra role", () => {
+    expect(signatureFor({ role: "secretary", roles: ["secretary", "headmaster"] }, signing, true)).toBe(url);
+  });
+
+  it("leaves the line blank when none is uploaded", () => {
+    expect(signatureFor({ role: "headmaster" }, {}, true)).toBe("");
+    expect(signatureFor({ role: "headmaster" }, null, true)).toBe("");
+  });
+
+  it("is waited for before the print dialog opens", async () => {
+    const image = Object.assign(new EventTarget(), { complete: false });
+    const target = {
+      document: { images: [image] },
+      focus: jest.fn(),
+      print: jest.fn(),
+    };
+    const printing = printWhenReady(target as unknown as Window);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(target.print).not.toHaveBeenCalled();
+    image.dispatchEvent(new Event("load"));
+    await printing;
+    expect(target.print).toHaveBeenCalledTimes(1);
   });
 });

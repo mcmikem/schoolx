@@ -11,7 +11,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import LoadingState from "@/components/ui/LoadingState";
 import { useAuth } from "@/lib/auth-context";
 import { getKampalaDate } from "@/lib/kampala-date";
-import { canWriteLetters } from "@/lib/letters/access";
+import { canUseSignature, canWriteLetters, signatureFor } from "@/lib/letters/access";
 import { findBlanks } from "@/lib/letters/markup";
 import { letterPreviewDocument, letterStyles, renderLetter, type LetterContent } from "@/lib/letters/render";
 import { LETTER_TEMPLATES, type LetterTemplate } from "@/lib/letters/templates";
@@ -84,6 +84,10 @@ function LetterEditor() {
     signatoryName: user?.role === "headmaster" ? user.full_name || "" : "",
     signatoryTitle: "Head Teacher",
   }));
+  const [printSignature, setPrintSignature] = useState(false);
+  const maySign = canUseSignature(user);
+  const signatureUrl = signatureFor(user, school, printSignature);
+  const signed = useMemo(() => ({ ...letter, signatureUrl }), [letter, signatureUrl]);
 
   const template = LETTER_TEMPLATES.find((item) => item.key === templateKey) ?? LETTER_TEMPLATES[0];
   const edited =
@@ -149,12 +153,12 @@ function LetterEditor() {
     () => findBlanks([letter.recipient, letter.title, letter.body, letter.signatoryName].join("\n")),
     [letter],
   );
-  const previewHtml = useMemo(() => (school ? letterPreviewDocument(school, letter) : ""), [school, letter]);
+  const previewHtml = useMemo(() => (school ? letterPreviewDocument(school, signed) : ""), [school, signed]);
 
   if (!school) return <LoadingState />;
 
   const print = () => {
-    const opened = printDocument(letter.title.trim() || "Letter", renderLetter(school, letter), {
+    const opened = printDocument(letter.title.trim() || "Letter", renderLetter(school, signed), {
       styles: letterStyles(school.primary_color),
     });
     if (!opened) toast.error("The print window was blocked. Allow pop-ups for this site, then try again.");
@@ -263,6 +267,23 @@ function LetterEditor() {
                 />
               </label>
             </div>
+
+            {maySign &&
+              (school.signature_headteacher_url ? (
+                <label className="flex min-h-11 items-center gap-3 text-sm text-[var(--t1)]">
+                  <input
+                    type="checkbox"
+                    className="h-5 w-5"
+                    checked={printSignature}
+                    onChange={(e) => setPrintSignature(e.target.checked)}
+                  />
+                  Print the head teacher&apos;s signature
+                </label>
+              ) : (
+                <p className="text-sm text-[var(--t3)]">
+                  To print the head teacher&apos;s signature, upload it in Settings. Until then, sign by hand.
+                </p>
+              ))}
           </CardBody>
         </Card>
 

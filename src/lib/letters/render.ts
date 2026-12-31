@@ -1,6 +1,7 @@
 /**
  * A letter on A4: letterhead from the school's own details, the body, and a
- * signature block with an empty line to sign on by hand.
+ * signature block: a line to sign on, or the head teacher's signature image on
+ * it when the caller passes one.
  *
  * The same markup and CSS feed the on-screen preview and the print window.
  */
@@ -29,6 +30,8 @@ export interface LetterContent {
   body: string;
   signatoryName: string;
   signatoryTitle: string;
+  /** Signature image to print on the line. Decide who gets one with `signatureFor`. */
+  signatureUrl?: string;
 }
 
 const MONTHS = [
@@ -86,6 +89,7 @@ export function renderLetter(school: LetterheadSchool, letter: LetterContent): s
   const title = clean(letter.title);
   const name = clean(letter.signatoryName);
   const role = clean(letter.signatoryTitle);
+  const signature = clean(letter.signatureUrl);
 
   return `<article class="letter">
 ${letterheadHtml(school)}
@@ -96,7 +100,7 @@ ${title ? `<h2>${inlineHtml(title)}</h2>` : ""}
 ${markupToHtml(letter.body)}
 </div>
 <div class="signature">
-<div class="line"></div>
+<div class="line">${signature ? `<img src="${escapeHtml(signature)}" alt="">` : ""}</div>
 ${name ? `<p><strong>${inlineHtml(name)}</strong></p>` : ""}
 ${role ? `<p>${inlineHtml(role)}</p>` : ""}
 </div>
@@ -125,7 +129,8 @@ export function letterStyles(primaryColor: string | null | undefined): string {
   .body td { border: .3mm solid #555; padding: 1.5mm 2.5mm; vertical-align: top; overflow-wrap: anywhere; }
   .body tr:first-child td { background: ${wash}; }
   .signature { margin-top: 6mm; break-inside: avoid; }
-  .signature .line { width: 65mm; height: 14mm; margin-bottom: 2mm; border-bottom: .3mm solid #000; }
+  .signature .line { width: 65mm; height: 14mm; margin-bottom: 2mm; border-bottom: .3mm solid #000; display: flex; align-items: flex-end; }
+  .signature .line img { display: block; max-width: 60mm; max-height: 13.5mm; }
   .letter .signature p { margin: 0; }
   @media screen { .blank { background: #fde68a; } }
 `;
