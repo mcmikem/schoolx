@@ -26,6 +26,7 @@ export type ModuleKey =
   | "communications"
   | "dashboard"
   | "discipline"
+  | "documents"
   | "dorm"
   | "exams"
   | "finance"
@@ -85,10 +86,13 @@ export interface ModuleDefinition {
 
 // ─── Feature stage definitions ───────────────────────────────────────────────
 // Which modules are included at each stage of a full-suite plan.
+// `documents` is in every stage: who must pay for it is decided by the plan, in
+// `canUseDocuments` (billing/plan-access.ts), not by the stage.
 export const FEATURE_STAGE_MODULES: Record<FeatureStage, ModuleKey[]> = {
-  core: ["dashboard", "operations", "attendance", "communications", "settings", "staff", "students"],
+  core: ["dashboard", "documents", "operations", "attendance", "communications", "settings", "staff", "students"],
   academic: [
     "dashboard",
+    "documents",
     "operations",
     "attendance",
     "communications",
@@ -101,6 +105,7 @@ export const FEATURE_STAGE_MODULES: Record<FeatureStage, ModuleKey[]> = {
   ],
   finance: [
     "dashboard",
+    "documents",
     "attendance",
     "communications",
     "finance",
@@ -122,6 +127,7 @@ export const FEATURE_STAGE_MODULES: Record<FeatureStage, ModuleKey[]> = {
     "communications",
     "dashboard",
     "discipline",
+    "documents",
     "dorm",
     "exams",
     "finance",
@@ -201,6 +207,7 @@ const MODULE_MATCH_ORDER: ModuleKey[] = [
   // matches every dashboard route (e.g. `/dashboard/fees`), which would
   // shadow feature-stage gating for finance, exams, marks, etc.
   "discipline",
+  "documents",
   "analytics",
   "assets",
   "attendance",
@@ -253,6 +260,7 @@ const MODULE_ROUTE_MAP: Record<ModuleKey, string[]> = {
   ],
   dashboard: ["/dashboard", "/dashboard/calendar", "/dashboard/osx"],
   discipline: ["/dashboard/discipline", "/dashboard/behavior", "/dashboard/warnings"],
+  documents: ["/dashboard/letters"],
   dorm: ["/dashboard/dorm", "/dashboard/dorm-attendance", "/dashboard/dorm-supplies"],
   exams: ["/dashboard/exams", "/dashboard/exam-timetable", "/dashboard/uneb", "/dashboard/uneb-registration"],
   finance: [
@@ -717,6 +725,22 @@ export const MODULE_CATALOG: ModuleDefinition[] = [
     annual_price_large: 200000,
     sort_order: 21,
   },
+  {
+    module_key: "documents",
+    display_name: "Documents",
+    description: "Letters, circulars and printed Exam Lab papers.",
+    icon: "description",
+    route_prefixes: MODULE_ROUTE_MAP.documents,
+    included_in_stages: ["core", "academic", "finance", "full"],
+    included_in_core_small: false,
+    included_in_core_medium: false,
+    included_in_core_large: false,
+    is_billable: true,
+    annual_price_small: 150000,
+    annual_price_medium: 300000,
+    annual_price_large: 525000,
+    sort_order: 22,
+  },
 ];
 
 // ─── Lookup helpers ──────────────────────────────────────────────────────────
@@ -793,15 +817,16 @@ export function buildModuleDisplayList(params: {
 }
 
 // ─── Packs ───────────────────────────────────────────────────────────────────
-// What a modular school buys. Everything not listed here is in the free basics.
+// What a modular school buys. Everything not in a pack is in the free basics.
 export interface ModulePack {
-  key: "fees" | "academics" | "boarding" | "administration";
+  key: "fees" | "academics" | "boarding" | "administration" | "documents";
   name: string;
   description: string;
   modules: ModuleKey[];
   annual_price: Record<SchoolSizeBand, number>;
 }
 
+/** The packs the sign-up page lists. */
 export const MODULE_PACKS: ModulePack[] = [
   {
     key: "fees",
@@ -833,9 +858,21 @@ export const MODULE_PACKS: ModulePack[] = [
   },
 ];
 
+/** Every pack on sale. Documents stays off sign-up until the public prices list it. */
+export const ALL_PACKS: ModulePack[] = [
+  ...MODULE_PACKS,
+  {
+    key: "documents",
+    name: "Documents",
+    description: "Letters, circulars and printed Exam Lab papers.",
+    modules: ["documents"],
+    annual_price: { small: 150_000, medium: 300_000, large: 525_000 },
+  },
+];
+
 export function getPackForModule(moduleKey: string): ModulePack | undefined {
   const key = resolveModuleKey(moduleKey);
-  return MODULE_PACKS.find((pack) => pack.modules.includes(key));
+  return ALL_PACKS.find((pack) => pack.modules.includes(key));
 }
 
 /** A pack is sold whole: asking for one of its areas buys all of them. */

@@ -72,6 +72,7 @@ const MODULE_LABELS: Record<ModuleKey, string> = {
   analytics: "Analytics",
   canteen: "Canteen",
   discipline: "Discipline",
+  documents: "Documents",
   library: "Library",
   payroll: "Payroll",
   students: "Students",

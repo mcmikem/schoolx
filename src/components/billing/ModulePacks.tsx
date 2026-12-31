@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui";
 import { formatCurrency } from "@/lib/currency";
-import { MODULE_PACKS, type ModulePack, type SchoolSizeBand } from "@/lib/modules/catalog";
+import { ALL_PACKS, type ModulePack, type SchoolSizeBand } from "@/lib/modules/catalog";
 
 interface Entitlement {
   module_key: string;
@@ -10,17 +10,20 @@ interface Entitlement {
   ends_at: string | null;
 }
 
-/** What a school buying packs sees: the free basics, then each pack and whether it is on. */
+/** Each pack and whether it is on; a school buying packs also sees the free basics. */
 export default function ModulePacks({
   sizeBand,
   entitlements,
   highlight,
   onPay,
+  addOnsOnly,
 }: {
   sizeBand: SchoolSizeBand;
   entitlements: Entitlement[];
   highlight?: string | null;
   onPay: (pack: ModulePack) => void;
+  /** For a school on a plan: just these packs, without the free basics. */
+  addOnsOnly?: ModulePack["key"][];
 }) {
   const current = (key: string) => entitlements.find((e) => e.module_key === key);
   const isOn = (key: string) => {
@@ -32,11 +35,13 @@ export default function ModulePacks({
 
   return (
     <ul className="divide-y divide-[var(--border)] border-y border-[var(--border)]">
-      <li className="py-3">
-        <p className="font-semibold text-[var(--on-surface)]">Basics — free</p>
-        <p className="text-sm text-[var(--t3)]">Pupils, staff, attendance, messages, classes, timetable and terms.</p>
-      </li>
-      {MODULE_PACKS.map((pack) => {
+      {!addOnsOnly && (
+        <li className="py-3">
+          <p className="font-semibold text-[var(--on-surface)]">Basics — free</p>
+          <p className="text-sm text-[var(--t3)]">Pupils, staff, attendance, messages, classes, timetable and terms.</p>
+        </li>
+      )}
+      {ALL_PACKS.filter((pack) => !addOnsOnly || addOnsOnly.includes(pack.key)).map((pack) => {
         const on = pack.modules.every(isOn);
         const waiting = !on && pack.modules.some((key) => current(key)?.status === "pending");
         const asked = Boolean(highlight && (pack.modules as string[]).includes(highlight));

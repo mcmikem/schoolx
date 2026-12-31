@@ -3,9 +3,9 @@
 import { useToast } from "@/components/Toast";
 import { useAuth } from "@/lib/auth-context";
 import { useHiddenModules } from "@/lib/hooks/useHiddenModules";
-import { MODULE_CATALOG, MODULE_PACKS } from "@/lib/modules/catalog";
+import { ALL_PACKS, MODULE_CATALOG } from "@/lib/modules/catalog";
 
-const AREAS = MODULE_PACKS.flatMap((pack) => pack.modules).map((key) => ({
+const AREAS = ALL_PACKS.flatMap((pack) => pack.modules).map((key) => ({
   key,
   name: MODULE_CATALOG.find((m) => m.module_key === key)?.display_name ?? key,
 }));
