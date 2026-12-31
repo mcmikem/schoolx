@@ -86,7 +86,8 @@ export default function ParentInboxPage() {
           student_id: replyTo.student_id,
           subject: replyTo.subject ? `Re: ${replyTo.subject}` : "Reply from school",
           body: replyBody.trim(),
-          sender_role: user.role || "school_admin",
+          // The column says which side wrote it, not the writer's job title.
+          sender_role: "school",
           is_read: false,
         }),
         12000,

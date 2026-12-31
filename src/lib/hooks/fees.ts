@@ -1414,6 +1414,7 @@ export function useFeeAdjustments(schoolId?: string) {
           .eq("school_id", querySchoolId)
           .eq("student_id", adj.student_id)
           .eq("fee_id", adj.fee_id)
+          .is("deleted_at", null)
           .limit(1),
         10000,
         timeoutFallback(),

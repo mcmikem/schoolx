@@ -148,6 +148,7 @@ export async function POST(request: NextRequest) {
     const smsRows = students.map((student) => ({
       school_id: student.school_id,
       student_id: student.id,
+      automation_type: "incoming_reply",
       parent_phone: normalizedPhone,
       message,
       status: "pending",
