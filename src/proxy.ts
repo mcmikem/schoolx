@@ -25,7 +25,7 @@ import {
 import { createMiddlewareClient } from "@/utils/supabase/middleware";
 import { type NextRequest, NextResponse } from "next/server";
 import { parseDemoSessionCookie } from "@/lib/server/demo-session";
-import { planNeededFor } from "@/lib/billing/plan-access";
+import { needsDocumentsPack, planNeededFor } from "@/lib/billing/plan-access";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
@@ -489,9 +489,13 @@ export async function proxy(request: NextRequest) {
         const freeAtThisSize =
           schoolBilling.billing_mode === "modular" &&
           isModuleInCoreBySize(schoolBilling.school_size_band, requiredModule);
-        if ((moduleDef && !moduleDef.is_billable) || freeAtThisSize) {
-          // Free module — always accessible, skip entitlement check
-        } else if (schoolBilling.billing_mode === "modular") {
+        // Documents depends on the plan, not the feature stage: a paying Starter
+        // school needs the pack, Growth and above have it.
+        const documents = requiredModule === "documents";
+        const includedDocuments = documents && !needsDocumentsPack(schoolBilling);
+        if ((moduleDef && !moduleDef.is_billable) || freeAtThisSize || includedDocuments) {
+          // Free or included — always accessible, skip entitlement check
+        } else if (schoolBilling.billing_mode === "modular" || documents) {
           // Check both new unified key and legacy key for backward compat
           const legacyKey = toLegacyModuleKey(requiredModule);
           const moduleKeys = legacyKey ? [requiredModule, legacyKey] : [requiredModule];
@@ -511,6 +515,13 @@ export async function proxy(request: NextRequest) {
             const hasValidEndDate = !entitlement?.ends_at || new Date(entitlement.ends_at).getTime() > Date.now();
 
             if (!isActiveState || !hasValidEndDate) {
+              // Letter writers often cannot open billing, so say why instead.
+              if (documents) {
+                const lockedUrl = new URL("/dashboard/no-access", request.url);
+                lockedUrl.searchParams.set("reason", "feature");
+                lockedUrl.searchParams.set("module", requiredModule);
+                return NextResponse.redirect(lockedUrl);
+              }
               const upgradeUrl = new URL("/dashboard/settings", request.url);
               upgradeUrl.searchParams.set("tab", "subscription");
               upgradeUrl.searchParams.set("module", requiredModule);

@@ -195,8 +195,8 @@ describe("who may write letters", () => {
     expect(canWriteLetters(null)).toBe(false);
   });
 
-  it("sits in the Communications module", () => {
-    expect(getRequiredModuleForPath("/dashboard/letters")).toBe("communications");
+  it("sits in the Documents module", () => {
+    expect(getRequiredModuleForPath("/dashboard/letters")).toBe("documents");
   });
 });
 

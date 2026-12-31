@@ -15,7 +15,7 @@ import { getNavigationForRoles } from "@/lib/navigation";
 import { type RoleRouteOverrides, resolveRouteAccess, useRoleRouteOverrides } from "@/lib/role-access-overrides";
 import { type UserRole } from "@/lib/roles";
 import { useSyncStatus } from "@/lib/useSyncStatus";
-import { planNeededFor } from "@/lib/billing/plan-access";
+import { needsDocumentsPack, planNeededFor } from "@/lib/billing/plan-access";
 
 const CollapsibleSidebar = dynamic(() => import("@/components/CollapsibleSidebar"), { loading: () => null });
 const ContactSupport = dynamic(() => import("@/components/ContactSupport"), { loading: () => null });
@@ -45,6 +45,7 @@ function filterGroupsByFeatureStage(
   const isModuleAllowed = (mod: string | undefined): boolean => {
     if (!mod) return true; // no module gate
     if (hiddenModules.includes(mod)) return false;
+    if (mod === "documents") return entitledModules.has(mod);
     if (billingMode === "modular") {
       // Free modules (is_billable false) always allowed; otherwise need entitlement
       const def = getModuleDefinition(mod as any);
@@ -114,7 +115,7 @@ export default function SidebarShell({ onNavigate }: { onNavigate?: () => void }
         if (cancelled) return;
         const mode = (schoolRow as { billing_mode?: string } | null)?.billing_mode || "full_suite";
         setBillingMode(mode);
-        if (mode === "modular") {
+        if (mode === "modular" || needsDocumentsPack({ ...school, billing_mode: mode })) {
           const { data: ents } = await supabase
             .from("school_module_entitlements")
             .select("module_key, status, ends_at")
@@ -138,7 +139,7 @@ export default function SidebarShell({ onNavigate }: { onNavigate?: () => void }
     return () => {
       cancelled = true;
     };
-  }, [school?.id]);
+  }, [school]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -168,13 +169,17 @@ export default function SidebarShell({ onNavigate }: { onNavigate?: () => void }
   // keeps the primary role first so everyday items stay at the top.
   const roles = user?.roles?.length ? user.roles : staffRole ? [staffRole] : [];
   const rawGroups = roles.length ? getNavigationForRoles(roles) : [];
+  // A school that has Documents with its plan counts as holding the pack.
+  const menuModules = needsDocumentsPack(school && { ...school, billing_mode: billingMode as "full_suite" | "modular" })
+    ? entitledModules
+    : new Set(entitledModules).add("documents");
   const navigationGroups = filterGroupsByFeatureStage(
     rawGroups,
     school?.feature_stage as FeatureStage | undefined,
     user?.role,
     overrides,
     billingMode,
-    entitledModules,
+    menuModules,
     hidden,
   )
     .map((group) => ({ ...group, items: group.items.filter((item) => !planNeededFor(school, item.href)) }))

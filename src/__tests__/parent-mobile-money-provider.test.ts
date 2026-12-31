@@ -40,7 +40,9 @@ describe("parent mobile money provider safety", () => {
       clientId: "merchant",
     });
 
-    const tampered = `${encrypted.slice(0, -1)}${encrypted.endsWith("a") ? "b" : "a"}`;
+    // Not the last character: its spare bits can change without changing any byte.
+    const at = encrypted.length - 8;
+    const tampered = `${encrypted.slice(0, at)}${encrypted[at] === "a" ? "b" : "a"}${encrypted.slice(at + 1)}`;
     expect(() => decryptProviderCredentials(tampered)).toThrow();
   });
 
