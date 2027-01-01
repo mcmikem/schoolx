@@ -1,3 +1,11 @@
+import { ALL_PACKS } from "@/lib/modules/catalog";
+
+const documentsPack = ALL_PACKS.find((pack) => pack.key === "documents")!;
+const { small, medium, large } = documentsPack.annual_price;
+const ugx = (amount: number) => amount.toLocaleString("en-UG");
+/** What Starter and pack-buying schools pay a year, by school size. */
+export const DOCUMENTS_PRICE = `UGX ${ugx(small)}, ${ugx(medium)} or ${ugx(large)} a year by school size`;
+
 export const ANDROID_APP_URL =
   process.env.NEXT_PUBLIC_ANDROID_APP_URL ||
   "https://github.com/mcmikem/schoolx/releases/download/skoolmate-android-v1.0.0/app-release.apk";
@@ -26,7 +34,11 @@ export const plans = [
       "100 SMS a term",
       "Setup help on WhatsApp",
     ],
-    lossItems: ["No parent portal", "No expenses, budget or timetable"],
+    lossItems: [
+      "No parent portal",
+      "No expenses, budget or timetable",
+      `Letters and exam paper printing cost extra: UGX ${ugx(small)} to ${ugx(large)} a year`,
+    ],
   },
   {
     name: "Growth",
@@ -38,6 +50,7 @@ export const plans = [
     features: [
       "Everything in Starter",
       "Parent portal",
+      "Letters, circulars and exam paper printing",
       "500 SMS a term",
       "Expenses and budget",
       "Timetable and class performance",
