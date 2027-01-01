@@ -138,8 +138,23 @@ async function handlePayPalPaymentSuccess(payment: any, supabase: ReturnType<typ
       throw error;
     }
 
+    if (!applied.applied) {
+      // Another request may hold the row. If it fails, only PayPal's retry
+      // brings this payment back, so do not acknowledge until it has landed.
+      const { data: row, error: rowError } = await supabase
+        .from("subscription_payments")
+        .select("payment_status")
+        .eq("transaction_id", candidate)
+        .maybeSingle();
+      if (rowError) throw rowError;
+      if (row?.payment_status === "pending" || row?.payment_status === "processing") {
+        throw new Error(`Payment ${candidate} is still being applied`);
+      }
+      return;
+    }
+
     const school = applied.result?.school;
-    if (!applied.applied || !school) return;
+    if (!school) return;
 
     const row = applied.result?.payment as { amount?: number; currency?: string; plan?: string } | undefined;
     try {
