@@ -20,6 +20,7 @@ import PersonInitials from "@/components/ui/PersonInitials";
 import { APP_NAME } from "@/lib/app-name";
 import { sumUgandaTotals } from "@/lib/uganda-report";
 import { generateUgandaPrimaryBody } from "@/components/reports/ugandaPrimaryReport";
+import { mediaUrl } from "@/lib/media-url";
 
 export default function ReportsPage() {
   const { school, refreshSchoolFromAPI } = useAuth();
@@ -185,7 +186,7 @@ export default function ReportsPage() {
             last_name: data.student?.last_name || student.last_name,
             student_number: data.student?.student_number || student.student_number || "N/A",
             gender: data.student?.gender || student.gender,
-            photo_url: data.student?.photo_url || student.photo_url,
+            photo_url: mediaUrl(data.student?.photo_url || student.photo_url),
             ple_index_number: data.student?.ple_index_number,
             classes: data.student?.classes || student.classes,
           },
@@ -204,9 +205,12 @@ export default function ReportsPage() {
             report_footer_text: data.school?.report_footer_text,
             report_header: data.school?.report_header,
             report_footer: data.school?.report_footer,
-            signature_headteacher_url: data.school?.signature_headteacher_url || school?.signature_headteacher_url,
-            signature_class_teacher_url:
+            signature_headteacher_url: mediaUrl(
+              data.school?.signature_headteacher_url || school?.signature_headteacher_url,
+            ),
+            signature_class_teacher_url: mediaUrl(
               data.school?.signature_class_teacher_url || school?.signature_class_teacher_url,
+            ),
           },
           term: data.term || currentTerm,
           academicYear: data.academicYear || academicYear,
@@ -596,7 +600,7 @@ export default function ReportsPage() {
             last_name: data.student?.last_name || "N/A",
             student_number: data.student?.student_number || "N/A",
             gender: data.student?.gender || "M",
-            photo_url: data.student?.photo_url,
+            photo_url: mediaUrl(data.student?.photo_url),
             classes: data.student?.classes,
           },
           school: {
@@ -824,7 +828,12 @@ export default function ReportsPage() {
                 className="input"
               />
             </div>
-            <select aria-label="Class" value={selectedClass} onChange={(e) => setSelectedClass(e.target.value)} className="input sm:w-48">
+            <select
+              aria-label="Class"
+              value={selectedClass}
+              onChange={(e) => setSelectedClass(e.target.value)}
+              className="input sm:w-48"
+            >
               <option value="">All Classes</option>
               {classes.length > 0 ? (
                 classes.map((c) => (
@@ -925,7 +934,7 @@ export default function ReportsPage() {
                       <div className="w-10 h-10 bg-[var(--surface-container)] rounded-full flex items-center justify-center overflow-hidden">
                         {student.photo_url ? (
                           <Image
-                            src={student.photo_url}
+                            src={mediaUrl(student.photo_url)}
                             alt={`${student.first_name} ${student.last_name}`}
                             width={40}
                             height={40}

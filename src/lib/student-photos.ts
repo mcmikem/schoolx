@@ -240,7 +240,7 @@ export async function uploadStudentPhoto(options: {
 
   if (uploadResult.error && uploadResult.error.message.includes("bucket")) {
     await supabase.storage.createBucket("student-photos", {
-      public: true,
+      public: false,
       fileSizeLimit: MAX_FILE_SIZE_BYTES,
       allowedMimeTypes: Array.from(ALLOWED_IMAGE_TYPES),
     });

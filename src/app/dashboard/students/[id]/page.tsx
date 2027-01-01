@@ -19,6 +19,7 @@ import ContactActions from "@/components/students/ContactActions";
 import StudentDetailPanel from "@/components/students/StudentDetailPanel";
 import { StudentPrivacyEvidencePanel } from "@/components/students/StudentPrivacyEvidencePanel";
 import { normalizeStudentInput } from "@/lib/validation";
+import { mediaUrl } from "@/lib/media-url";
 
 type AttendanceRecord = {
   status: "present" | "absent" | "late";
@@ -867,7 +868,7 @@ export default function StudentProfilePage() {
                 <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-[var(--surface-container-low)] ring-1 ring-[var(--border)] sm:h-24 sm:w-24">
                   {student.photo_url ? (
                     <Image
-                      src={student.photo_url}
+                      src={mediaUrl(student.photo_url)}
                       alt={fullName}
                       width={224}
                       height={224}
@@ -1412,8 +1413,11 @@ export default function StudentProfilePage() {
             <div className="max-h-[65vh] overflow-y-auto px-4 py-4 sm:px-5">
               <div className="space-y-3">
                 <div>
-                  <label className="mb-1.5 block text-[11px] font-medium text-[var(--t4)]" htmlFor="full-name">Full Name</label>
-                  <input id="full-name"
+                  <label className="mb-1.5 block text-[11px] font-medium text-[var(--t4)]" htmlFor="full-name">
+                    Full Name
+                  </label>
+                  <input
+                    id="full-name"
                     type="text"
                     value={guardianForm.name}
                     onChange={(e) => setGuardianForm({ ...guardianForm, name: e.target.value })}
@@ -1423,8 +1427,11 @@ export default function StudentProfilePage() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-[11px] font-medium text-[var(--t4)]" htmlFor="phone-number">Phone Number</label>
-                  <input id="phone-number"
+                  <label className="mb-1.5 block text-[11px] font-medium text-[var(--t4)]" htmlFor="phone-number">
+                    Phone Number
+                  </label>
+                  <input
+                    id="phone-number"
                     type="tel"
                     inputMode="tel"
                     value={guardianForm.phone}
@@ -1435,8 +1442,11 @@ export default function StudentProfilePage() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-[11px] font-medium text-[var(--t4)]" htmlFor="email-optional">Email (optional)</label>
-                  <input id="email-optional"
+                  <label className="mb-1.5 block text-[11px] font-medium text-[var(--t4)]" htmlFor="email-optional">
+                    Email (optional)
+                  </label>
+                  <input
+                    id="email-optional"
                     type="email"
                     value={guardianForm.email}
                     onChange={(e) => setGuardianForm({ ...guardianForm, email: e.target.value })}
@@ -1445,8 +1455,11 @@ export default function StudentProfilePage() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-[11px] font-medium text-[var(--t4)]" htmlFor="relationship">Relationship</label>
-                  <select id="relationship"
+                  <label className="mb-1.5 block text-[11px] font-medium text-[var(--t4)]" htmlFor="relationship">
+                    Relationship
+                  </label>
+                  <select
+                    id="relationship"
                     value={guardianForm.relationship}
                     onChange={(e) =>
                       setGuardianForm({

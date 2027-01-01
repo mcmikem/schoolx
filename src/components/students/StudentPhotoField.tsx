@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import OwlMascot from "@/components/brand/OwlMascot";
+import { mediaUrl } from "@/lib/media-url";
 
 interface StudentPhotoFieldProps {
   photoUrl?: string;
@@ -74,7 +75,7 @@ export default function StudentPhotoField({
         />
         {photoUrl ? (
           <Image
-            src={photoUrl}
+            src={mediaUrl(photoUrl)}
             alt={`${firstName || "Student"} ${lastName || ""}`}
             width={size}
             height={circular ? size : size * 1.2}

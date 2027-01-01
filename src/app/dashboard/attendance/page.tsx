@@ -35,6 +35,7 @@ import { getAutomationStatus, toggleAutomation } from "@/lib/sms-automation";
 import { supabase } from "@/lib/supabase";
 import { normalizeAttendanceInput, validateAttendanceInput } from "@/lib/validation";
 import type { Student } from "@/types";
+import { mediaUrl } from "@/lib/media-url";
 
 const STATUS_CYCLE = ["present", "absent", "late", "excused"] as const;
 type AttendanceStatus = (typeof STATUS_CYCLE)[number];
@@ -1128,7 +1129,7 @@ export default function AttendancePage() {
               <div className="flex flex-col items-center text-center">
                 {focusStudent.photo_url ? (
                   <img
-                    src={focusStudent.photo_url}
+                    src={mediaUrl(focusStudent.photo_url)}
                     alt=""
                     className="h-32 w-32 rounded-2xl object-cover ring-4 ring-[var(--primary)]"
                   />

@@ -41,6 +41,7 @@ import { OwlyHelpLink } from "@/components/owly/OwlyHelpLink";
 import SubscriptionBillingPanel from "@/components/billing/SubscriptionBillingPanel";
 import LegalAcceptanceSettings from "@/components/settings/LegalAcceptanceSettings";
 import LegalAcceptanceReport from "@/components/settings/LegalAcceptanceReport";
+import { mediaUrl } from "@/lib/media-url";
 
 interface SchoolSettings {
   sms_notifications: boolean;
@@ -799,7 +800,7 @@ export default function SettingsPage() {
           student_number: student.student_number,
           first_name: student.first_name,
           last_name: student.last_name,
-          photo_url: student.photo_url || null,
+          photo_url: mediaUrl(student.photo_url as string | null) || null,
         }))
         .filter((s: Record<string, unknown>) => Boolean(s.photo_url));
       const blob = new Blob([JSON.stringify(photoManifest, null, 2)], { type: "application/json" });
@@ -952,7 +953,7 @@ export default function SettingsPage() {
                 <div className="flex items-center gap-4">
                   <div className="h-16 w-16 rounded-full bg-[var(--surface-container-low)] flex items-center justify-center text-2xl font-bold text-[var(--t3)] overflow-hidden">
                     {user?.avatar_url ? (
-                      <img src={user.avatar_url} alt="avatar" className="h-full w-full object-cover" />
+                      <img src={mediaUrl(user.avatar_url)} alt="avatar" className="h-full w-full object-cover" />
                     ) : (
                       (user?.full_name || "U").charAt(0).toUpperCase()
                     )}
