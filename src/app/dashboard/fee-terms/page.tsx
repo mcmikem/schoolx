@@ -103,6 +103,13 @@ export default function FeeTermsPage() {
       return;
     }
 
+    // Checked before anything is saved: the database refuses a 0% line, and by
+    // then an edit has already removed the old ones.
+    if (installments.some((i) => !(i.amount_percentage > 0))) {
+      toast.error("Each installment must be more than 0%");
+      return;
+    }
+
     const termPayload = {
       school_id: school.id,
       name: formData.name,
@@ -130,11 +137,15 @@ export default function FeeTermsPage() {
       }
       termId = editingTerm.id;
       // Delete existing lines and recreate
-      await withTimeout(
+      const deleted = await withTimeout(
         supabase.from("fee_term_lines").delete().eq("term_id", editingTerm.id),
         15000,
         timeoutFallback(),
       );
+      if (deleted?.error) {
+        toast.error("Failed to update installments");
+        return;
+      }
     } else {
       const termRes = await withTimeout(
         supabase.from("fee_terms").insert(termPayload).select().single(),
@@ -358,8 +369,11 @@ export default function FeeTermsPage() {
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="name">Name</label>
-                <input id="name"
+                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="name">
+                  Name
+                </label>
+                <input
+                  id="name"
                   type="text"
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
@@ -368,8 +382,11 @@ export default function FeeTermsPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="code">Code</label>
-                <input id="code"
+                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="code">
+                  Code
+                </label>
+                <input
+                  id="code"
                   type="text"
                   value={formData.code}
                   onChange={(e) => setFormData({ ...formData, code: e.target.value })}
@@ -380,8 +397,11 @@ export default function FeeTermsPage() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="description">Description</label>
-              <textarea id="description"
+              <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="description">
+                Description
+              </label>
+              <textarea
+                id="description"
                 value={formData.description}
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                 className="w-full px-4 py-2 border border-[var(--border)] rounded-xl"
@@ -392,8 +412,11 @@ export default function FeeTermsPage() {
 
             <div className="grid grid-cols-3 gap-4">
               <div>
-                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="total-amount-ugx">Total Amount (UGX)</label>
-                <input id="total-amount-ugx"
+                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="total-amount-ugx">
+                  Total Amount (UGX)
+                </label>
+                <input
+                  id="total-amount-ugx"
                   type="number"
                   inputMode="numeric"
                   value={formData.total_amount}
@@ -407,8 +430,11 @@ export default function FeeTermsPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="discount">Discount %</label>
-                <input id="discount"
+                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="discount">
+                  Discount %
+                </label>
+                <input
+                  id="discount"
                   type="number"
                   inputMode="numeric"
                   value={formData.discount_percentage}
@@ -422,8 +448,11 @@ export default function FeeTermsPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="academic-year">Academic Year</label>
-                <input id="academic-year"
+                <label className="block text-sm font-medium text-[var(--t2)] mb-1" htmlFor="academic-year">
+                  Academic Year
+                </label>
+                <input
+                  id="academic-year"
                   type="text"
                   value={formData.academic_year}
                   onChange={(e) => setFormData({ ...formData, academic_year: e.target.value })}

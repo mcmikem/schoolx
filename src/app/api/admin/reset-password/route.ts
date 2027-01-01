@@ -1,3 +1,4 @@
+import { mayManageAccount } from "@/lib/server/account-authority";
 import { NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import {
@@ -59,7 +60,7 @@ export async function POST(request: NextRequest) {
     // Get user data to find auth_id
     const { data: userData, error: userError } = await supabase
       .from("users")
-      .select("auth_id, school_id")
+      .select("auth_id, school_id, role")
       .eq("id", userId.trim())
       .maybeSingle();
 
@@ -73,6 +74,10 @@ export async function POST(request: NextRequest) {
         requestedSchoolId: userData.school_id,
       });
       if (!scope.ok) return scope.response;
+    }
+
+    if (!(await mayManageAccount(supabase, auth.context.user, { id: userId.trim(), role: userData.role }))) {
+      return apiError("Only an administrator can reset an administrator's password", 403);
     }
 
     // Update password via admin API

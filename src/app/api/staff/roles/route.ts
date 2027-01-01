@@ -23,6 +23,7 @@
 //
 // To modify: Run full test suite (lint + typecheck + regression + e2e)
 // ============================================================================
+import { mayManageAccount } from "@/lib/server/account-authority";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { rateLimit, supabaseClientOptions } from "@/lib/api-utils";
@@ -140,6 +141,18 @@ export async function POST(request: NextRequest) {
   }
   if (target.school_id !== caller.school_id && caller.role !== "super_admin") {
     return NextResponse.json({ error: "That person is not in your school" }, { status: 403 });
+  }
+
+  // Also covers taking an administrator role away, not only granting one.
+  let mayManage: boolean;
+  try {
+    mayManage = await mayManageAccount(supabaseAdmin, caller, target);
+  } catch (err) {
+    logger.error("[API staff/roles] Could not read roles:", err);
+    return NextResponse.json({ error: "Could not save the roles" }, { status: 500 });
+  }
+  if (!mayManage) {
+    return NextResponse.json({ error: "Only an administrator can change an administrator account" }, { status: 403 });
   }
 
   const preferred =

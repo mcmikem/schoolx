@@ -1,3 +1,4 @@
+import { mayManageAccount } from "@/lib/server/account-authority";
 import { NextRequest } from "next/server";
 import {
   apiSuccess,
@@ -94,6 +95,10 @@ export async function POST(request: NextRequest) {
       if (target.role === "super_admin") {
         return apiError("Only a super admin can delete a super admin", 403);
       }
+    }
+
+    if (!(await mayManageAccount(supabase, auth.context.user, target))) {
+      return apiError("Only an administrator can delete an administrator account", 403);
     }
 
     // Fast path first: most accounts have nothing pointing at them.

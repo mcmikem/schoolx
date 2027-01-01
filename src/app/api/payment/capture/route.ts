@@ -3,7 +3,6 @@ import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
 import { capturePayPalOrder } from "@/lib/payments/paypal";
 import { normalizePlanType } from "@/lib/payments/subscription-client";
-import { activateSchoolSubscription } from "@/lib/payments/utils";
 import { BillingError, applyCompletedPayment } from "@/lib/billing/service";
 import { sendPaymentReceipt } from "@/lib/subscription";
 import { logger } from "@/lib/logger";
@@ -25,56 +24,35 @@ export async function GET(request: NextRequest) {
 
   /**
    * Activates the school from the pending ledger row that carries the intent.
-   * Legacy rows (pre-intent) fall back to the old plan-based activation so
-   * historical in-flight payments never dead-end.
+   * With no such row there is nothing to say what was bought (the address bar
+   * is not evidence), so it is left for someone to reconcile.
    */
-  async function activateFromLedger(
-    ledgerRef: string,
-    fallbackSchoolId: string,
-    fallbackPlan: string,
-  ): Promise<boolean> {
+  async function activateFromLedger(ledgerRef: string): Promise<boolean> {
     if (!SERVICE_KEY) return false;
-    const admin = resolveLedgerAdmin();
 
     try {
-      const applied = await applyCompletedPayment(admin, ledgerRef, {
+      const applied = await applyCompletedPayment(resolveLedgerAdmin(), ledgerRef, {
         provider: (provider as "stripe" | "paypal") || "paypal",
       });
       if (applied.applied && applied.result?.school) {
-        const amount = Number((applied.result.payment as { amount?: number } | null)?.amount) || 0;
-        await sendPaymentReceiptFor(applied.result.school.id, fallbackPlan, amount, ledgerRef);
+        const payment = applied.result.payment as { amount?: number; plan?: string } | null;
+        await sendPaymentReceiptFor(
+          applied.result.school.id,
+          payment?.plan || "starter",
+          Number(payment?.amount) || 0,
+          ledgerRef,
+        );
         return true;
       }
       // Idempotent retry: a previous capture already applied this payment.
-      if (!applied.applied && applied.reason === "already applied") {
-        return true;
-      }
-      return false;
+      return !applied.applied && applied.reason === "already applied";
     } catch (err) {
       if (err instanceof BillingError && err.status === 404) {
-        logger.warn("[capture] no intent row for", ledgerRef, "— using legacy activation");
-      } else {
-        throw err;
+        logger.error("[capture] no ledger row for a completed payment; reconcile by hand:", ledgerRef);
+        return false;
       }
+      throw err;
     }
-
-    // Legacy path: no ledger row at all — activate directly from provider data.
-    if (!fallbackSchoolId) return false;
-    const plan = normalizePlanType(fallbackPlan || "starter");
-    await activateSchoolSubscription(fallbackSchoolId, plan, provider === "stripe" ? "stripe" : "paypal", ledgerRef);
-    let legacyAmount = 0;
-    try {
-      const { data: payRow } = await resolveLedgerAdmin()
-        .from("subscription_payments")
-        .select("amount")
-        .eq("transaction_id", ledgerRef)
-        .maybeSingle();
-      legacyAmount = Number((payRow as { amount?: number } | null)?.amount) || 0;
-    } catch {
-      // non-fatal
-    }
-    await sendPaymentReceiptFor(fallbackSchoolId, plan, legacyAmount, ledgerRef);
-    return true;
   }
 
   async function sendPaymentReceiptFor(schoolId: string, plan: string, amount: number, transactionId: string) {
@@ -120,15 +98,15 @@ export async function GET(request: NextRequest) {
         return NextResponse.redirect(new URL("/dashboard/settings?tab=subscription&error=no_school", baseUrl));
       }
 
-      const plan = normalizePlanType(planParam || session.metadata?.plan || "starter");
+      const plan = normalizePlanType(session.metadata?.plan || planParam || "starter");
 
       // New sessions bind to their ledger row via metadata.intent_transaction_id;
       // legacy sessions used the session id as the ledger transaction id.
       const ledgerRef = session.metadata?.intent_transaction_id || sessionId;
 
-      let finalized = await activateFromLedger(ledgerRef, schoolId, plan);
+      let finalized = await activateFromLedger(ledgerRef);
       if (!finalized && ledgerRef !== sessionId) {
-        finalized = await activateFromLedger(sessionId, schoolId, plan);
+        finalized = await activateFromLedger(sessionId);
       }
       if (!finalized) {
         return NextResponse.redirect(new URL("/dashboard/settings?tab=subscription&error=capture_error", baseUrl));
@@ -172,9 +150,9 @@ export async function GET(request: NextRequest) {
     // when the order was created); legacy orders used the order id.
     const ledgerRef = purchaseUnit?.invoice_id || token;
 
-    let finalized = await activateFromLedger(ledgerRef, schoolId, plan);
+    let finalized = await activateFromLedger(ledgerRef);
     if (!finalized && ledgerRef !== token) {
-      finalized = await activateFromLedger(token, schoolId, plan);
+      finalized = await activateFromLedger(token);
     }
     if (!finalized) {
       return NextResponse.redirect(new URL("/dashboard/settings?tab=subscription&error=capture_error", baseUrl));
