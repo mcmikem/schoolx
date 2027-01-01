@@ -62,47 +62,6 @@ export default function LoginPage() {
   const userRef = useRef(user);
   const submitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // iOS 12 workaround: native form submission for login so the browser handles
-  // cookies reliably where fetch() cookie storage is flaky.
-  useEffect(() => {
-    function tryAttach() {
-      const btn = document.getElementById("login-btn") as HTMLButtonElement | null;
-      if (!btn || (btn as any)._attached) return;
-      (btn as any)._attached = true;
-      btn.addEventListener("click", (e: Event) => {
-        e.preventDefault();
-        const id = (document.getElementById("identifier") as HTMLInputElement | null)?.value || "";
-        const pw = (document.getElementById("password") as HTMLInputElement | null)?.value || "";
-        if (!id || !pw) {
-          alert("Please enter phone and password");
-          return;
-        }
-        btn.disabled = true;
-        btn.textContent = "Signing in...";
-        const form = document.createElement("form");
-        form.method = "POST";
-        form.action = "/api/auth/login/";
-        form.style.display = "none";
-        const i1 = document.createElement("input");
-        i1.name = "identifier";
-        i1.value = id;
-        const i2 = document.createElement("input");
-        i2.name = "password";
-        i2.value = pw;
-        form.appendChild(i1);
-        form.appendChild(i2);
-        document.body.appendChild(form);
-        form.submit();
-      });
-    }
-    if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", () => setTimeout(tryAttach, 500));
-    } else {
-      setTimeout(tryAttach, 500);
-      setTimeout(tryAttach, 1500);
-      setTimeout(tryAttach, 3000);
-    }
-  }, []);
   // Guards against double submits (double-click / Enter) in the gap before
   // the button disables. Without this the duplicate call hits the auth
   // sign-in lock and flashes a bogus "Invalid login details" error just
@@ -122,8 +81,13 @@ export default function LoginPage() {
     setRememberSession(saved !== "false");
   }, []);
 
+  // The toast function changes identity when a toast is shown, so without this
+  // the message from the address bar was shown again.
+  const addressReadRef = useRef(false);
+
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || addressReadRef.current) return;
+    addressReadRef.current = true;
     const params = new URLSearchParams(window.location.search);
     const error = params.get("error");
     const registered = params.get("registered");
@@ -134,7 +98,13 @@ export default function LoginPage() {
     } else if (error === "server_error") {
       toast.error("Authentication server error. Please try again.");
     } else if (error) {
-      toast.error(`Authentication failed: ${error}`);
+      toast.error("Sign in did not go through. Please try again.");
+    }
+    if (error) {
+      // Drop it from the address so a refresh does not repeat it.
+      params.delete("error");
+      const query = params.toString();
+      window.history.replaceState(null, "", window.location.pathname + (query ? `?${query}` : ""));
     }
 
     if (registered === "1") {

@@ -1,17 +1,17 @@
 "use client";
 
-import { PageErrorBoundary } from "@/components/PageErrorBoundary";
-import { useState, useEffect } from "react";
-import { useAuth } from "@/lib/auth-context";
-import { supabase } from "@/lib/supabase";
-import MaterialIcon from "@/components/MaterialIcon";
-import { cardClassName } from "@/lib/utils";
 import { format } from "date-fns";
+import { useEffect, useState } from "react";
+import MaterialIcon from "@/components/MaterialIcon";
+import { PageErrorBoundary } from "@/components/PageErrorBoundary";
+import { useToast } from "@/components/Toast";
+import { PageHeader } from "@/components/ui/PageHeader";
+import PersonInitials from "@/components/ui/PersonInitials";
+import { useAuth } from "@/lib/auth-context";
 import { withTimeout } from "@/lib/hooks/utils";
 import { calculateUgandaPayrollTaxes } from "@/lib/operations";
-import { useToast } from "@/components/Toast";
-import PersonInitials from "@/components/ui/PersonInitials";
-import { PageHeader } from "@/components/ui/PageHeader";
+import { supabase } from "@/lib/supabase";
+import { cardClassName } from "@/lib/utils";
 
 const NOT_SET = "Salary not set";
 const GRADES = [
@@ -91,6 +91,8 @@ export default function PayrollPage() {
     totalNet: 0,
   });
   const [searchQuery, setSearchQuery] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [confirmPaidAll, setConfirmPaidAll] = useState(false);
 
   useEffect(() => {
     if (!school?.id) return;
@@ -139,7 +141,7 @@ export default function PayrollPage() {
       .select("*")
       .eq("school_id", school.id)
       .order("created_at", { ascending: false })
-      .limit(50)
+      .limit(200)
       .then(({ data }) => {
         setHistory(data || []);
         setHistoryLoading(false);
@@ -193,7 +195,23 @@ export default function PayrollPage() {
     let totalTax = 0;
     let totalNet = 0;
     try {
-      for (const s of payable) {
+      // Someone already marked paid this month must not be reset to pending.
+      const { data: paidRows, error: paidError } = await withTimeout(
+        supabase
+          .from("payroll_history")
+          .select("staff_id")
+          .eq("school_id", school?.id)
+          .eq("month", month)
+          .eq("status", "paid")
+          .then((r) => r),
+        15000,
+        { data: null, error: { message: "Could not check who is already paid" } } as any,
+      );
+      if (paidError) throw paidError;
+      const alreadyPaid = new Set(((paidRows || []) as { staff_id: string }[]).map((r) => r.staff_id));
+      const toRun = payable.filter((s) => !alreadyPaid.has(s.id));
+      setProgress((p) => ({ ...p, total: toRun.length }));
+      for (const s of toRun) {
         const pay = calculateStaffPay(s.id);
         const record = {
           school_id: school?.id,
@@ -222,14 +240,18 @@ export default function PayrollPage() {
         totalNet += pay.net;
         setProgress((p) => ({ ...p, processed, totalGross, totalTax, totalNet }));
       }
-      toast.success(`Payroll complete: ${processed} staff processed, UGX ${totalNet.toLocaleString()} net total.`);
+      const skipped = payable.length - toRun.length;
+      toast.success(
+        `Payroll complete: ${processed} staff processed, UGX ${totalNet.toLocaleString()} net total.` +
+          (skipped > 0 ? ` ${skipped} already paid, left unchanged.` : ""),
+      );
       withTimeout(
         supabase
           .from("payroll_history")
           .select("*")
           .eq("school_id", school?.id)
           .order("created_at", { ascending: false })
-          .limit(50)
+          .limit(200)
           .then((r) => r),
         15000,
         { data: [], error: null } as any,
@@ -239,6 +261,37 @@ export default function PayrollPage() {
       toast.error(err.message || "Failed to record payroll");
     } finally {
       setProcessing(false);
+    }
+  };
+
+  const pendingIds = history.filter((r) => r.status === "pending").map((r) => r.id);
+  const staffNames = new Map(staff.map((s) => [s.id, s.full_name]));
+
+  const setStatus = async (ids: string[], status: "paid" | "pending") => {
+    if (!school?.id || ids.length === 0) return;
+    setConfirmPaidAll(false);
+    setSaving(true);
+    try {
+      const { data, error } = await withTimeout(
+        supabase
+          .from("payroll_history")
+          .update({ status })
+          .eq("school_id", school.id)
+          .in("id", ids)
+          .select("id")
+          .then((r) => r),
+        15000,
+        { data: null, error: { message: "Saving timed out" } } as any,
+      );
+      if (error) throw error;
+      const changed = new Set(((data || []) as { id: string }[]).map((r) => r.id));
+      if (changed.size === 0) throw new Error("Nothing was changed. You may not have permission.");
+      setHistory((rows) => rows.map((r) => (changed.has(r.id) ? { ...r, status } : r)));
+      toast.success(`${changed.size} marked as ${status === "paid" ? "paid" : "not paid"}`);
+    } catch (err: any) {
+      toast.error(err.message || "Could not save");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -578,10 +631,42 @@ export default function PayrollPage() {
 
         {/* Payroll History */}
         <div>
-          <h2 className="text-xl font-black text-[var(--t1)] tracking-tight mb-4 flex items-center gap-2">
-            <MaterialIcon icon="history" />
-            Payroll History
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <h2 className="text-xl font-black text-[var(--t1)] tracking-tight flex items-center gap-2">
+              <MaterialIcon icon="history" />
+              Payroll History
+            </h2>
+            {pendingIds.length > 0 &&
+              (confirmPaidAll ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm text-[var(--t2)]">Has the money been sent to all {pendingIds.length}?</span>
+                  <button
+                    type="button"
+                    onClick={() => setStatus(pendingIds, "paid")}
+                    disabled={saving}
+                    className="min-h-[44px] px-4 rounded-xl bg-emerald-600 text-white text-sm font-semibold disabled:opacity-40"
+                  >
+                    Yes, mark paid
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmPaidAll(false)}
+                    className="min-h-[44px] px-4 rounded-xl border border-[var(--border)] text-sm font-semibold text-[var(--t2)]"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmPaidAll(true)}
+                  disabled={saving || processing}
+                  className="min-h-[44px] px-4 rounded-xl border border-[var(--border)] text-sm font-semibold text-[var(--t1)] disabled:opacity-40"
+                >
+                  Mark all {pendingIds.length} as paid
+                </button>
+              ))}
+          </div>
           <div className={cardClassName + " overflow-hidden border-none shadow-xl"}>
             {historyLoading ? (
               <div className="p-6 space-y-3">
@@ -599,6 +684,7 @@ export default function PayrollPage() {
                 <table className="w-full text-left">
                   <thead>
                     <tr className="bg-[var(--surface-container-low)]">
+                      <th className="px-4 py-3 text-xs font-black uppercase tracking-widest text-[var(--t3)]">Staff</th>
                       <th className="px-4 py-3 text-xs font-black uppercase tracking-widest text-[var(--t3)]">Month</th>
                       <th className="px-4 py-3 text-xs font-black uppercase tracking-widest text-[var(--t3)] text-right">
                         Gross
@@ -621,6 +707,9 @@ export default function PayrollPage() {
                   <tbody className="divide-y divide-[var(--border)]">
                     {history.map((r) => (
                       <tr key={r.id} className="hover:bg-[var(--surface-container-low)] transition-colors">
+                        <td className="px-4 py-3 text-xs font-semibold text-[var(--t1)]">
+                          {staffNames.get(r.staff_id) || "Former staff"}
+                        </td>
                         <td className="px-4 py-3 text-xs font-semibold text-[var(--t2)]">{r.month}</td>
                         <td className="px-4 py-3 text-xs font-bold text-[var(--t1)] text-right">
                           {r.gross_pay.toLocaleString()}
@@ -638,8 +727,16 @@ export default function PayrollPage() {
                           <span
                             className={`text-xs font-bold px-2 py-0.5 rounded-full ${r.status === "paid" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}
                           >
-                            {r.status}
+                            {r.status === "paid" ? "Paid" : "Not paid"}
                           </span>
+                          <button
+                            type="button"
+                            onClick={() => setStatus([r.id], r.status === "paid" ? "pending" : "paid")}
+                            disabled={saving || processing}
+                            className="ml-2 min-h-[44px] px-2 text-xs font-semibold text-[var(--primary)] whitespace-nowrap disabled:opacity-40"
+                          >
+                            {r.status === "paid" ? "Undo" : "Mark paid"}
+                          </button>
                         </td>
                         <td className="px-4 py-3 text-xs text-[var(--t3)]">
                           {format(new Date(r.created_at), "dd MMM yyyy")}
