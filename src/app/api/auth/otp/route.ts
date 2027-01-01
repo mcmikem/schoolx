@@ -69,6 +69,13 @@ export async function POST(request: NextRequest) {
     }
     const phoneCandidates = buildPhoneLookupCandidates(String(phone));
 
+    // Each new code brings new guesses, so cap codes per phone too. Checked
+    // before the lookup so it says nothing about who is registered.
+    const phoneCheck = await rateLimitAsync(request, 5, 60 * 60 * 1000, `otp-send:${normalizedPhone}`);
+    if (!phoneCheck.success) {
+      return NextResponse.json({ error: "Too many requests. Try again later." }, { status: 429 });
+    }
+
     // (a) Exact-format variants
     let parentQuery = supabaseAdmin
       .from("users")
@@ -114,6 +121,7 @@ export async function POST(request: NextRequest) {
         code: otp,
         expires_at: expiresAt,
         used: false,
+        attempts: 0,
         created_at: new Date().toISOString(),
       },
       { onConflict: "phone" },
@@ -127,6 +135,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // A code nobody received must not stay usable.
+    const discardCode = () => supabaseAdmin.from("otps").delete().eq("phone", normalizedPhone).eq("code", otp);
+
     // Send OTP via SMS
     const schoolName = "SkoolMate";
     try {
@@ -138,6 +149,7 @@ export async function POST(request: NextRequest) {
         // Never return an authentication factor in an API response. A missing
         // SMS configuration must fail closed, including in development.
         logger.warn("[OTP] SMS provider is not configured; refusing to expose a demo code");
+        await discardCode();
         return NextResponse.json(
           { success: false, message: "OTP delivery is temporarily unavailable. Please use password sign-in." },
           { status: 503 },
@@ -146,6 +158,7 @@ export async function POST(request: NextRequest) {
 
       if (!smsResult.success) {
         logger.error(`[OTP] SMS send failed: ${smsResult.error}`);
+        await discardCode();
         // Don't reveal whether the phone exists — but do surface a generic failure.
         return NextResponse.json(
           { success: false, message: "Unable to send OTP right now. Please try again later." },
@@ -156,6 +169,7 @@ export async function POST(request: NextRequest) {
       logger.info(`[OTP] Sent OTP to ${normalizedPhone.slice(-4)}`);
     } catch (smsError) {
       logger.error("[OTP] SMS send failed:", smsError);
+      await discardCode();
       return NextResponse.json(
         { success: false, message: "Unable to send OTP right now. Please try again later." },
         { status: 500 },
