@@ -88,7 +88,12 @@ export const PLANS_CONFIG: Record<PlanKey, PlanDefinition> = {
     smsQuotaPerTerm: SMS_PER_TERM.growth,
     featureStage: "academic",
     tagline: "Keep parents paying",
-    highlights: ["Parent portal for fees and results", "Budget, expenses and timetable", "500 SMS a term"],
+    highlights: [
+      "Parent portal for fees and results",
+      "Letters and exam paper printing",
+      "Budget, expenses and timetable",
+      "500 SMS a term",
+    ],
     highlight: true,
     sort: 2,
   },

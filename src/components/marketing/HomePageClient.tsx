@@ -44,6 +44,7 @@ const included: Array<[string, Array<boolean | string>]> = [
   ["Office logins (teachers unlimited)", ["3", "10", "Unlimited"]],
   ["SMS each term", ["100", "500", "2,000"]],
   ["Parent portal", [false, true, true]],
+  ["Letters, circulars, exam paper printing", ["Add-on", true, true]],
   ["Expenses and budget", [false, true, true]],
   ["Timetable and class performance", [false, true, true]],
   ["Boarding, transport, library, health", [false, false, true]],

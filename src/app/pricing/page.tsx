@@ -3,7 +3,7 @@ import { PageErrorBoundary } from "@/components/PageErrorBoundary";
 import SkoolMateLogo from "@/components/SkoolMateLogo";
 import { MaterialIcon } from "@/components/marketing/MaterialIcon";
 import { FadeIn } from "@/components/marketing/FadeIn";
-import { plans, faqItems } from "@/components/marketing/landing-data";
+import { DOCUMENTS_PRICE, plans, faqItems } from "@/components/marketing/landing-data";
 import Link from "next/link";
 import { FAQItem } from "@/components/marketing/FAQItem";
 import { APP_NAME } from "@/lib/app-name";
@@ -91,7 +91,8 @@ export default function PricingPage() {
             term — all features in that tier are included (Full Suite). Alternatively, choose <strong>Packs</strong>{" "}
             during registration — pupils, staff, attendance, messages, classes and timetable are free, and you add the
             packs you need (Fees &amp; Parents, Academics, Boarding &amp; Welfare, Administration) at yearly prices.
-            You&apos;re never charged both ways and can switch at any time.
+            Letters and exam paper printing are the Documents pack, included in Growth and Enterprise; other schools add
+            it for {DOCUMENTS_PRICE}. You&apos;re never charged both ways and can switch at any time.
           </div>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {plans.map((plan, i) => (
