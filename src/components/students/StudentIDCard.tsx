@@ -3,6 +3,7 @@
 import { QRCodeSVG } from "qrcode.react";
 import SkoolMateLogo from "@/components/SkoolMateLogo";
 import Image from "next/image";
+import { mediaUrl } from "@/lib/media-url";
 
 interface StudentIDCardProps {
   student: {
@@ -115,7 +116,7 @@ export default function StudentIDCard({
           >
             {student.photo_url ? (
               <Image
-                src={student.photo_url}
+                src={mediaUrl(student.photo_url)}
                 alt="Student"
                 width={80}
                 height={100}

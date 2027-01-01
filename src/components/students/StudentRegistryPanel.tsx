@@ -25,6 +25,7 @@ import { TableSkeleton } from "@/components/ui/Skeleton";
 import { useAuth } from "@/lib/auth-context";
 import { buildStudentTemplateCsv } from "@/lib/import/students";
 import { canAccess, type UserRole } from "@/lib/roles";
+import { mediaUrl } from "@/lib/media-url";
 
 interface StudentClassInfo {
   id: string;
@@ -1021,7 +1022,7 @@ export default function StudentRegistryPanel({
                             >
                               {student.photo_url && showPhotos ? (
                                 <Image
-                                  src={student.photo_url}
+                                  src={mediaUrl(student.photo_url)}
                                   alt={`${student.first_name} ${student.last_name}`}
                                   width={36}
                                   height={36}
@@ -1230,7 +1231,7 @@ export default function StudentRegistryPanel({
                       >
                         {student.photo_url && showPhotos ? (
                           <Image
-                            src={student.photo_url}
+                            src={mediaUrl(student.photo_url)}
                             alt={`${student.first_name} ${student.last_name}`}
                             width={48}
                             height={48}

@@ -13,6 +13,7 @@ import Image from "next/image";
 import { schoolImageFormat } from "@/lib/school-image";
 import { withTimeout, timeoutFallback, storageTimeoutFallback } from "@/lib/hooks/utils";
 import { IMAGE_CACHE_CONTROL, withCacheBust } from "@/lib/student-photos";
+import { mediaUrl, SIGNATURE_BUCKET } from "@/lib/media-url";
 
 interface Props {
   onComplete?: () => void;
@@ -360,8 +361,8 @@ export default function PostOnboardingSetup({ onComplete }: Props) {
     try {
       const compressed = await compressImage(file);
       const filePath = `signature-${school.id}-${type}.${schoolImageFormat(compressed.type).ext}`;
-      let { error: uploadError } = await withTimeout(
-        supabase.storage.from("school-logos").upload(filePath, compressed, {
+      const { error: uploadError } = await withTimeout(
+        supabase.storage.from(SIGNATURE_BUCKET).upload(filePath, compressed, {
           contentType: compressed.type,
           upsert: true,
           cacheControl: IMAGE_CACHE_CONTROL,
@@ -369,26 +370,8 @@ export default function PostOnboardingSetup({ onComplete }: Props) {
         30000,
         storageTimeoutFallback(),
       );
-      if (uploadError && (uploadError as { message?: string }).message?.includes("bucket")) {
-        await supabase.storage.createBucket("school-logos", {
-          public: true,
-          fileSizeLimit: 5242880,
-          allowedMimeTypes: ["image/jpeg", "image/png", "image/webp"],
-        });
-        const retry = await withTimeout(
-          supabase.storage.from("school-logos").upload(filePath, compressed, {
-            contentType: compressed.type,
-            upsert: true,
-            cacheControl: IMAGE_CACHE_CONTROL,
-          }),
-          30000,
-          storageTimeoutFallback(),
-        );
-        if (retry.error) throw retry.error;
-      } else if (uploadError) {
-        throw uploadError;
-      }
-      const { data: urlData } = supabase.storage.from("school-logos").getPublicUrl(filePath);
+      if (uploadError) throw uploadError;
+      const { data: urlData } = supabase.storage.from(SIGNATURE_BUCKET).getPublicUrl(filePath);
       // Stable path overwritten in place — version the URL so a long-lived
       // cached copy cannot show yesterday's signature.
       return urlData?.publicUrl ? withCacheBust(urlData.publicUrl) : null;
@@ -774,15 +757,15 @@ export default function PostOnboardingSetup({ onComplete }: Props) {
                                   : signatures.classTeacherPreview) && (
                                   <div className="mb-2">
                                     <Image
-                                      src={
+                                      src={mediaUrl(
                                         type === "headteacher"
                                           ? signatures.headteacherPreview
-                                          : signatures.classTeacherPreview
-                                      }
+                                          : signatures.classTeacherPreview,
+                                      )}
+                                      unoptimized
                                       alt={`${type} signature preview`}
                                       width={80}
                                       height={80}
-                                      unoptimized
                                       className="max-h-16 rounded border border-[var(--border)]"
                                     />
                                   </div>

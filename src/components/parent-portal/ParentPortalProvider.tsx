@@ -71,7 +71,7 @@ export function ParentPortalProvider({ children }: { children: React.ReactNode }
     const { data } = await withTimeout(
       supabase
         .from("parent_students")
-        .select("student:students(id, first_name, last_name, school_id, class_id, class:classes(name))")
+        .select("student:students(id, first_name, last_name, school_id, class_id, photo_url, class:classes(name))")
         .eq("parent_id", parentId),
       12000,
       timeoutFallback(),
@@ -124,7 +124,9 @@ export function ParentPortalProvider({ children }: { children: React.ReactNode }
             supabase
               .from("parent_students")
               .insert(links)
-              .select("student:students(id, first_name, last_name, school_id, class_id, class:classes(name))"),
+              .select(
+                "student:students(id, first_name, last_name, school_id, class_id, photo_url, class:classes(name))",
+              ),
             12000,
             timeoutFallback(),
           );

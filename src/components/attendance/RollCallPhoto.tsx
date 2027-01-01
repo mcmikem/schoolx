@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import PersonInitials from "@/components/ui/PersonInitials";
+import { mediaUrl } from "@/lib/media-url";
 
 /**
  * Roll-call face: the pupil's photo at a size worth recognizing across a
@@ -35,7 +36,7 @@ export function RollCallPhoto({
   }
   return (
     <img
-      src={photoUrl}
+      src={mediaUrl(photoUrl)}
       alt={decorative ? "" : name}
       aria-hidden={decorative ? true : undefined}
       loading="lazy"

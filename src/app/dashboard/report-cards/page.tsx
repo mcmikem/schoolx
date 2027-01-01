@@ -99,6 +99,7 @@ import {
   isPleCoreSubject,
   bucketUgandaSubject,
 } from "@/lib/uganda-report";
+import { mediaUrl } from "@/lib/media-url";
 
 interface StudentReport {
   studentId: string;
@@ -1021,7 +1022,7 @@ export default function ReportCardsPage() {
         studentNumber: student.student_number || "",
         pleIndexNumber: student.ple_index_number || "",
         gender: student.gender,
-        photoUrl: student.photo_url,
+        photoUrl: mediaUrl(student.photo_url),
         className,
         classTeacherName,
         subjects: cardSubjects,
@@ -1165,7 +1166,7 @@ export default function ReportCardsPage() {
         studentNumber: student.student_number || "",
         pleIndexNumber: student.ple_index_number || "",
         gender: student.gender,
-        photoUrl: student.photo_url,
+        photoUrl: mediaUrl(student.photo_url),
         className,
         classTeacherName,
         subjects: subjectsCBC as any,
@@ -2108,8 +2109,8 @@ export default function ReportCardsPage() {
           motto: (school as any)?.school_motto || (school as any)?.motto || "",
           logoUrl: school?.logo_url || "",
           primaryColor: school?.primary_color || "",
-          sigClassUrl: (school as any)?.signature_class_teacher_url || "",
-          sigHeadUrl: (school as any)?.signature_headteacher_url || "",
+          sigClassUrl: mediaUrl((school as any)?.signature_class_teacher_url),
+          sigHeadUrl: mediaUrl((school as any)?.signature_headteacher_url),
         },
         pupil: {
           name: report.name,
@@ -2201,8 +2202,8 @@ export default function ReportCardsPage() {
         motto: (school as any)?.school_motto || (school as any)?.motto || "",
         logoUrl: school?.logo_url || "",
         primaryColor: school?.primary_color || "",
-        sigClassUrl: (school as any)?.signature_class_teacher_url || "",
-        sigHeadUrl: (school as any)?.signature_headteacher_url || "",
+        sigClassUrl: mediaUrl((school as any)?.signature_class_teacher_url),
+        sigHeadUrl: mediaUrl((school as any)?.signature_headteacher_url),
       },
       pupil: {
         name: report.name,
@@ -2316,12 +2317,12 @@ export default function ReportCardsPage() {
           typed.classTeacher.trim() ||
           report.classTeacherComment.trim() ||
           suggestClassTeacherRemark(remarkFactsFor(report)),
-        signatureUrl: (school as any)?.signature_class_teacher_url || "",
+        signatureUrl: mediaUrl((school as any)?.signature_class_teacher_url),
       },
       headTeacher: {
         name: (school as any)?.principal_name || "",
         comment: typed.hm.trim() || report.hmComment.trim() || suggestHeadTeacherRemark(remarkFactsFor(report)),
-        signatureUrl: (school as any)?.signature_headteacher_url || "",
+        signatureUrl: mediaUrl((school as any)?.signature_headteacher_url),
       },
       termEnds: ctx.termEnds ?? null,
       nextTermBegins: ctx.nextTermBegins,
@@ -2398,8 +2399,8 @@ export default function ReportCardsPage() {
       headRemark,
       classTeacherName: report.classTeacherName || classTeacherNameFor(selectedClass),
       headTeacherName: (school as any)?.principal_name || (school as any)?.headteacher_name || "Headteacher",
-      classTeacherSignatureUrl: (school as any)?.signature_class_teacher_url || "",
-      headTeacherSignatureUrl: (school as any)?.signature_headteacher_url || "",
+      classTeacherSignatureUrl: mediaUrl((school as any)?.signature_class_teacher_url),
+      headTeacherSignatureUrl: mediaUrl((school as any)?.signature_headteacher_url),
       showMinistryLine: true,
       showConduct: (school as any)?.show_conduct_in_report !== false,
       behaviour: behaviour[report.studentId] || {},
@@ -2648,8 +2649,8 @@ export default function ReportCardsPage() {
       ${feeBlock}
       <div class="signatures">
         ${[
-          ["Class teacher", (school as any)?.signature_class_teacher_url],
-          ["Headteacher", (school as any)?.signature_headteacher_url],
+          ["Class teacher", mediaUrl((school as any)?.signature_class_teacher_url)],
+          ["Headteacher", mediaUrl((school as any)?.signature_headteacher_url)],
         ]
           .map(
             ([label, url]) =>
@@ -2760,12 +2761,12 @@ export default function ReportCardsPage() {
       classTeacher: {
         name: classTeacherName || "Class Teacher",
         comment: classTeacherComment,
-        signatureUrl: (school as any)?.signature_class_teacher_url || "",
+        signatureUrl: mediaUrl((school as any)?.signature_class_teacher_url),
       },
       headTeacher: {
         name: (school as any)?.principal_name || "Headteacher",
         comment: headTeacherComment,
-        signatureUrl: (school as any)?.signature_headteacher_url || "",
+        signatureUrl: mediaUrl((school as any)?.signature_headteacher_url),
       },
       qrSvg: reportQrSvg(report),
       nextTermOpens: "—",

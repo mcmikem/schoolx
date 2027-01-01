@@ -6,6 +6,7 @@
  */
 
 import { hasAnyRole } from "@/lib/roles";
+import { mediaUrl } from "@/lib/media-url";
 
 export const LETTER_ROLES = ["headmaster", "school_admin", "admin", "secretary", "dean_of_studies"] as const;
 
@@ -25,13 +26,12 @@ export function canUseSignature(user: { role?: string | null; roles?: readonly s
  * The signature image to print, or "" for an empty line. It takes the right
  * role, an uploaded signature and the writer asking for it.
  *
- * This limits what the screen offers. The image itself sits in a public bucket,
- * so it does not stop someone who has its address from copying it.
+ * This limits what the screen offers; storage policies limit who can load it.
  */
 export function signatureFor(
   user: Parameters<typeof canUseSignature>[0],
   school: { signature_headteacher_url?: string | null } | null,
   wanted: boolean,
 ): string {
-  return wanted && canUseSignature(user) ? (school?.signature_headteacher_url ?? "") : "";
+  return wanted && canUseSignature(user) ? mediaUrl(school?.signature_headteacher_url) : "";
 }

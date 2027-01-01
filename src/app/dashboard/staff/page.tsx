@@ -42,6 +42,7 @@ import {
 import { supabase } from "@/lib/supabase";
 import { getErrorMessage } from "@/lib/validation";
 import { School, StaffReview } from "@/types";
+import { mediaUrl } from "@/lib/media-url";
 
 interface StaffMember {
   id: string;
@@ -587,7 +588,7 @@ function DirectoryTab({
 
       if (uploadResult.error && uploadResult.error.message.includes("bucket")) {
         await supabase.storage.createBucket("student-photos", {
-          public: true,
+          public: false,
           fileSizeLimit: 5 * 1024 * 1024,
           allowedMimeTypes: ["image/jpeg", "image/png", "image/webp", "image/gif"],
         });
@@ -1183,7 +1184,7 @@ function DirectoryTab({
     const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=120x120&margin=0&data=${encodeURIComponent(verificationPayload)}`;
 
     const avatarHtml = member.avatar_url
-      ? `<img src="${escapeHtml(member.avatar_url)}" alt="${escapeHtml(member.full_name)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />`
+      ? `<img src="${escapeHtml(mediaUrl(member.avatar_url))}" alt="${escapeHtml(member.full_name)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />`
       : escapeHtml(initials);
 
     const logoHtml = schoolLogo
@@ -1545,7 +1546,8 @@ function DirectoryTab({
                 <div className="w-10 h-10 shrink-0 bg-[var(--surface-container-low)] rounded-full flex items-center justify-center overflow-hidden">
                   {member.avatar_url ? (
                     <Image
-                      src={member.avatar_url}
+                      src={mediaUrl(member.avatar_url)}
+                      unoptimized
                       alt={member.full_name}
                       width={40}
                       height={40}
@@ -1756,7 +1758,8 @@ function DirectoryTab({
                   <div className="w-14 h-14 rounded-full bg-[var(--surface-container-low)] overflow-hidden flex items-center justify-center">
                     {newStaff.avatar_url ? (
                       <Image
-                        src={newStaff.avatar_url}
+                        src={mediaUrl(newStaff.avatar_url)}
+                        unoptimized
                         alt="Staff avatar"
                         width={56}
                         height={56}
@@ -1964,7 +1967,8 @@ function DirectoryTab({
                   <div className="w-14 h-14 rounded-full bg-[var(--surface-container-low)] overflow-hidden flex items-center justify-center">
                     {editForm.avatar_url ? (
                       <Image
-                        src={editForm.avatar_url}
+                        src={mediaUrl(editForm.avatar_url)}
+                        unoptimized
                         alt="Staff avatar"
                         width={56}
                         height={56}
@@ -2213,7 +2217,8 @@ function DirectoryTab({
                   >
                     {idCardPreviewStaff.avatar_url ? (
                       <Image
-                        src={idCardPreviewStaff.avatar_url}
+                        src={mediaUrl(idCardPreviewStaff.avatar_url)}
+                        unoptimized
                         alt={idCardPreviewStaff.full_name}
                         width={74}
                         height={74}

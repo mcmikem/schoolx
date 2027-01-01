@@ -12,6 +12,7 @@ import MaterialIcon from "@/components/MaterialIcon";
 import SchoolColorPicker from "@/components/SchoolColorPicker";
 import { withTimeout, timeoutFallback } from "@/lib/hooks/utils";
 import { IMAGE_CACHE_CONTROL, withCacheBust } from "@/lib/student-photos";
+import { mediaUrl, SIGNATURE_BUCKET } from "@/lib/media-url";
 
 interface GeneralSettingsProps {
   schoolData: {
@@ -290,34 +291,17 @@ export default function GeneralSettings({
       const fileExt = "png";
       const fileName = `${school.id}-${type}.${fileExt}`;
 
-      let uploadData = await supabase.storage.from("school-logos").upload(fileName, compressedFile, {
+      const { error } = await supabase.storage.from(SIGNATURE_BUCKET).upload(fileName, compressedFile, {
         upsert: true,
         contentType: compressedFile.type,
         cacheControl: IMAGE_CACHE_CONTROL,
       });
 
-      let { data, error } = uploadData;
-
-      if (error && error.message.includes("bucket")) {
-        await supabase.storage.createBucket("school-logos", {
-          public: true,
-          fileSizeLimit: 1048576,
-          allowedMimeTypes: ["image/png", "image/jpeg", "image/webp"],
-        });
-        uploadData = await supabase.storage.from("school-logos").upload(fileName, compressedFile, {
-          upsert: true,
-          contentType: compressedFile.type,
-          cacheControl: IMAGE_CACHE_CONTROL,
-        });
-        data = uploadData.data;
-        error = uploadData.error;
-      }
-
       if (error) throw error;
 
       const {
         data: { publicUrl },
-      } = supabase.storage.from("school-logos").getPublicUrl(fileName);
+      } = supabase.storage.from(SIGNATURE_BUCKET).getPublicUrl(fileName);
 
       // The signature filename is the school id + type, so it is overwritten in
       // place — the URL has to change or the browser keeps the old signature
@@ -426,7 +410,8 @@ export default function GeneralSettings({
               <div className="h-20 rounded-xl border-2 border-dashed border-[var(--border)] flex items-center justify-center overflow-hidden bg-[var(--surface-container-low)]">
                 {school?.signature_headteacher_url ? (
                   <Image
-                    src={school.signature_headteacher_url}
+                    src={mediaUrl(school.signature_headteacher_url)}
+                    unoptimized
                     alt="Head Teacher Signature"
                     width={150}
                     height={60}
@@ -458,7 +443,8 @@ export default function GeneralSettings({
               <div className="h-20 rounded-xl border-2 border-dashed border-[var(--border)] flex items-center justify-center overflow-hidden bg-[var(--surface-container-low)]">
                 {school?.signature_class_teacher_url ? (
                   <Image
-                    src={school.signature_class_teacher_url}
+                    src={mediaUrl(school.signature_class_teacher_url)}
+                    unoptimized
                     alt="Class Teacher Signature"
                     width={150}
                     height={60}

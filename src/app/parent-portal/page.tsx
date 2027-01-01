@@ -33,6 +33,7 @@ import {
 } from "@/lib/parent-portal";
 import { getDemoAttendance, getDemoFeeStructure, getDemoPayments } from "@/lib/parent-portal-demo";
 import { supabase } from "@/lib/supabase";
+import { mediaUrl } from "@/lib/media-url";
 
 /**
  * The child's face, with initials when the school has not uploaded a photo.
@@ -41,7 +42,7 @@ import { supabase } from "@/lib/supabase";
  */
 function ChildAvatar({ child, size = 56 }: { child: ParentPortalChild; size?: number }) {
   const [failed, setFailed] = useState(false);
-  const photo = child.photo_url || child.avatar_url;
+  const photo = mediaUrl(child.photo_url || child.avatar_url);
 
   if (photo && !failed) {
     return (

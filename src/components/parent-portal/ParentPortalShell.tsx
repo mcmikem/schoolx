@@ -15,6 +15,7 @@ import { useParentPortalGuard } from "@/lib/hooks/useParentPortalGuard";
 import type { ParentPortalChild } from "@/lib/parent-portal";
 import { useTheme } from "@/lib/theme-context";
 import { useSyncStatus } from "@/lib/useSyncStatus";
+import { mediaUrl } from "@/lib/media-url";
 
 /**
  * Four destinations, named the way a parent talks about school.
@@ -57,7 +58,7 @@ function ChildFace({ child, size = 40 }: { child: ParentPortalChild | null; size
     );
   }
 
-  const photo = child.photo_url || child.avatar_url;
+  const photo = mediaUrl(child.photo_url || child.avatar_url);
   if (photo) {
     return (
       <Image

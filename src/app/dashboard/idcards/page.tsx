@@ -10,6 +10,7 @@ import { Card, CardBody } from "@/components/ui/Card";
 import { Button } from "@/components/ui/index";
 import { Select } from "@/components/ui/index";
 import { EmptyState } from "@/components/EmptyState";
+import { mediaUrl } from "@/lib/media-url";
 
 export default function IDCardsPage() {
   const { school } = useAuth();
@@ -215,7 +216,7 @@ export default function IDCardsPage() {
           <div class="photo">
             ${
               (student as any).photo_url
-                ? `<img src="${escapeHtml((student as any).photo_url)}" alt="Student photo" />`
+                ? `<img src="${escapeHtml(mediaUrl((student as any).photo_url))}" alt="Student photo" />`
                 : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width:40px;height:40px;opacity:0.3"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>`
             }
           </div>

@@ -6,6 +6,7 @@ import OwlMascot from "@/components/brand/OwlMascot";
 import { sumUgandaTotals } from "@/lib/uganda-report";
 import { generateUgandaPrimaryBody } from "@/components/reports/ugandaPrimaryReport";
 import { writePrintDocument } from "@/lib/print-window";
+import { mediaUrl } from "@/lib/media-url";
 
 interface ReportCardProps {
   assessmentColumns?: string[] | null;
@@ -181,8 +182,8 @@ export default function ReportCard({ report, onCustomize, assessmentColumns = nu
           phone: school.phone,
           motto: school.school_motto || school.motto,
           logoUrl: school.logo_url,
-          sigClassUrl: school.signature_class_teacher_url,
-          sigHeadUrl: school.signature_headteacher_url,
+          sigClassUrl: mediaUrl(school.signature_class_teacher_url),
+          sigHeadUrl: mediaUrl(school.signature_headteacher_url),
         },
         pupil: {
           name: `${report.student.first_name} ${report.student.last_name}`,
@@ -191,7 +192,7 @@ export default function ReportCard({ report, onCustomize, assessmentColumns = nu
           gender:
             report.student.gender === "M" ? "Male" : report.student.gender === "F" ? "Female" : report.student.gender,
           className: report.student.classes?.name || "N/A",
-          photoUrl: report.student.photo_url,
+          photoUrl: mediaUrl(report.student.photo_url),
           term: report.term,
           year: report.academicYear,
           attendancePresent: report.attendance.present,
@@ -377,7 +378,7 @@ export default function ReportCard({ report, onCustomize, assessmentColumns = nu
     doc.text(`Gender: ${report.student.gender === "M" ? "Male" : "Female"}`, 120, studentY + 7);
     if (report.student.photo_url) {
       try {
-        const photoData = await toDataUrl(report.student.photo_url);
+        const photoData = await toDataUrl(mediaUrl(report.student.photo_url));
         const photoFormat = photoData.startsWith("data:image/jpeg") ? "JPEG" : "PNG";
         doc.addImage(photoData, photoFormat, 178, 44, 20, 25);
       } catch {
@@ -677,7 +678,7 @@ export default function ReportCard({ report, onCustomize, assessmentColumns = nu
             <div className="w-20 h-24 rounded-xl overflow-hidden border border-gray-200 bg-[var(--surface)] flex items-center justify-center">
               {report.student.photo_url ? (
                 <Image
-                  src={report.student.photo_url}
+                  src={mediaUrl(report.student.photo_url)}
                   alt={`${report.student.first_name} ${report.student.last_name}`}
                   width={80}
                   height={96}
@@ -970,7 +971,8 @@ export default function ReportCard({ report, onCustomize, assessmentColumns = nu
             <div className="text-center">
               {school.signature_class_teacher_url ? (
                 <Image
-                  src={school.signature_class_teacher_url}
+                  src={mediaUrl(school.signature_class_teacher_url)}
+                  unoptimized
                   alt="Class Teacher Signature"
                   width={120}
                   height={40}
@@ -986,7 +988,8 @@ export default function ReportCard({ report, onCustomize, assessmentColumns = nu
             <div className="text-center">
               {school.signature_headteacher_url ? (
                 <Image
-                  src={school.signature_headteacher_url}
+                  src={mediaUrl(school.signature_headteacher_url)}
+                  unoptimized
                   alt="Head Teacher Signature"
                   width={120}
                   height={40}

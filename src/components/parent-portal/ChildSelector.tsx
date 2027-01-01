@@ -4,10 +4,11 @@ import { useState } from "react";
 import MaterialIcon from "@/components/MaterialIcon";
 import { useParentPortal } from "@/components/parent-portal/ParentPortalProvider";
 import type { ParentPortalChild } from "@/lib/parent-portal";
+import { mediaUrl } from "@/lib/media-url";
 
 function ChipAvatar({ child }: { child: ParentPortalChild }) {
   const [failed, setFailed] = useState(false);
-  const photo = child.photo_url || child.avatar_url;
+  const photo = mediaUrl(child.photo_url || child.avatar_url);
   if (photo && !failed) {
     return (
       <img
