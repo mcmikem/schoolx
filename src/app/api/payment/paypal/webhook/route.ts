@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { verifyPayPalWebhook } from "@/lib/payments/paypal";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { BillingError, applyCompletedPayment } from "@/lib/billing/service";
+import { normalizePlanType } from "@/lib/payments/subscription-client";
 import { logger } from "@/lib/logger";
-import { updatePaymentStatus } from "@/lib/payments/utils";
+import { createSupabaseAdminClient, updatePaymentStatus } from "@/lib/payments/utils";
 import { sendPaymentReceipt } from "@/lib/subscription";
 
 export async function POST(request: Request) {
@@ -46,10 +47,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid webhook signature" }, { status: 400 });
     }
 
-    const supabase = await createSupabaseServerClient();
+    // PayPal sends no session, so a signed-in client would see nothing. The
+    // signature check above is what makes this safe.
+    const supabase = createSupabaseAdminClient();
 
     switch (webhookEvent.event_type) {
       case "PAYMENT.SALE.COMPLETED":
+      case "PAYMENT.CAPTURE.COMPLETED":
         try {
           await handlePayPalPaymentSuccess(webhookEvent.resource, supabase);
         } catch (error) {
@@ -111,7 +115,7 @@ export async function POST(request: Request) {
 }
 
 async function updateSchoolOrThrow(
-  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  supabase: ReturnType<typeof createSupabaseAdminClient>,
   schoolId: string,
   updates: Record<string, unknown>,
 ) {
@@ -122,53 +126,42 @@ async function updateSchoolOrThrow(
   }
 }
 
-async function handlePayPalPaymentSuccess(
-  payment: any,
-  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
-) {
-  const schoolId = await resolveSchoolIdFromPayPalResource(payment, supabase);
-  if (!schoolId) {
-    logger.warn("No school ID found in PayPal payment resource — skipping");
+async function handlePayPalPaymentSuccess(payment: any, supabase: ReturnType<typeof createSupabaseAdminClient>) {
+  // The ledger row says what was bought; applyCompletedPayment is the only way
+  // a payment turns into a subscription. A repeat delivery changes nothing.
+  for (const candidate of getPayPalResourceCandidates(payment)) {
+    let applied: Awaited<ReturnType<typeof applyCompletedPayment>>;
+    try {
+      applied = await applyCompletedPayment(supabase, candidate, { provider: "paypal" });
+    } catch (error) {
+      if (error instanceof BillingError && error.status === 404) continue;
+      throw error;
+    }
+
+    const school = applied.result?.school;
+    if (!applied.applied || !school) return;
+
+    const row = applied.result?.payment as { amount?: number; currency?: string; plan?: string } | undefined;
+    try {
+      await sendPaymentReceipt(school.id, {
+        amount: Number(row?.amount) || 0,
+        currency: row?.currency || "UGX",
+        date: new Date().toISOString(),
+        plan: normalizePlanType(row?.plan || "starter"),
+        provider: "paypal",
+        transactionId: candidate,
+      });
+    } catch (receiptError) {
+      logger.warn("Failed to send PayPal receipt (non-critical)", { schoolId: school.id, error: receiptError });
+    }
+    logger.log(`PayPal payment applied for school ${school.id}`);
     return;
   }
 
-  const { data: school, error } = await supabase.from("schools").select("id").eq("id", schoolId).maybeSingle();
-
-  if (error || !school) {
-    logger.warn(`School not found for PayPal payment: ${schoolId} — skipping`);
-    return;
-  }
-
-  await updateSchoolOrThrow(supabase, school.id, {
-    subscription_status: "active",
-    subscription_plan: determinePlanFromAmount(Number(payment?.amount?.total || 0)),
-    last_payment_at: new Date().toISOString(),
-  });
-
-  await markMatchingPayments(payment, "completed");
-  logger.log(`PayPal payment successful for school ${school.id}`);
-
-  try {
-    await sendPaymentReceipt(school.id, {
-      amount: Number(payment?.amount?.total || 0),
-      currency: payment?.amount?.currency || "USD",
-      date: new Date().toISOString(),
-      plan: determinePlanFromAmount(Number(payment?.amount?.total || 0)),
-      provider: "paypal",
-      transactionId: payment?.id || payment?.sale_id || "",
-    });
-  } catch (receiptError) {
-    logger.warn("Failed to send PayPal receipt (non-critical)", {
-      schoolId: school.id,
-      error: receiptError,
-    });
-  }
+  logger.error("PayPal payment matches no ledger row; reconcile by hand", { id: payment?.id });
 }
 
-async function handlePayPalPaymentFailure(
-  payment: any,
-  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
-) {
+async function handlePayPalPaymentFailure(payment: any, supabase: ReturnType<typeof createSupabaseAdminClient>) {
   const schoolId = await resolveSchoolIdFromPayPalResource(payment, supabase);
   if (!schoolId) {
     logger.warn("No school ID found in PayPal payment resource — skipping");
@@ -184,7 +177,6 @@ async function handlePayPalPaymentFailure(
 
   await updateSchoolOrThrow(supabase, school.id, {
     subscription_status: "past_due",
-    last_payment_attempt: new Date().toISOString(),
   });
 
   await markMatchingPayments(payment, "failed");
@@ -193,7 +185,7 @@ async function handlePayPalPaymentFailure(
 
 async function handlePayPalSubscriptionActivated(
   subscription: any,
-  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  supabase: ReturnType<typeof createSupabaseAdminClient>,
 ) {
   const schoolId = await resolveSchoolIdFromPayPalResource(subscription, supabase);
   if (!schoolId) {
@@ -211,7 +203,6 @@ async function handlePayPalSubscriptionActivated(
   await updateSchoolOrThrow(supabase, school.id, {
     paypal_subscription_id: subscription.id,
     subscription_status: "active",
-    subscription_plan: determinePlanFromPlanId(subscription.plan_id),
   });
 
   logger.log(`PayPal subscription activated for school ${school.id}`);
@@ -219,7 +210,7 @@ async function handlePayPalSubscriptionActivated(
 
 async function handlePayPalSubscriptionCancelled(
   subscription: any,
-  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  supabase: ReturnType<typeof createSupabaseAdminClient>,
 ) {
   const schoolId = await resolveSchoolIdFromPayPalResource(subscription, supabase);
   if (!schoolId) {
@@ -234,18 +225,15 @@ async function handlePayPalSubscriptionCancelled(
     return;
   }
 
-  await updateSchoolOrThrow(supabase, school.id, {
-    subscription_status: "expired",
-    subscription_plan: "free_trial",
-    paypal_subscription_id: null,
-  });
+  // Stops renewing; the period already paid for runs out on its own.
+  await updateSchoolOrThrow(supabase, school.id, { paypal_subscription_id: null });
 
   logger.log(`PayPal subscription cancelled for school ${school.id}`);
 }
 
 async function handlePayPalSubscriptionSuspended(
   subscription: any,
-  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  supabase: ReturnType<typeof createSupabaseAdminClient>,
 ) {
   const schoolId = await resolveSchoolIdFromPayPalResource(subscription, supabase);
   if (!schoolId) {
@@ -269,7 +257,7 @@ async function handlePayPalSubscriptionSuspended(
 
 async function handlePayPalSubscriptionPaymentFailed(
   subscription: any,
-  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  supabase: ReturnType<typeof createSupabaseAdminClient>,
 ) {
   const schoolId = await resolveSchoolIdFromPayPalResource(subscription, supabase);
   if (!schoolId) {
@@ -286,7 +274,6 @@ async function handlePayPalSubscriptionPaymentFailed(
 
   await updateSchoolOrThrow(supabase, school.id, {
     subscription_status: "past_due",
-    last_payment_attempt: new Date().toISOString(),
   });
 
   logger.log(`PayPal subscription payment failed for school ${school.id}`);
@@ -296,6 +283,7 @@ function getPayPalResourceCandidates(resource: any): string[] {
   return Array.from(
     new Set(
       [
+        resource?.invoice_id,
         resource?.custom,
         resource?.custom_id,
         resource?.id,
@@ -311,7 +299,7 @@ function getPayPalResourceCandidates(resource: any): string[] {
 
 async function resolveSchoolIdFromPayPalResource(
   resource: any,
-  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  supabase: ReturnType<typeof createSupabaseAdminClient>,
 ) {
   if (typeof resource?.custom === "string" && resource.custom.length > 0) {
     return resource.custom;
@@ -359,22 +347,4 @@ async function markMatchingPayments(resource: any, status: "completed" | "failed
       });
     }
   }
-}
-
-function determinePlanFromAmount(amount: number): "starter" | "growth" | "enterprise" | "lifetime" {
-  if (amount <= 2000) return "starter";
-  if (amount <= 3500) return "growth";
-  if (amount <= 5500) return "enterprise";
-  return "lifetime";
-}
-
-function determinePlanFromPlanId(planId: string): "starter" | "growth" | "enterprise" | "lifetime" {
-  const planIdToPlan: Record<string, "starter" | "growth" | "enterprise" | "lifetime"> = {
-    plan_starter: "starter",
-    plan_growth: "growth",
-    plan_enterprise: "enterprise",
-    plan_lifetime: "lifetime",
-  };
-
-  return planIdToPlan[planId] || "starter";
 }
