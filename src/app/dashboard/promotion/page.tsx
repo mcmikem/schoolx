@@ -1,15 +1,17 @@
 "use client";
-import { PageErrorBoundary } from "@/components/PageErrorBoundary";
 import { useState } from "react";
-import { useAuth } from "@/lib/auth-context";
-import { supabase } from "@/lib/supabase";
-import { useOfflinePromotionHistory, useOfflineClassStudents } from "@/lib/offline-hooks";
-import { useToast } from "@/components/Toast";
 import MaterialIcon from "@/components/MaterialIcon";
-import { PageHeader } from "@/components/ui/PageHeader";
+import { PageErrorBoundary } from "@/components/PageErrorBoundary";
+import { useToast } from "@/components/Toast";
 import { Card, CardBody } from "@/components/ui/Card";
 import { Button } from "@/components/ui/index";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { useAcademic } from "@/lib/academic-context";
+import { useAuth } from "@/lib/auth-context";
 import { useClasses } from "@/lib/hooks";
+import { useOfflineClassStudents, useOfflinePromotionHistory } from "@/lib/offline-hooks";
+import { loadCarriedBalances, saveCarriedBalances } from "@/lib/rollover-fees";
+import { supabase } from "@/lib/supabase";
 
 interface PromotionRecord {
   id: string;
@@ -22,6 +24,7 @@ interface PromotionRecord {
 
 export default function PromotionPage() {
   const { school } = useAuth();
+  const { academicYear } = useAcademic();
   const toast = useToast();
   const { classes } = useClasses(school?.id);
   const [selectedClass, setSelectedClass] = useState("");
@@ -67,6 +70,16 @@ export default function PromotionPage() {
     const fromClassName = classes.find((c) => c.id === selectedClass)?.name || selectedClass;
     const toClassName = classes.find((c) => c.id === targetClass)?.name || targetClass;
 
+    // Worked out before the move, while the old class is still on record.
+    try {
+      const ids = Array.from(selectedStudents);
+      await saveCarriedBalances(school.id, await loadCarriedBalances(school.id, { [targetClass]: ids }, academicYear));
+    } catch {
+      toast.error("Could not carry the fee balances, so nobody was moved. Please try again.");
+      setPromoting(false);
+      return;
+    }
+
     // Update class_id for all selected students
     const { error: updateError } = await supabase
       .from("students")
@@ -95,7 +108,7 @@ export default function PromotionPage() {
     const { withTimeout: wtPromo, timeoutFallback } = await import("@/lib/hooks/utils");
     const promoResult = await wtPromo(supabase.from("promotion_history").insert(historyRows), 15000, timeoutFallback());
     const promoError = promoResult?.error;
-    if (promoError) throw promoError;
+    if (promoError) toast.error("Pupils moved, but the history entry was not saved");
 
     toast.success(`${selectedStudents.size} student(s) ${promotionType} successfully`);
     setSelectedStudents(new Set());
@@ -127,10 +140,14 @@ export default function PromotionPage() {
                 <h2 className="font-semibold text-[var(--on-surface)]">Select Class to Promote From</h2>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="mb-2 block text-xs font-bold uppercase tracking-widest text-[var(--on-surface-variant)]" htmlFor="from-class">
+                    <label
+                      className="mb-2 block text-xs font-bold uppercase tracking-widest text-[var(--on-surface-variant)]"
+                      htmlFor="from-class"
+                    >
                       From Class
                     </label>
-                    <select id="from-class"
+                    <select
+                      id="from-class"
                       value={selectedClass}
                       onChange={(e) => {
                         setSelectedClass(e.target.value);
@@ -147,10 +164,14 @@ export default function PromotionPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="mb-2 block text-xs font-bold uppercase tracking-widest text-[var(--on-surface-variant)]" htmlFor="to-class">
+                    <label
+                      className="mb-2 block text-xs font-bold uppercase tracking-widest text-[var(--on-surface-variant)]"
+                      htmlFor="to-class"
+                    >
                       To Class
                     </label>
-                    <select id="to-class"
+                    <select
+                      id="to-class"
                       value={targetClass}
                       onChange={(e) => setTargetClass(e.target.value)}
                       className="select w-full"

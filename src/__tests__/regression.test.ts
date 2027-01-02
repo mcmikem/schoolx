@@ -976,7 +976,6 @@ describe("Student totals agree across screens", () => {
     const capped: Array<[string, string]> = [
       ["bulk report printing", "src/app/dashboard/reports/page.tsx"],
       ["MoES export", "src/app/dashboard/moes/page.tsx"],
-      ["year rollover", "src/app/dashboard/rollover/page.tsx"],
       ["roster export", "src/app/dashboard/export/page.tsx"],
       ["report cards", "src/app/dashboard/report-cards/page.tsx"],
       ["graduation", "src/app/dashboard/students/graduation/page.tsx"],
@@ -988,6 +987,11 @@ describe("Student totals agree across screens", () => {
       expect(src).toContain("{ limit: 5000 }");
       expect(src).not.toMatch(/useStudents\(school\?\.id\)(?!, \{)/);
     }
+  });
+
+  it("reads every pupil a page at a time before the year rollover", () => {
+    const src = read("src/app/dashboard/rollover/page.tsx");
+    expect(src).toContain(".range(from, from + 999)");
   });
 
   it("offers an uncapped head count for screens that do not load rows", () => {

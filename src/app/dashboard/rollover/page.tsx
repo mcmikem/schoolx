@@ -1,42 +1,88 @@
 "use client";
-import { PageErrorBoundary } from "@/components/PageErrorBoundary";
-import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useAuth } from "@/lib/auth-context";
-import { useAcademic } from "@/lib/academic-context";
-import { useStudents, useClasses } from "@/lib/hooks";
+import { useCallback, useEffect, useState } from "react";
+import { PageErrorBoundary } from "@/components/PageErrorBoundary";
 import { useToast } from "@/components/Toast";
-import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/index";
-import { buildRolloverPreview, getNextClassName } from "@/lib/operations";
+import { useAcademic } from "@/lib/academic-context";
 import { logAuditEventWithOfflineSupport } from "@/lib/audit";
-import { saveSchoolSetting } from "@/lib/school-settings";
+import { useAuth } from "@/lib/auth-context";
+import { useClasses } from "@/lib/hooks";
+import {
+  buildRolloverChanges,
+  newSchoolYear,
+  planRollover,
+  rolledOverRecently,
+  type SavedRollover,
+} from "@/lib/rollover";
+import { loadCarriedBalances, saveCarriedBalances } from "@/lib/rollover-fees";
+import { loadSchoolSetting, saveSchoolSetting } from "@/lib/school-settings";
+import { supabase } from "@/lib/supabase";
+
+interface Pupil {
+  id: string;
+  first_name: string;
+  last_name: string;
+  class_id: string | null;
+  status: string;
+}
 
 export default function RolloverPage() {
   const router = useRouter();
   const { school, isDemo } = useAuth();
   const { academicYear, currentTerm, setAcademicYear, setCurrentTerm } = useAcademic();
   const toast = useToast();
-  const { students, updateStudent } = useStudents(school?.id, { limit: 5000 });
-  const { classes: allSchoolClasses, updateClass, createClass } = useClasses(school?.id);
+  const { classes: allSchoolClasses } = useClasses(school?.id);
 
-  const [newAcademicYear, setNewAcademicYear] = useState(String(Number(academicYear) + 1));
+  const [students, setStudents] = useState<Pupil[]>([]);
+  const [saved, setSaved] = useState<SavedRollover | null>(null);
+  const [ready, setReady] = useState(false);
+  const [newAcademicYear, setNewAcademicYear] = useState(() => newSchoolYear(new Date()));
   const [promoting, setPromoting] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [rolloverType, setRolloverType] = useState<"term" | "year">("term");
-  const [wizardOptions, setWizardOptions] = useState({
-    archiveGrades: true,
-    carryForwardBalances: true,
-    resetOpeningBalances: false,
-    archiveSummary: true,
-  });
-  const preview = buildRolloverPreview({
-    academicYear,
-    currentTerm,
-    nextAcademicYear: newAcademicYear,
-    schoolType: school?.school_type || "primary",
-    students,
-    classes: allSchoolClasses,
-  });
+  const [repeating, setRepeating] = useState<Set<string>>(new Set());
+
+  const load = useCallback(async () => {
+    if (!school?.id) return;
+    // Every pupil, a page at a time: a partial list would move only part of the school.
+    const all: Pupil[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await supabase
+        .from("students")
+        .select("id, first_name, last_name, class_id, status")
+        .eq("school_id", school.id)
+        .order("id")
+        .range(from, from + 999);
+      if (error) {
+        toast.error("Could not load pupils. Check your connection and try again.");
+        return;
+      }
+      all.push(...((data || []) as Pupil[]));
+      if (!data || data.length < 1000) break;
+    }
+    setStudents(all);
+    setSaved(await loadSchoolSetting<SavedRollover | null>(school.id, "last_rollover_summary", null));
+    setReady(true);
+  }, [school?.id, toast]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const plan = planRollover(allSchoolClasses, students);
+  const changes = buildRolloverChanges(plan, repeating);
+  const movingCount = Object.values(changes.moves).reduce((sum, ids) => sum + ids.length, 0);
+  const blocked = rolledOverRecently(saved, new Date());
+  const unfinished = saved?.status === "incomplete";
+  const names = new Map(students.map((s) => [s.id, `${s.first_name} ${s.last_name}`]));
+
+  const toggleRepeating = (id: string) =>
+    setRepeating((prev) => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
 
   const handleTermRollover = async () => {
     if (!school?.id) return;
@@ -76,140 +122,52 @@ export default function RolloverPage() {
   };
 
   const handleYearRollover = async () => {
-    if (!school?.id) return;
+    if (!school?.id || blocked) return;
+    setConfirming(false);
+
+    if (isDemo) {
+      toast.success("Demo school: nothing was changed");
+      return;
+    }
+
+    const updatePupils = async (ids: string[], values: Record<string, unknown>) => {
+      for (let i = 0; i < ids.length; i += 200) {
+        const batch = ids.slice(i, i + 200);
+        const { data, error } = await supabase
+          .from("students")
+          .update(values)
+          .eq("school_id", school.id)
+          .in("id", batch)
+          .select("id");
+        if (error) throw error;
+        if ((data || []).length !== batch.length) throw new Error("Some pupils could not be updated");
+      }
+    };
 
     try {
       setPromoting(true);
+      // Saved before anything moves, so a dropped connection can be finished
+      // without moving anyone twice.
+      const record: SavedRollover = unfinished
+        ? saved
+        : {
+            completed_at: new Date().toISOString(),
+            to_year: newAcademicYear,
+            status: "incomplete",
+            ...changes,
+            balances: await loadCarriedBalances(school.id, changes.moves, newAcademicYear),
+          };
+      await saveSchoolSetting(school.id, "last_rollover_summary", record);
+      setSaved(record);
 
-      if (isDemo) {
-        await new Promise((r) => setTimeout(r, 600));
-        // Simulate promotion
-        students.forEach((s) => {
-          const className = s.classes?.name || "";
-          if (className.includes("P.7") || className.includes("S.6")) {
-            updateStudent(s.id, { status: "completed" });
-          } else {
-            // simplified promotion logic for demo
-            const nextClass = allSchoolClasses.find((c) => c.name === getNextClassName(className));
-            if (nextClass) updateStudent(s.id, { class_id: nextClass.id });
-          }
-        });
-        setAcademicYear(newAcademicYear);
-        setCurrentTerm(1);
-        toast.success(`Academic year ${newAcademicYear} setup complete (Demo)`);
-        router.push("/dashboard");
-        return;
-      }
+      await saveCarriedBalances(school.id, record.balances ?? {});
+      for (const [classId, ids] of Object.entries(record.moves)) await updatePupils(ids, { class_id: classId });
+      await updatePupils(record.leavers, { status: "completed" });
 
-      // 1. Mark P.7 and S.6 students as completed
-      const graduatingStudents = students.filter((s) => {
-        const className = s.classes?.name || "";
-        return className.includes("P.7") || className.includes("S.6");
-      });
-
-      for (const student of graduatingStudents) {
-        await supabase.from("students").update({ status: "completed" }).eq("id", student.id);
-      }
-
-      // 2. Get current year classes to clone/promote
-      const currentYearClasses = allSchoolClasses.filter((c) => c.academic_year === academicYear);
-      const newClassesMap = new Map<string, string>();
-
-      for (const cls of currentYearClasses) {
-        // Skip graduating classes
-        if (cls.name.includes("P.7") || cls.name.includes("S.6")) continue;
-
-        const nextName = getNextClassName(cls.name);
-
-        const { data: newClass, error: classError } = await supabase
-          .from("classes")
-          .insert({
-            school_id: school.id,
-            name: nextName,
-            level: cls.level,
-            academic_year: newAcademicYear,
-            max_students: cls.max_students || 60,
-            stream: cls.stream,
-          })
-          .select()
-          .single();
-
-        if (classError) throw classError;
-        if (newClass) newClassesMap.set(nextName, newClass.id);
-      }
-
-      // 3. Create entry-level classes if they don't exist (P.1, S.1)
-      const entryClasses =
-        school.school_type === "secondary" ? ["S.1"] : school.school_type === "primary" ? ["P.1"] : ["P.1", "S.1"];
-      for (const name of entryClasses) {
-        if (!newClassesMap.has(name)) {
-          const { data: entryClass } = await supabase
-            .from("classes")
-            .insert({
-              school_id: school.id,
-              name,
-              level: name.includes("P") ? "primary" : "secondary",
-              academic_year: newAcademicYear,
-              max_students: 60,
-            })
-            .select()
-            .single();
-          if (entryClass) newClassesMap.set(name, entryClass.id);
-        }
-      }
-
-      // 4. Promote Students (Batch update class_id)
-      const activeStudents = students.filter((s) => s.status === "active" && s.class_id);
-      const promotionsByClass: Record<string, string[]> = {};
-      for (const student of activeStudents) {
-        const currentClassName = student.classes?.name || "";
-        if (currentClassName.includes("P.7") || currentClassName.includes("S.6")) continue;
-
-        const nextClassName = getNextClassName(currentClassName);
-        const nextClassId = newClassesMap.get(nextClassName);
-
-        if (nextClassId) {
-          if (!promotionsByClass[nextClassId]) promotionsByClass[nextClassId] = [];
-          promotionsByClass[nextClassId].push(student.id);
-        }
-      }
-
-      for (const [nextClassId, studentIds] of Object.entries(promotionsByClass)) {
-        await supabase.from("students").update({ class_id: nextClassId }).in("id", studentIds);
-      }
-
-      // 5. Update global academic state
-      if (wizardOptions.resetOpeningBalances) {
-        const { error: balanceResetError } = await supabase
-          .from("students")
-          .update({ opening_balance: 0 })
-          .eq("school_id", school.id)
-          .in("status", ["active", "completed"]);
-
-        if (balanceResetError) {
-          const isMissingOpeningBalanceColumn =
-            balanceResetError.code === "42703" && balanceResetError.message.includes("students.opening_balance");
-
-          if (!isMissingOpeningBalanceColumn) {
-            throw balanceResetError;
-          }
-        }
-      }
-
-      if (wizardOptions.archiveSummary) {
-        await saveSchoolSetting(school.id, "last_rollover_summary", {
-          completed_at: new Date().toISOString(),
-          from_year: academicYear,
-          to_year: newAcademicYear,
-          graduated_students: preview.graduatingStudentIds.length,
-          promoted_students: preview.promotableStudentIds.length,
-          carry_forward_balances: wizardOptions.carryForwardBalances,
-          reset_opening_balances: wizardOptions.resetOpeningBalances,
-          archive_grades: wizardOptions.archiveGrades,
-        });
-      }
-
-      await setAcademicYear(newAcademicYear);
+      const done: SavedRollover = { ...record, status: "done" };
+      await saveSchoolSetting(school.id, "last_rollover_summary", done);
+      setSaved(done);
+      await setAcademicYear(record.to_year);
       await setCurrentTerm(1);
       await logAuditEventWithOfflineSupport(
         true,
@@ -218,24 +176,22 @@ export default function RolloverPage() {
         "Rollover Wizard",
         "update",
         "academic_rollover",
-        `Executed year rollover ${academicYear} -> ${newAcademicYear}`,
+        `Executed year rollover to ${record.to_year}`,
         undefined,
+        { currentTerm, academicYear },
         {
-          currentTerm,
-          academicYear,
-        },
-        {
-          nextAcademicYear: newAcademicYear,
-          options: wizardOptions,
-          graduatingStudents: preview.graduatingStudentIds.length,
-          promotedStudents: preview.promotableStudentIds.length,
+          nextAcademicYear: record.to_year,
+          graduatingStudents: record.leavers.length,
+          promotedStudents: Object.values(record.moves).flat().length,
         },
       );
 
-      toast.success(`Academic year ${newAcademicYear} setup complete`);
+      toast.success(`${record.to_year} is ready. Pupils have moved to their new classes.`);
       router.push("/dashboard");
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed to rollover");
+      const reason = err instanceof Error ? err.message : "Could not finish";
+      toast.error(`${reason}. Press "Finish rollover" to complete it.`);
+      await load();
     } finally {
       setPromoting(false);
     }
@@ -274,35 +230,6 @@ export default function RolloverPage() {
           </div>
         </div>
 
-        <div className="bg-[var(--surface)] rounded-2xl border border-[var(--surface-container-high)] p-6 mb-6 max-w-2xl">
-          <h2 className="font-semibold text-[var(--primary-900)] mb-4">Rollover Preview</h2>
-          <div className="grid grid-cols-2 gap-4 text-sm">
-            <div>
-              <div className="text-[var(--t3)]">Promotions queued</div>
-              <div className="text-xl font-bold text-[var(--primary-900)]">{preview.promotableStudentIds.length}</div>
-            </div>
-            <div>
-              <div className="text-[var(--t3)]">Graduations queued</div>
-              <div className="text-xl font-bold text-[var(--primary-900)]">{preview.graduatingStudentIds.length}</div>
-            </div>
-            <div>
-              <div className="text-[var(--t3)]">Classes to clone</div>
-              <div className="text-xl font-bold text-[var(--primary-900)]">{preview.clonedClasses.length}</div>
-            </div>
-            <div>
-              <div className="text-[var(--t3)]">Entry classes to create</div>
-              <div className="text-xl font-bold text-[var(--primary-900)]">{preview.entryClassNames.length}</div>
-            </div>
-          </div>
-          {preview.warnings.length > 0 && (
-            <div className="mt-4 rounded-lg bg-yellow-50 border border-yellow-200 p-3 text-sm text-yellow-800">
-              {preview.warnings.map((warning) => (
-                <div key={warning}>{warning}</div>
-              ))}
-            </div>
-          )}
-        </div>
-
         {/* Rollover Options */}
         <div className="bg-[var(--surface)] rounded-2xl border border-[var(--surface-container-high)] p-6 max-w-2xl">
           <h2 className="font-semibold text-[var(--primary-900)] mb-4">Rollover Options</h2>
@@ -334,74 +261,133 @@ export default function RolloverPage() {
             >
               <div className="font-medium text-[var(--primary-900)]">Full Year Rollover</div>
               <div className="text-sm text-[var(--t3)] mt-1">
-                Promote students, graduate P.7/S.6, create new classes
+                Move pupils up a class and mark P.7 and S.6 as leaving
               </div>
             </div>
 
             {rolloverType === "year" && (
               <div className="mt-4 space-y-4">
-                <div>
-                  <label className="label" htmlFor="new-academic-year">New Academic Year</label>
-                  <input id="new-academic-year"
-                    type="text"
-                    value={newAcademicYear}
-                    onChange={(e) => setNewAcademicYear(e.target.value)}
-                    className="input"
-                    placeholder="2027"
-                  />
-                </div>
+                {unfinished ? (
+                  <p role="alert" className="text-sm font-semibold text-[var(--t1)]">
+                    The last rollover stopped part way. Finish it before doing anything else.
+                  </p>
+                ) : blocked && saved ? (
+                  <p role="alert" className="text-sm font-semibold text-[var(--t1)]">
+                    The {saved.to_year} rollover was done on{" "}
+                    {new Date(saved.completed_at).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}. To
+                    change one pupil, use Promotion.
+                  </p>
+                ) : (
+                  <>
+                    <div>
+                      <label className="label" htmlFor="new-academic-year">
+                        New Academic Year
+                      </label>
+                      <input
+                        id="new-academic-year"
+                        type="text"
+                        inputMode="numeric"
+                        value={newAcademicYear}
+                        onChange={(e) => setNewAcademicYear(e.target.value)}
+                        className="input"
+                      />
+                    </div>
 
-                <div className="rounded-lg border border-[var(--surface-container-high)] p-4 space-y-3">
-                  <div className="font-medium text-[var(--primary-900)]">Wizard Options</div>
-                  <label className="flex items-center gap-3 text-sm text-[var(--primary-900)]">
-                    <input
-                      type="checkbox"
-                      checked={wizardOptions.archiveGrades}
-                      onChange={(e) => setWizardOptions((prev) => ({ ...prev, archiveGrades: e.target.checked }))}
-                    />
-                    Archive current-year grading summary
-                  </label>
-                  <div className="space-y-1">
-                    <label className="flex items-center gap-3 text-sm text-[var(--primary-900)]">
-                      <input type="checkbox" checked disabled />
-                      Carry forward unpaid fee balances
-                    </label>
-                    <p className="text-xs text-[var(--t3)] pl-7">
-                      Automatic. Unpaid fees stay on the pupil&apos;s ledger because the fee and payment history carries
-                      over; nothing is added to opening balances (which would count the debt twice).
+                    <div>
+                      <div className="font-medium text-[var(--primary-900)]">What will happen</div>
+                      <p className="text-xs text-[var(--t3)] mt-1">
+                        Open a class to tick anyone who is repeating. Classes, fees and teachers stay as they are.
+                      </p>
+                      <ul className="mt-2 divide-y divide-[var(--border)] border-y border-[var(--border)]">
+                        {plan.map((item) => {
+                          const staying = item.pupilIds.filter((id) => repeating.has(id)).length;
+                          return (
+                            <li key={item.classId}>
+                              <details>
+                                <summary className="cursor-pointer min-h-[44px] flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                                  <span className="font-semibold text-[var(--t1)]">
+                                    {item.from} ({item.pupilIds.length})
+                                  </span>
+                                  <span className="text-[var(--t2)]">
+                                    {item.outcome === "move"
+                                      ? `to ${item.to}`
+                                      : item.outcome === "leave"
+                                        ? "leave the school"
+                                        : `stay: ${item.reason}`}
+                                    {staying > 0 && `, ${staying} repeating`}
+                                  </span>
+                                </summary>
+                                {item.outcome !== "stay" && (
+                                  <div className="pb-2">
+                                    {item.pupilIds.map((id) => (
+                                      <label key={id} className="flex items-center gap-3 min-h-[44px] text-sm">
+                                        <input
+                                          type="checkbox"
+                                          checked={repeating.has(id)}
+                                          onChange={() => toggleRepeating(id)}
+                                        />
+                                        {names.get(id)}
+                                      </label>
+                                    ))}
+                                  </div>
+                                )}
+                              </details>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                      <p className="mt-2 text-sm font-semibold text-[var(--t1)]">
+                        {movingCount} move up, {changes.leavers.length} leave, {repeating.size} repeat
+                      </p>
+                    </div>
+
+                    <p className="text-xs text-[var(--t3)]">
+                      What each pupil owes today is carried into their new class unchanged.
                     </p>
-                  </div>
-                  <label className="flex items-center gap-3 text-sm text-[var(--primary-900)]">
-                    <input
-                      type="checkbox"
-                      checked={wizardOptions.resetOpeningBalances}
-                      onChange={(e) =>
-                        setWizardOptions((prev) => ({ ...prev, resetOpeningBalances: e.target.checked }))
-                      }
-                    />
-                    Reset manually entered opening balances to zero
-                  </label>
-                  <label className="flex items-center gap-3 text-sm text-[var(--primary-900)]">
-                    <input
-                      type="checkbox"
-                      checked={wizardOptions.archiveSummary}
-                      onChange={(e) => setWizardOptions((prev) => ({ ...prev, archiveSummary: e.target.checked }))}
-                    />
-                    Save rollover summary to school settings
-                  </label>
-                </div>
+                  </>
+                )}
               </div>
             )}
 
-            <div className="pt-4">
-              <Button
-                onClick={rolloverType === "term" ? handleTermRollover : handleYearRollover}
-                disabled={promoting}
-                loading={promoting}
-                className="w-full"
-              >
-                {rolloverType === "term" ? "Start Next Term" : "Start Year Rollover"}
-              </Button>
+            <div className="pt-4 space-y-3">
+              {confirming && (
+                <p className="text-sm font-semibold text-[var(--t1)]">
+                  Move {movingCount} pupils up and mark {changes.leavers.length} as leaving? Check Term 3 report cards
+                  are printed first.
+                </p>
+              )}
+              {!(rolloverType === "year" && blocked) && (
+                <Button
+                  onClick={() => {
+                    if (rolloverType === "term") handleTermRollover();
+                    else if (confirming || unfinished) handleYearRollover();
+                    else setConfirming(true);
+                  }}
+                  disabled={
+                    promoting ||
+                    (rolloverType === "year" && (!ready || (!unfinished && movingCount + changes.leavers.length === 0)))
+                  }
+                  loading={promoting}
+                  className="w-full"
+                >
+                  {rolloverType === "term"
+                    ? "Start Next Term"
+                    : unfinished
+                      ? "Finish rollover"
+                      : confirming
+                        ? "Yes, move the pupils"
+                        : "Start Year Rollover"}
+                </Button>
+              )}
+              {confirming && (
+                <button
+                  type="button"
+                  onClick={() => setConfirming(false)}
+                  className="w-full min-h-[44px] text-sm font-semibold text-[var(--t2)]"
+                >
+                  Cancel
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -412,8 +398,7 @@ export default function RolloverPage() {
           <ul className="text-sm text-yellow-700 space-y-1">
             <li>Make sure all grades are entered before rollover</li>
             <li>Print report cards before starting new term</li>
-            <li>Year rollover will promote all students automatically</li>
-            <li>P.7 and S.6 students will be marked as graduated</li>
+            <li>Do the year rollover once, after Term 3 marks are in</li>
           </ul>
         </div>
       </div>
