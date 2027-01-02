@@ -1,9 +1,9 @@
 "use client";
-import { useState, useMemo, Fragment } from "react";
-import MaterialIcon from "@/components/MaterialIcon";
+import { Fragment, useMemo, useState } from "react";
 import { RollCallPhoto } from "@/components/attendance/RollCallPhoto";
+import MaterialIcon from "@/components/MaterialIcon";
 import { formatCurrency } from "@/lib/currency";
-import { isCreditAdjustment, type AllocatedFee } from "@/lib/fee-allocation";
+import { type AllocatedFee, isCreditAdjustment } from "@/lib/fee-allocation";
 import { summariseLedger } from "@/lib/fee-ledger";
 
 export interface StudentBalance {
@@ -259,10 +259,13 @@ function BalanceLedger({ student, recordedByName }: { student: StudentBalance; r
           </span>
         </div>
       ) : null}
-      {ledger.openingBalance > 0 ? (
+      {ledger.openingBalance !== 0 ? (
         <div className="flex items-center justify-between text-[var(--t2)]">
-          <span className="min-w-0 truncate">Opening balance · before system</span>
-          <span className="shrink-0 font-semibold tabular-nums">+{formatCurrency(ledger.openingBalance)}</span>
+          <span className="min-w-0 truncate">Opening balance · brought forward</span>
+          <span className="shrink-0 font-semibold tabular-nums">
+            {ledger.openingBalance > 0 ? "+" : "−"}
+            {formatCurrency(Math.abs(ledger.openingBalance))}
+          </span>
         </div>
       ) : null}
       {ledger.itemised && ledger.grossFees > 0 ? (

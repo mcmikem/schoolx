@@ -483,12 +483,14 @@ export function applicableParentFees(
 ): ParentPortalFeeStructureItem[] {
   const billed = fees.filter((fee) => feeAppliesToStudent(fee as never, student as never));
   const opening = Number(student.opening_balance || 0);
-  return opening > 0
+  // Negative is a credit: after promotion into a class that had charged more,
+  // dropping it showed the parent more owing than the bursar's screen.
+  return opening !== 0
     ? [
         ...billed,
         {
           id: "opening-balance",
-          name: "Balance brought forward",
+          name: opening > 0 ? "Balance brought forward" : "Credit brought forward",
           amount: opening,
           term: null,
         },

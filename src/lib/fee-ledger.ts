@@ -29,7 +29,7 @@ export interface LedgerSummary {
   credits: number;
   /** Fines and other charges added on top of the fee lines. */
   penalties: number;
-  /** Pre-system debt carried into the ledger. */
+  /** Carried into the ledger; negative is a credit. */
   openingBalance: number;
   /**
    * Whether the ledger needs the itemised equation. A pupil with no credits,
@@ -48,13 +48,13 @@ export function summariseLedger(input: LedgerSummaryInput): LedgerSummary {
   const penalties = adjustments
     .filter((a) => a.adjustment_type === "penalty")
     .reduce((sum, a) => sum + Math.max(0, Number(a.amount) || 0), 0);
-  const openingBalance = Math.max(0, Number(input.openingBalance) || 0);
+  const openingBalance = Number(input.openingBalance) || 0;
 
   return {
     grossFees,
     credits,
     penalties,
     openingBalance,
-    itemised: credits > 0 || penalties > 0 || openingBalance > 0,
+    itemised: credits > 0 || penalties > 0 || openingBalance !== 0,
   };
 }

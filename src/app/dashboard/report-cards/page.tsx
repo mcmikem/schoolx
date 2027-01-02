@@ -678,6 +678,10 @@ export default function ReportCardsPage() {
   // the school uses for its other classes.
   useEffect(() => {
     if (!selectedClassName) return;
+    if (detectLevelFromClass(selectedClassName) === "nursery") {
+      setReportFormat("competency");
+      return;
+    }
     setReportFormat(
       !isUpperSecondaryClass(selectedClassName) &&
         (isLowerSecondaryClass(selectedClassName) || reportLayout === "ncdc_cbc")
@@ -810,7 +814,10 @@ export default function ReportCardsPage() {
     className: string,
     students: any[],
   ): Promise<{ reports: StudentReport[]; missingMarks: boolean; offline: boolean }> {
-    if (reportFormat === "cbc") {
+    // Nursery cards are ratings only, whatever format is on screen: the marks
+    // format never reads them and printed every area "Not assessed".
+    const format = detectLevelFromClass(className) === "nursery" ? "competency" : reportFormat;
+    if (format === "cbc") {
       return generateCBCReports(classId, className, students);
     }
     let gradesData: any[] = [];
@@ -849,7 +856,7 @@ export default function ReportCardsPage() {
       gradesData = main.rows;
       usedOffline = main.offline;
 
-      if (reportFormat !== "numerical") {
+      if (format !== "numerical") {
         const comp = await fetchReportGrades(classId, ["competency"]);
         competencyData = comp.rows;
         usedOffline = usedOffline || comp.offline;
@@ -923,7 +930,7 @@ export default function ReportCardsPage() {
         (Boolean(activeTemplate) ||
           (classHasHolidayPackage && classHasMidterm) ||
           Boolean(gradeBasis?.types.some((type) => type === "holiday_package" || type === "mid_term"))));
-    const competencyOnly = reportFormat === "competency";
+    const competencyOnly = format === "competency";
     const classTeacherName = classTeacherNameFor(classId);
 
     const reportList: StudentReport[] = students.map((student) => {
@@ -953,7 +960,7 @@ export default function ReportCardsPage() {
           competencyLevel: comp?.level,
           competencyNotes: comp?.notes,
           teacherInitials: subjectTeacherInitialsFor(classId, subjId, data.rows),
-          isMissing: competencyOnly ? !comp : reportFormat === "both" ? result.isMissing || !comp : result.isMissing,
+          isMissing: competencyOnly ? !comp : format === "both" ? result.isMissing || !comp : result.isMissing,
           teacherRemark: data.rows.find((row) => row.teacher_remark?.trim())?.teacher_remark?.trim() || "",
           uganda: result.uganda,
         };
@@ -987,7 +994,7 @@ export default function ReportCardsPage() {
           competencyLevel: studentComp[subjId]?.level || "not_started",
           competencyNotes: studentComp[subjId]?.notes || "",
           teacherInitials: subjectTeacherInitialsFor(classId, subjId, []),
-          isMissing: true,
+          isMissing: !(competencyOnly && studentComp[subjId]),
           teacherRemark: "",
           uganda: bucketUgandaSubject([]),
         });

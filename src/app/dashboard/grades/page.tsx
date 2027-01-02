@@ -39,7 +39,6 @@ import {
 import { COMPETENCY_SCHEME, CompetencyValue, calculateSubjectTotal, getCompetencyLabel } from "@/lib/grading";
 import { GRADING_TRACKS, resolveTrackForClass, resolveUseBot } from "@/lib/grading-tracks";
 import { useClasses, useStaff, useSubjects } from "@/lib/hooks";
-import { subjectsForClass } from "@/lib/subject-level";
 import { useAssessmentSittings } from "@/lib/hooks/assessment-sittings";
 import { timeoutFallback, withTimeout } from "@/lib/hooks/utils";
 import { lazyWithIdlePrefetch } from "@/lib/lazy-prefetch";
@@ -58,6 +57,7 @@ import {
 import { parseTermGradeBasis, TERM_GRADE_BASIS_KEY } from "@/lib/report-rows";
 import { canAccess, isClassScopedRole, type UserRole } from "@/lib/roles";
 import { loadSchoolSettings } from "@/lib/school-settings";
+import { subjectsForClass } from "@/lib/subject-level";
 import { supabase } from "@/lib/supabase";
 import { gradeBasisAvg } from "@/lib/uganda-report";
 
@@ -1123,6 +1123,12 @@ export default function GradesPage() {
     academicYear,
     marks,
   ]);
+  // A rating is 1 to 3, not a mark out of 100: graded as one, "Secure" read F9.
+  const gradeFor = (total: number) =>
+    competencyMode
+      ? { grade: getCompetencyLabel(Math.round(total) as CompetencyValue), color: "text-[var(--t1)]" }
+      : getGrade(total);
+
   const getStudentTotal = (studentId: string): number | null => {
     if (competencyMode) return computeStudentTotal(marks, studentId, true);
     if (gradeBasis) {
@@ -1607,7 +1613,7 @@ export default function GradesPage() {
         return score !== null ? String(score) : "";
       });
       const total = getStudentTotal(student.id);
-      const gradeInfo = total !== null ? getGrade(total) : null;
+      const gradeInfo = total !== null ? gradeFor(total) : null;
       const totalStr = competencyMode
         ? getMark(student.id, "competency") !== null
           ? String(getMark(student.id, "competency"))
@@ -2875,7 +2881,7 @@ export default function GradesPage() {
                             const ca3 = getMark(student.id, "ca3");
                             const exam = getMark(student.id, "exam");
                             const total = getStudentTotal(student.id);
-                            const gradeInfo = total !== null ? getGrade(total) : null;
+                            const gradeInfo = total !== null ? gradeFor(total) : null;
                             const graded = isStudentGraded(student.id);
                             return (
                               <tr
@@ -3039,7 +3045,7 @@ export default function GradesPage() {
                   ) : (
                     paginatedStudents.map((student) => {
                       const total = getStudentTotal(student.id);
-                      const gradeInfo = total !== null ? getGrade(total) : null;
+                      const gradeInfo = total !== null ? gradeFor(total) : null;
                       const graded = isStudentGraded(student.id);
                       return (
                         <Card key={student.id}>
@@ -3296,7 +3302,7 @@ export default function GradesPage() {
                     const studentId = filteredStudents[mobileStudentIndex]?.id;
                     if (!studentId) return null;
                     const total = getStudentTotal(studentId);
-                    const gradeInfo = total !== null ? getGrade(total) : null;
+                    const gradeInfo = total !== null ? gradeFor(total) : null;
                     return (
                       <div className="flex items-center justify-center gap-6 py-4 bg-surface-container rounded-2xl">
                         <div className="text-center">
