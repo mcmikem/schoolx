@@ -1,4 +1,5 @@
 import {
+  buildUgandaAcademicTerms,
   buildUgandaCalendarEvents,
   missingCalendarEvents,
   seedUgandaCalendarEvents,
@@ -82,5 +83,22 @@ describe("seedUgandaCalendarEvents", () => {
     };
     await expect(seedUgandaCalendarEvents(client, "school-1", "2026")).resolves.toEqual({ inserted: 0 });
     expect(calls).toEqual(["events"]);
+  });
+});
+
+describe("2027 Ministry calendar", () => {
+  it("uses the published term dates", () => {
+    const terms = buildUgandaAcademicTerms("school-1", "2027");
+    expect(terms.map((t) => [t.start_date, t.end_date])).toEqual([
+      ["2027-02-01", "2027-04-30"],
+      ["2027-05-24", "2027-08-20"],
+      ["2027-09-13", "2027-12-03"],
+    ]);
+  });
+
+  it("runs the end of year holiday into January 2028", () => {
+    const events = buildUgandaCalendarEvents("school-1", "2027");
+    const last = events.find((e) => e.title === "End of Year Holiday");
+    expect([last?.start_date, last?.end_date]).toEqual(["2027-12-04", "2028-01-30"]);
   });
 });

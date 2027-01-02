@@ -1,4 +1,4 @@
-import { detectLevelFromClass, isALevel, pleAggregate, uceAggregate } from "@/lib/grading-tracks";
+import { detectLevelFromClass, isALevel, isLowerPrimary, pleAggregate, uceAggregate } from "@/lib/grading-tracks";
 import {
   bucketUgandaSubject,
   isPleCoreSubject,
@@ -28,7 +28,7 @@ export function classicReportSubject(
 
 export function summarizeClassicReport(
   subjects: { name?: string | null; code?: string | null; isMissing?: boolean; uganda?: UgandaSubjectResult }[],
-  className = "P.1",
+  className = "P.7",
 ) {
   const recorded = subjects.filter((subject) => !subject.isMissing && subject.uganda?.avg != null);
   const level = detectLevelFromClass(className);
@@ -44,7 +44,7 @@ export function summarizeClassicReport(
     .filter((value): value is number => value != null);
   const aggregate = !complete
     ? { aggregate: null, division: "Incomplete" }
-    : level === "nursery" || isALevel(className)
+    : level === "nursery" || isLowerPrimary(className) || isALevel(className)
       ? { aggregate: null, division: "Not applicable" }
       : level === "secondary"
         ? uceAggregate(points)

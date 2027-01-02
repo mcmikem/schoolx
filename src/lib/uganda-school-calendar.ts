@@ -1,40 +1,66 @@
-// Based on the most recently published Uganda Ministry of Education term pattern
-// surfaced during research on 2026-04-18 (using the official 2024 structure as the
-// latest widely published baseline available to seed new schools consistently).
-const TERM_TEMPLATE = [
-  { termNumber: 1, name: "Term 1", code: "T1", startMonth: 2, startDay: 5, endMonth: 5, endDay: 3 },
-  { termNumber: 2, name: "Term 2", code: "T2", startMonth: 5, startDay: 27, endMonth: 8, endDay: 23 },
-  { termNumber: 3, name: "Term 3", code: "T3", startMonth: 9, startDay: 16, endMonth: 12, endDay: 6 },
-] as const;
+// Dates by school year. 2027 is the Ministry of Education and Sports calendar
+// (circular of 23 November 2026). Earlier years keep the pattern the app was
+// built with. A later year starts from the newest published one until its own
+// circular is added here.
+interface YearCalendar {
+  terms: ReadonlyArray<{
+    termNumber: number;
+    name: string;
+    code: string;
+    startMonth: number;
+    startDay: number;
+    endMonth: number;
+    endDay: number;
+  }>;
+  holidays: ReadonlyArray<{
+    title: string;
+    startMonth: number;
+    startDay: number;
+    endMonth: number;
+    endDay: number;
+    offsetYear?: number;
+  }>;
+}
 
-const HOLIDAY_TEMPLATE = [
-  {
-    title: "Term 1 Holiday",
-    startMonth: 5,
-    startDay: 4,
-    endMonth: 5,
-    endDay: 26,
-  },
-  {
-    title: "Term 2 Holiday",
-    startMonth: 8,
-    startDay: 24,
-    endMonth: 9,
-    endDay: 15,
-  },
-  {
-    title: "End of Year Holiday",
-    startMonth: 12,
-    startDay: 7,
-    endMonth: 2,
-    endDay: 2,
-    offsetYear: 1,
-  },
-] as const;
+const term = (termNumber: number, startMonth: number, startDay: number, endMonth: number, endDay: number) => ({
+  termNumber,
+  name: `Term ${termNumber}`,
+  code: `T${termNumber}`,
+  startMonth,
+  startDay,
+  endMonth,
+  endDay,
+});
 
-type HolidayTemplateEntry = (typeof HOLIDAY_TEMPLATE)[number] & {
-  offsetYear?: number;
+const holiday = (
+  title: string,
+  startMonth: number,
+  startDay: number,
+  endMonth: number,
+  endDay: number,
+  offsetYear?: number,
+) => ({ title, startMonth, startDay, endMonth, endDay, offsetYear });
+
+const BEFORE_2027: YearCalendar = {
+  terms: [term(1, 2, 5, 5, 3), term(2, 5, 27, 8, 23), term(3, 9, 16, 12, 6)],
+  holidays: [
+    holiday("Term 1 Holiday", 5, 4, 5, 26),
+    holiday("Term 2 Holiday", 8, 24, 9, 15),
+    holiday("End of Year Holiday", 12, 7, 2, 2, 1),
+  ],
 };
+
+const FROM_2027: YearCalendar = {
+  terms: [term(1, 2, 1, 4, 30), term(2, 5, 24, 8, 20), term(3, 9, 13, 12, 3)],
+  holidays: [
+    holiday("Term 1 Holiday", 5, 1, 5, 23),
+    holiday("Term 2 Holiday", 8, 21, 9, 12),
+    holiday("End of Year Holiday", 12, 4, 1, 30, 1),
+  ],
+};
+
+const calendarFor = (year: number) => (year >= 2027 ? FROM_2027 : BEFORE_2027);
+
 import { getLocalDateString } from "@/lib/hooks/utils";
 
 function formatDate(year: number, month: number, day: number) {
@@ -51,13 +77,14 @@ export function buildUgandaAcademicTerms(schoolId: string, academicYear: string)
 
   // The latest term that has started: during a break (and after Term 3) that
   // is the term just finished, not Term 1.
-  const currentIndex = TERM_TEMPLATE.reduce(
+  const { terms } = calendarFor(year);
+  const currentIndex = terms.reduce(
     (latest, term, index) =>
       isCurrentDateInRange(formatDate(year, term.startMonth, term.startDay), `${year}-12-31`) ? index : latest,
     0,
   );
 
-  return TERM_TEMPLATE.map((term, index) => {
+  return terms.map((term, index) => {
     const startDate = formatDate(year, term.startMonth, term.startDay);
     const endDate = formatDate(year, term.endMonth, term.endDay);
 
@@ -77,7 +104,8 @@ export function buildUgandaAcademicTerms(schoolId: string, academicYear: string)
 
 export function buildUgandaCalendarEvents(schoolId: string, academicYear: string) {
   const year = Number(academicYear);
-  const termEvents = TERM_TEMPLATE.map((term) => ({
+  const { terms, holidays } = calendarFor(year);
+  const termEvents = terms.map((term) => ({
     school_id: schoolId,
     title: `${term.name} Opens`,
     description:
@@ -89,9 +117,7 @@ export function buildUgandaCalendarEvents(schoolId: string, academicYear: string
     end_date: formatDate(year, term.startMonth, term.startDay),
   }));
 
-  const holidayEvents = HOLIDAY_TEMPLATE.map((holiday) => {
-    const entry = holiday as HolidayTemplateEntry;
-
+  const holidayEvents = holidays.map((holiday) => {
     return {
       school_id: schoolId,
       title: holiday.title,
@@ -99,7 +125,7 @@ export function buildUgandaCalendarEvents(schoolId: string, academicYear: string
         "Preloaded holiday window based on the official Uganda school term pattern. Headteachers can tweak dates later if a new circular is issued.",
       event_type: "holiday",
       start_date: formatDate(year, holiday.startMonth, holiday.startDay),
-      end_date: formatDate(year + (entry.offsetYear || 0), holiday.endMonth, holiday.endDay),
+      end_date: formatDate(year + (holiday.offsetYear || 0), holiday.endMonth, holiday.endDay),
     };
   });
 

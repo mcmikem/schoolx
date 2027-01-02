@@ -79,6 +79,15 @@ describe("classical report calculations", () => {
     });
   });
 
+  it("gives lower primary marks and an average but no division", () => {
+    expect(summarizeClassicReport([exam(80), exam(75), exam(70), exam(65)], "P.2")).toMatchObject({
+      average: 72.5,
+      aggregate: null,
+      division: "Not applicable",
+      isRankable: true,
+    });
+  });
+
   it("does not award a primary division to nursery or an incomplete old-secondary subject set", () => {
     expect(summarizeClassicReport([exam(80)], "Baby Class")).toMatchObject({
       division: "Not applicable",

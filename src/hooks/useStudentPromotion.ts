@@ -1,8 +1,10 @@
-import { useState, useCallback } from "react";
-import { supabase } from "@/lib/supabase";
-import { withTimeout, timeoutFallback } from "@/lib/hooks/utils";
+import { useCallback, useState } from "react";
 import { DEMO_CLASSES } from "@/lib/demo-data";
 import type { StudentWithClass } from "@/lib/hooks/students";
+import { timeoutFallback, withTimeout } from "@/lib/hooks/utils";
+import { parseClassName } from "@/lib/rollover";
+import { loadCarriedBalances, saveCarriedBalances } from "@/lib/rollover-fees";
+import { supabase } from "@/lib/supabase";
 import type { CreateStudentInput } from "@/types";
 
 export type StudentAction = "promote" | "repeat" | "demote" | "skip";
@@ -52,8 +54,6 @@ export function useStudentPromotion(
   const [showDemoteModal, setShowDemoteModal] = useState<string | null>(null);
   const [demoteReason, setDemoteReason] = useState("");
   const [demoteClass, setDemoteClass] = useState("");
-  const [autoPromoting, setAutoPromoting] = useState(false);
-  const [autoPromoteResult, setAutoPromoteResult] = useState<any>(null);
 
   const fetchPromotionClasses = useCallback(async () => {
     if (!schoolId) return;
@@ -216,12 +216,19 @@ export function useStudentPromotion(
     }
     setPromoting(true);
     try {
-      let user_id = "demo-user";
-      if (!isDemo) {
-        const {
-          data: { user: authUser },
-        } = await supabase.auth.getUser();
-        user_id = authUser?.id || user_id;
+      // The history row points at the app's user record, not the sign-in id.
+      const user_id = user?.id ?? null;
+
+      // Fee balances are worked out before anyone moves, while the old class is on record.
+      if (!isDemo && schoolId) {
+        const moves: Record<string, string[]> = {};
+        for (const id of selectedArray) {
+          const chosen = studentActions[id];
+          const target =
+            chosen?.action === "promote" ? toClass : chosen?.action === "demote" ? chosen.targetClassId : undefined;
+          if (target) moves[target] = [...(moves[target] ?? []), id];
+        }
+        await saveCarriedBalances(schoolId, await loadCarriedBalances(schoolId, moves, academicYear));
       }
 
       let promoted = 0,
@@ -359,59 +366,24 @@ export function useStudentPromotion(
     }
   };
 
-  const getNextClassOptions = () => {
-    if (!fromClass) return [];
-    const currentClass = promotionClasses.find((c) => c.id === fromClass);
-    if (!currentClass) return [];
-    const levelNum = parseInt(currentClass.level.replace(/\D/g, ""));
-    if (currentClass.level === "P.7" || currentClass.level.includes("P7"))
-      return promotionClasses.filter((c) => c.level.includes("S.1") || c.level.includes("S1"));
-    if (currentClass.level === "S.4" || currentClass.level.includes("S4"))
-      return promotionClasses.filter((c) => c.level.includes("S.5") || c.level.includes("S5"));
-    const nextLevel = levelNum + 1;
-    return promotionClasses.filter((c) => parseInt(c.level.replace(/\D/g, "")) === nextLevel);
+  // Classes one step away on the ladder, nursery included.
+  const classesBeside = (step: 1 | -1) => {
+    const current = promotionClasses.find((c) => c.id === fromClass);
+    const place = current ? parseClassName(current.name) : null;
+    if (!place) return [];
+    return promotionClasses.filter((c) => {
+      const other = parseClassName(c.name);
+      return other?.section === place.section && other.rank === place.rank + step;
+    });
   };
 
-  const getPrevClassOptions = () => {
-    if (!fromClass) return [];
-    const currentClass = promotionClasses.find((c) => c.id === fromClass);
-    if (!currentClass) return [];
-    const levelNum = parseInt(currentClass.level.replace(/\D/g, ""));
-    if (levelNum <= 1) return [];
-    const prevLevel = levelNum - 1;
-    return promotionClasses.filter((c) => parseInt(c.level.replace(/\D/g, "")) === prevLevel);
-  };
+  const getNextClassOptions = () => classesBeside(1);
+  const getPrevClassOptions = () => classesBeside(-1);
 
   const actionCounts = {
     promote: Object.values(studentActions).filter((a) => a.action === "promote").length,
     repeat: Object.values(studentActions).filter((a) => a.action === "repeat").length,
     demote: Object.values(studentActions).filter((a) => a.action === "demote").length,
-  };
-
-  const handleAutoPromote = async () => {
-    if (!schoolId) {
-      toast.error("No school selected");
-      return;
-    }
-    const year = academicYear || new Date().getFullYear().toString();
-    setAutoPromoting(true);
-    setAutoPromoteResult(null);
-    try {
-      const res = await fetch("/api/automation/auto-promote/", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ schoolId, academicYear: year }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Auto-promotion failed");
-      setAutoPromoteResult(data);
-      toast.success(`Auto-promotion complete: ${data.summary.promoted} promoted, ${data.summary.retained} retained`);
-      fetchPromotionHistory();
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Auto-promotion failed");
-    } finally {
-      setAutoPromoting(false);
-    }
   };
 
   return {
@@ -432,8 +404,6 @@ export function useStudentPromotion(
     setDemoteReason,
     demoteClass,
     setDemoteClass,
-    autoPromoting,
-    autoPromoteResult,
     fetchPromotionClasses,
     fetchPromotionStudents,
     fetchPromotionHistory,
@@ -445,6 +415,5 @@ export function useStudentPromotion(
     getNextClassOptions,
     getPrevClassOptions,
     actionCounts,
-    handleAutoPromote,
   };
 }

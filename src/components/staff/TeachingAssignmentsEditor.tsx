@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import MaterialIcon from "@/components/MaterialIcon";
+import { subjectsForClass } from "@/lib/subject-level";
 
 /**
  * One teacher's workload: which subjects they teach in which classes.
@@ -21,6 +22,7 @@ interface ClassOption {
 interface SubjectOption {
   id: string;
   name: string;
+  level?: string | null;
 }
 
 /** Drop incomplete rows and duplicate (class, subject) pairs. */
@@ -91,6 +93,12 @@ export function TeachingAssignmentsEditor({ classes, subjects, value, onChange }
     });
   };
 
+  // The class's own subjects, plus anything already ticked so it can be unticked.
+  const offeredFor = (row: TeachingAssignment) => {
+    const fitting = subjectsForClass(subjects, classes.find((cls) => cls.id === row.class_id)?.name);
+    return subjects.filter((subject) => fitting.includes(subject) || row.subject_ids.includes(subject.id));
+  };
+
   return (
     <div className="space-y-3">
       {rows.map((row, index) => (
@@ -130,7 +138,7 @@ export function TeachingAssignmentsEditor({ classes, subjects, value, onChange }
             </p>
           ) : (
             <div className="grid grid-cols-2 gap-2 max-h-32 overflow-y-auto">
-              {subjects.map((subject) => (
+              {offeredFor(row).map((subject) => (
                 <label
                   key={subject.id}
                   className="flex items-center gap-2 text-sm text-[var(--t1)] min-h-[32px] cursor-pointer"

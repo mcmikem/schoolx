@@ -1,9 +1,11 @@
 "use client";
 
-import MaterialIcon from "@/components/MaterialIcon";
-import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/Card";
-import { Button } from "@/components/ui";
+import { useState } from "react";
 import { EmptyState } from "@/components/EmptyState";
+import MaterialIcon from "@/components/MaterialIcon";
+import YearPromotion from "@/components/promotion/YearPromotion";
+import { Button } from "@/components/ui";
+import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/Card";
 import { TableSkeleton } from "@/components/ui/Skeleton";
 import type { StudentAction, StudentActionMap } from "@/hooks/useStudentPromotion";
 
@@ -23,9 +25,8 @@ interface PromotionStudent {
 
 interface StudentPromotionPanelProps {
   lowBandwidthMode?: boolean;
-  onAutoPromote: () => void;
-  autoPromoting: boolean;
-  autoPromoteResult: any;
+  canPromoteSchool: boolean;
+  onPromoted: () => void;
   selectedStudents: Set<string>;
   actionCounts: { promote: number; repeat: number; demote: number };
   promotionClasses: ClassData[];
@@ -55,9 +56,8 @@ interface StudentPromotionPanelProps {
 
 export default function StudentPromotionPanel({
   lowBandwidthMode = false,
-  onAutoPromote,
-  autoPromoting,
-  autoPromoteResult,
+  canPromoteSchool,
+  onPromoted,
   selectedStudents,
   actionCounts,
   promotionClasses,
@@ -84,6 +84,8 @@ export default function StudentPromotionPanel({
   setDemoteReason,
   confirmDemote,
 }: StudentPromotionPanelProps) {
+  const [autoOpen, setAutoOpen] = useState(false);
+
   return (
     <>
       {lowBandwidthMode && (
@@ -92,63 +94,24 @@ export default function StudentPromotionPanel({
         </div>
       )}
 
-      <div className="flex gap-3 mb-6 flex-wrap">
-        <Button onClick={onAutoPromote} disabled={autoPromoting} className="bg-teal-600 hover:bg-teal-700 text-white">
-          <MaterialIcon icon="auto_fix_high" style={{ fontSize: 18 }} />
-          {autoPromoting ? "Auto-Promoting..." : "Auto-Promote All Students"}
-        </Button>
-      </div>
-
-      {autoPromoteResult && (
-        <Card className="mb-6">
-          <CardHeader>
-            <CardTitle>Auto-Promotion Results</CardTitle>
-          </CardHeader>
-          <CardBody>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
-              <div className="text-center p-3 rounded-xl bg-green-50">
-                <div className="text-2xl font-bold text-green-600">{autoPromoteResult.summary.promoted}</div>
-                <div className="text-xs text-green-700">Promoted</div>
-              </div>
-              <div className="text-center p-3 rounded-xl bg-yellow-50">
-                <div className="text-2xl font-bold text-yellow-600">{autoPromoteResult.summary.retained}</div>
-                <div className="text-xs text-yellow-700">Retained</div>
-              </div>
-              <div className="text-center p-3 rounded-xl bg-red-50">
-                <div className="text-2xl font-bold text-red-600">{autoPromoteResult.summary.errors}</div>
-                <div className="text-xs text-red-700">Errors</div>
-              </div>
-              <div className="text-center p-3 rounded-xl bg-blue-50">
-                <div className="text-2xl font-bold text-blue-600">{autoPromoteResult.summary.total}</div>
-                <div className="text-xs text-blue-700">Total Processed</div>
-              </div>
-            </div>
-            {autoPromoteResult.results.promoted.length > 0 && (
-              <div className="mb-4">
-                <h4 className="text-sm font-semibold text-green-700 mb-2">Promoted Students</h4>
-                <div className="max-h-40 overflow-y-auto space-y-1">
-                  {autoPromoteResult.results.promoted.map((result: any, index: number) => (
-                    <div key={index} className="text-sm text-green-700 bg-green-50 px-3 py-1.5 rounded-lg">
-                      {result.name}: {result.fromClass} &rarr; {result.toClass}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-            {autoPromoteResult.results.retained.length > 0 && (
-              <div>
-                <h4 className="text-sm font-semibold text-yellow-700 mb-2">Retained Students</h4>
-                <div className="max-h-40 overflow-y-auto space-y-1">
-                  {autoPromoteResult.results.retained.map((result: any, index: number) => (
-                    <div key={index} className="text-sm text-yellow-700 bg-yellow-50 px-3 py-1.5 rounded-lg">
-                      {result.name}: {result.reason}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </CardBody>
-        </Card>
+      {canPromoteSchool && (
+        <div className="mb-6">
+          <Button
+            onClick={() => setAutoOpen((open) => !open)}
+            aria-expanded={autoOpen}
+            className="bg-teal-600 hover:bg-teal-700 text-white"
+          >
+            <MaterialIcon icon="auto_fix_high" style={{ fontSize: 18 }} />
+            {autoOpen ? "Close auto-promotion" : "Auto-Promote All Students"}
+          </Button>
+          {autoOpen && (
+            <Card className="mt-4">
+              <CardBody>
+                <YearPromotion onDone={onPromoted} />
+              </CardBody>
+            </Card>
+          )}
+        </div>
       )}
 
       {selectedStudents.size > 0 && (
@@ -184,7 +147,8 @@ export default function StudentPromotionPanel({
                   No classes available
                 </div>
               ) : (
-                <select aria-label="From class"
+                <select
+                  aria-label="From class"
                   value={fromClass}
                   onChange={(e) => setFromClass(e.target.value)}
                   className="w-full px-4 py-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--on-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/20"
@@ -205,7 +169,8 @@ export default function StudentPromotionPanel({
                   No classes available
                 </div>
               ) : (
-                <select aria-label="Promote to class"
+                <select
+                  aria-label="Promote to class"
                   value={toClass}
                   onChange={(e) => setToClass(e.target.value)}
                   className="w-full px-4 py-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--on-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/20"
@@ -268,7 +233,8 @@ export default function StudentPromotionPanel({
                         return (
                           <tr key={student.id}>
                             <td>
-                              <input aria-label="Select student"
+                              <input
+                                aria-label="Select student"
                                 type="checkbox"
                                 checked={selectedStudents.has(student.id)}
                                 onChange={() => toggleStudent(student.id)}
@@ -359,7 +325,9 @@ export default function StudentPromotionPanel({
                   {promotionHistory.map((entry, index) => (
                     <tr key={index}>
                       <td className="text-sm">{new Date(entry.promoted_at).toLocaleDateString()}</td>
-                      <td className="text-sm">{entry.student_id?.substring(0, 8)}...</td>
+                      <td className="text-sm">
+                        {entry.students ? `${entry.students.first_name} ${entry.students.last_name}` : "Removed pupil"}
+                      </td>
                       <td className="text-sm">{entry.from_classes?.name}</td>
                       <td className="text-sm">{entry.to_classes?.name}</td>
                       <td>
@@ -399,8 +367,11 @@ export default function StudentPromotionPanel({
             </div>
             <div className="p-6">
               <div className="mb-4">
-                <label className="block text-sm font-medium mb-2 text-[var(--on-surface)]" htmlFor="demote-to-class">Demote to Class</label>
-                <select id="demote-to-class"
+                <label className="block text-sm font-medium mb-2 text-[var(--on-surface)]" htmlFor="demote-to-class">
+                  Demote to Class
+                </label>
+                <select
+                  id="demote-to-class"
                   value={demoteClass}
                   onChange={(e) => setDemoteClass(e.target.value)}
                   className="w-full px-4 py-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--on-surface)]"
@@ -415,8 +386,11 @@ export default function StudentPromotionPanel({
                 </select>
               </div>
               <div className="mb-5">
-                <label className="block text-sm font-medium mb-2 text-[var(--on-surface)]" htmlFor="reason">Reason</label>
-                <textarea id="reason"
+                <label className="block text-sm font-medium mb-2 text-[var(--on-surface)]" htmlFor="reason">
+                  Reason
+                </label>
+                <textarea
+                  id="reason"
                   value={demoteReason}
                   onChange={(e) => setDemoteReason(e.target.value)}
                   className="w-full px-4 py-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--on-surface)] resize-none"

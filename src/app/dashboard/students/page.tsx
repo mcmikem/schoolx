@@ -1,46 +1,46 @@
 "use client";
-import { useOnlineStatus } from "@/lib/offline";
-import { useRegistrySummary } from "@/lib/hooks/useRegistrySummary";
-import { fetchAllStudents } from "@/lib/hooks/students";
-import { isLiteMode, PERFORMANCE_EVENT } from "@/lib/performance-mode";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import BulkImport from "@/components/BulkImport";
+import { isRouteAllowed } from "@/components/dashboard/AccessControlGuard";
+import { StaleDataNotice } from "@/components/dashboard/StaleDataNotice";
 import MaterialIcon from "@/components/MaterialIcon";
-import { PageErrorBoundary } from "@/components/PageErrorBoundary";
 import { OwlyTrigger } from "@/components/owly/OwlyTrigger";
+import { PageErrorBoundary } from "@/components/PageErrorBoundary";
 import { SendSMSModal } from "@/components/SendSMSModal";
 import StudentDetailPanel from "@/components/students/StudentDetailPanel";
 import { useStudentImport } from "@/components/students/StudentImportModal";
 import StudentPromotionPanel from "@/components/students/StudentPromotionPanel";
 import StudentRegistryPanel, { type StudentBulkPatch } from "@/components/students/StudentRegistryPanel";
-import { HouseMeta, AttendanceStatusMeta } from "@/components/students/types";
 import StudentRetentionPanel from "@/components/students/StudentRetentionPanel";
 import StudentTransfersPanel from "@/components/students/StudentTransfersPanel";
 import StudentWorkspaceShell from "@/components/students/StudentWorkspaceShell";
+import { AttendanceStatusMeta, HouseMeta } from "@/components/students/types";
 import { useToast } from "@/components/Toast";
 import { Button } from "@/components/ui/index";
 import { Modal } from "@/components/ui/Modal";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { StaleDataNotice } from "@/components/dashboard/StaleDataNotice";
 import { TabPanel } from "@/components/ui/Tabs";
 import { useStudentDropouts } from "@/hooks/useStudentDropouts";
 import { useStudentPromotion } from "@/hooks/useStudentPromotion";
 import { useStudentTransfers } from "@/hooks/useStudentTransfers";
 import { useAcademic } from "@/lib/academic-context";
 import { useAuth } from "@/lib/auth-context";
-import { isRouteAllowed } from "@/components/dashboard/AccessControlGuard";
 import { DEMO_ATTENDANCE } from "@/lib/demo-data";
 import { useClasses, useStudents } from "@/lib/hooks";
+import { fetchAllStudents } from "@/lib/hooks/students";
 import { useKeyboardShortcuts } from "@/lib/hooks/useKeyboardShortcuts";
+import { useRegistrySummary } from "@/lib/hooks/useRegistrySummary";
 import { useUrlSyncedFilters } from "@/lib/hooks/useUrlSyncedFilters";
 import { dedupeRead, withTimeout } from "@/lib/hooks/utils";
 import { loadSchoolHouses } from "@/lib/houses";
 import { logger } from "@/lib/logger";
-import { supabase } from "@/lib/supabase";
+import { useOnlineStatus } from "@/lib/offline";
+import { isLiteMode, PERFORMANCE_EVENT } from "@/lib/performance-mode";
 import { canAccess, isClassScopedRole, type UserRole } from "@/lib/roles";
 import { filterStudents, sortStudents } from "@/lib/students/registry";
+import { supabase } from "@/lib/supabase";
 import { useTablePreferences } from "@/lib/useTablePreferences";
 
 type StudentWorkspaceTab = "registry" | "transfers" | "dropouts" | "promotion";
@@ -1054,9 +1054,12 @@ export default function StudentHubPage() {
         <TabPanel activeTab={activeTab} tabId="promotion">
           <StudentPromotionPanel
             lowBandwidthMode={isConstrainedNetwork}
-            onAutoPromote={promotion.handleAutoPromote}
-            autoPromoting={promotion.autoPromoting}
-            autoPromoteResult={promotion.autoPromoteResult}
+            canPromoteSchool={["super_admin", "school_admin", "admin", "headmaster"].includes(user?.role || "")}
+            onPromoted={() => {
+              void refetch();
+              void promotion.fetchPromotionStudents();
+              void fetchPromotionHistory();
+            }}
             selectedStudents={promotion.selectedStudents}
             actionCounts={promotion.actionCounts}
             promotionClasses={promotion.promotionClasses}

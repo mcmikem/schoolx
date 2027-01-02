@@ -4,6 +4,7 @@ import {
   carriedBalances,
   newSchoolYear,
   planRollover,
+  repeatReasons,
   rolledOverRecently,
 } from "../lib/rollover";
 
@@ -88,5 +89,24 @@ describe("fee balances across a class change", () => {
 
     expect(owes(moved, ["2026"])).toBe(owes(pupil, ["2026"]));
     expect(owes(moved, ["2026", "2027"])).toBe(owes(pupil, ["2026"]) + 400000);
+  });
+});
+
+describe("auto promotion rules", () => {
+  const rules = { passMark: 50, minAttendance: 75, maxFailed: 2 };
+
+  it("holds nobody back for records that were never entered", () => {
+    expect(repeatReasons(undefined, rules)).toEqual([]);
+    expect(repeatReasons({ subjects: [80], daysMarked: 0, daysPresent: 0 }, rules)).toEqual([]);
+    // A register taken a few times all year is not a record of attendance.
+    expect(repeatReasons({ subjects: [80], daysMarked: 3, daysPresent: 0 }, rules)).toEqual([]);
+  });
+
+  it("says why a pupil should repeat", () => {
+    expect(repeatReasons({ subjects: [30, 35, 38, 90], daysMarked: 40, daysPresent: 20 }, rules)).toEqual([
+      "average 48%",
+      "3 subjects below 40",
+      "attendance 50%",
+    ]);
   });
 });

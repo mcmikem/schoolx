@@ -437,9 +437,10 @@ describe("Production Hardening Regression Tests", () => {
   });
 
   describe("Cron Configuration", () => {
-    it("should have auto-promote cron in vercel.json", () => {
+    it("should not promote pupils on a schedule", () => {
+      // The old job moved pupils with no preview and misread nursery classes.
       const vercel = require("fs").readFileSync(require("path").join(process.cwd(), "vercel.json"), "utf8");
-      expect(vercel).toContain("auto-promote");
+      expect(vercel).not.toContain("auto-promote");
     });
 
     it("should have auto-payroll cron in vercel.json", () => {
@@ -990,8 +991,8 @@ describe("Student totals agree across screens", () => {
   });
 
   it("reads every pupil a page at a time before the year rollover", () => {
-    const src = read("src/app/dashboard/rollover/page.tsx");
-    expect(src).toContain(".range(from, from + 999)");
+    const src = read("src/components/promotion/YearPromotion.tsx");
+    expect(src).toContain("page(from, from + 999)");
   });
 
   it("offers an uncapped head count for screens that do not load rows", () => {

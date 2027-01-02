@@ -260,7 +260,10 @@ export function generateUgandaPrimaryBody(input: UgandaPrintInput): string {
   })();
 
   // Callers pass "Division I", "DIV 2" or "I"; print the word once, on one line.
-  const divisionValue = totals.division.trim().replace(/^div(ision)?\b\.?:?\s*/i, "");
+  const divisionValue = totals.division
+    .trim()
+    .replace(/^not applicable$/i, "")
+    .replace(/^div(ision)?\b\.?:?\s*/i, "");
   const divisionCell = `<span style="white-space:nowrap;">${
     /^([IVX]+|[1-9]|U)$/i.test(divisionValue) ? `DIV ${escapeHtml(divisionValue)}` : escapeHtml(divisionValue || "—")
   }</span>`;

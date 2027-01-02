@@ -160,3 +160,45 @@ export function rolledOverRecently(saved: SavedRollover | null, today: Date): bo
   if (!saved?.completed_at || saved.status === "incomplete") return false;
   return today.getTime() - new Date(saved.completed_at).getTime() < 183 * 24 * 60 * 60 * 1000;
 }
+
+export interface PromotionRules {
+  /** Lowest average, out of 100, to move up. */
+  passMark: number;
+  /** Lowest share of marked days attended, out of 100. */
+  minAttendance: number;
+  /** Most subjects below 40 a pupil may have and still move up. */
+  maxFailed: number;
+}
+
+/** Fewer marked days than this say too little to hold a pupil back. */
+export const MIN_DAYS_MARKED = 20;
+
+export const DEFAULT_RULES: PromotionRules = { passMark: 50, minAttendance: 75, maxFailed: 2 };
+
+export interface PupilRecord {
+  /** Per subject percentage. */
+  subjects: number[];
+  daysMarked: number;
+  daysPresent: number;
+}
+
+export const averageOf = (record?: PupilRecord) =>
+  record?.subjects.length ? record.subjects.reduce((sum, mark) => sum + mark, 0) / record.subjects.length : null;
+
+/**
+ * Why a pupil should repeat; empty means move up. A rule with no records to
+ * judge by holds nobody back: an unentered mark is not a failed one.
+ */
+export function repeatReasons(record: PupilRecord | undefined, rules: PromotionRules): string[] {
+  if (!record) return [];
+  const reasons: string[] = [];
+  const average = averageOf(record);
+  if (average !== null && average < rules.passMark) reasons.push(`average ${Math.round(average)}%`);
+  const failed = record.subjects.filter((mark) => mark < 40).length;
+  if (failed > rules.maxFailed) reasons.push(`${failed} subjects below 40`);
+  if (record.daysMarked >= MIN_DAYS_MARKED) {
+    const attendance = (record.daysPresent / record.daysMarked) * 100;
+    if (attendance < rules.minAttendance) reasons.push(`attendance ${Math.round(attendance)}%`);
+  }
+  return reasons;
+}

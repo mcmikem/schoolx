@@ -1,17 +1,21 @@
 "use client";
 import Image from "next/image";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { QRCodeSVG } from "qrcode.react";
+import { createElement, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { EmptyState } from "@/components/EmptyState";
 import MaterialIcon from "@/components/MaterialIcon";
 import { VideoLessonButton } from "@/components/onboarding/VideoLesson";
 import { OwlyHelpLink } from "@/components/owly/OwlyHelpLink";
 import { PageErrorBoundary } from "@/components/PageErrorBoundary";
+import ReportTemplatesCard from "@/components/reports/ReportTemplatesCard";
 import {
-  generateUgandaPrimaryBody,
   generateNurseryReportBody,
+  generateUgandaPrimaryBody,
   ugandaDocumentShell,
 } from "@/components/reports/ugandaPrimaryReport";
+import { AssessmentMaximumsCard, ReportRowsCard, TermGradeBasisCard } from "@/components/settings/AcademicSettings";
 import { useToast } from "@/components/Toast";
 import { Card, CardBody } from "@/components/ui/Card";
 import { Button } from "@/components/ui/index";
@@ -19,19 +23,20 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import PersonInitials from "@/components/ui/PersonInitials";
 import SearchField from "@/components/ui/SearchField";
 import { useAcademic } from "@/lib/academic-context";
+import { alevelPoints, collapsePaperRows, isUpperSecondaryClass, PAPER_ASSESSMENT_TYPES } from "@/lib/alevel-report";
 import { APP_NAME } from "@/lib/app-name";
 import { useAuth } from "@/lib/auth-context";
 import {
   type CBCSubjectEntry,
   calculateCBCSubject,
   cbcIdentifierValue,
-  generateCBCReportHTML,
   combineCBCReportHTML,
+  generateCBCReportHTML,
   summarizeCBCSubjects,
 } from "@/lib/cbc-report";
 import { DEMO_GRADES, DEMO_SUBJECTS } from "@/lib/demo-data";
 import { computeFeeClearance, type FeeClearance } from "@/lib/fee-clearance";
-import { type ReportLayoutId, detectLevelFromClass, resolveUseBot, SETTING_KEYS } from "@/lib/grading-tracks";
+import { detectLevelFromClass, type ReportLayoutId, resolveUseBot, SETTING_KEYS } from "@/lib/grading-tracks";
 import {
   useClasses,
   useFeeAdjustments,
@@ -42,32 +47,13 @@ import {
   useSubjects,
 } from "@/lib/hooks";
 import { isTimeoutResult, timeoutFallback, withTimeout } from "@/lib/hooks/utils";
-import { buildReportConfigSnapshot } from "@/lib/report-config-snapshot";
 import { logger } from "@/lib/logger";
-import { supabase } from "@/lib/supabase";
+import { mediaUrl } from "@/lib/media-url";
 import { openPrintWindow, printWhenReady, writePrintDocument } from "@/lib/print-window";
 import { writeAnalysisRemark } from "@/lib/report-analysis";
-import { competencyBadge, reportGradeColor } from "@/lib/report-card-presentation";
-import {
-  buildSecondarySummaryMarkup,
-  isLowerSecondaryClass,
-  SECONDARY_SUMMARY_STYLES,
-  summaryAverage,
-  summaryBand,
-} from "@/lib/secondary-summary-report";
-import { QRCodeSVG } from "qrcode.react";
 import { qrBlockHtml, watermarkHtml } from "@/lib/report-brand";
-import {
-  REPORT_TEMPLATES_KEY,
-  TEMPLATE_MARKS,
-  parseReportTemplates,
-  templateBasis,
-  type ReportTemplate,
-} from "@/lib/report-templates";
-import { rowsForBasis, type GradeBasisType } from "@/lib/uganda-report";
-import ReportTemplatesCard from "@/components/reports/ReportTemplatesCard";
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { competencyBadge, reportGradeColor } from "@/lib/report-card-presentation";
+import { buildReportConfigSnapshot } from "@/lib/report-config-snapshot";
 import { searchReportList } from "@/lib/report-list";
 import {
   suggestClassTeacherRemark,
@@ -76,30 +62,45 @@ import {
   suggestHeadTeacherRemark,
   suggestSubjectRemark,
 } from "@/lib/report-remarks";
-import { PAPER_ASSESSMENT_TYPES, alevelPoints, collapsePaperRows, isUpperSecondaryClass } from "@/lib/alevel-report";
 import { followingTerm, nextTermRequirements, type ReportRequirement } from "@/lib/report-requirements";
-import { classicReportSubject, rankCompleteReports, summarizeClassicReport } from "@/lib/report-summary";
 import {
-  REPORT_ROWS_KEY,
-  TERM_GRADE_BASIS_KEY,
   groupSubjectDetails,
   parseReportRows,
   parseTermGradeBasis,
-  resolveReportRows,
+  REPORT_ROWS_KEY,
   type ReportRowsConfig,
+  resolveReportRows,
+  TERM_GRADE_BASIS_KEY,
   type TermGradeBasis,
 } from "@/lib/report-rows";
-import { loadSchoolSettings } from "@/lib/school-settings";
-import { AssessmentMaximumsCard, ReportRowsCard, TermGradeBasisCard } from "@/components/settings/AcademicSettings";
-import { canSendSms } from "@/lib/sms-permissions";
+import { classicReportSubject, rankCompleteReports, summarizeClassicReport } from "@/lib/report-summary";
 import {
+  parseReportTemplates,
+  REPORT_TEMPLATES_KEY,
+  type ReportTemplate,
+  TEMPLATE_MARKS,
+  templateBasis,
+} from "@/lib/report-templates";
+import { loadSchoolSettings } from "@/lib/school-settings";
+import {
+  buildSecondarySummaryMarkup,
+  isLowerSecondaryClass,
+  SECONDARY_SUMMARY_STYLES,
+  summaryAverage,
+  summaryBand,
+} from "@/lib/secondary-summary-report";
+import { canSendSms } from "@/lib/sms-permissions";
+import { subjectsForClass, taughtSubjects } from "@/lib/subject-level";
+import { supabase } from "@/lib/supabase";
+import {
+  bucketUgandaSubject,
+  type GradeBasisType,
+  isPleCoreSubject,
   orderUgandaSubjects,
+  rowsForBasis,
   sumUgandaTotals,
   type UgandaSubjectResult,
-  isPleCoreSubject,
-  bucketUgandaSubject,
 } from "@/lib/uganda-report";
-import { mediaUrl } from "@/lib/media-url";
 
 interface StudentReport {
   studentId: string;
@@ -395,13 +396,6 @@ export default function ReportCardsPage() {
   const { classes } = useClasses(school?.id);
   const { staff } = useStaff(school?.id);
   const { subjects } = useSubjects(school?.id);
-  const nurserySubjectNames = new Set([
-    "Social Development",
-    "Language Development",
-    "Health Habits",
-    "Mathematical Concepts",
-    "Reading and Writing",
-  ]);
   const { students: classStudents } = useStudents(school?.id, { limit: 5000 });
   const [subjectTeachers, setSubjectTeachers] = useState<Record<string, Record<string, string[]>>>({});
   const { payments } = useFeePayments(school?.id, 1, 5000, true);
@@ -576,8 +570,7 @@ export default function ReportCardsPage() {
       .join(", ");
   };
   const selectedClassStage = detectLevelFromClass(selectedClassName);
-  const reportSubjects =
-    selectedClassStage === "nursery" ? subjects.filter((s: any) => nurserySubjectNames.has(s.name)) : subjects;
+  const reportSubjects = subjectsForClass(subjects as any[], selectedClassName);
   const selectedForm = Number(selectedClassName.match(/(?:S\.?\s*)(\d+)/i)?.[1] || 0);
   const reportFormatGuidance =
     selectedClassStage === "nursery"
@@ -972,11 +965,18 @@ export default function ReportCardsPage() {
       // the missing subjects instead of looking complete). Fabricating rows for
       // every school subject (the old behaviour) is wrong; fabricating none is
       // also wrong — a missing mark is information, not absence of a subject.
-      const classSubjectIds = Object.keys(subjectTeachers[classId] || {});
+      // Only subjects that belong to this class: a nursery card with nothing
+      // fitting allocated lists the learning areas.
+      const offered = subjectsForClass(subjects as any[], className);
+      const assignedIds = Object.keys(subjectTeachers[classId] || {});
+      const classSubjectIds =
+        detectLevelFromClass(className) === "nursery"
+          ? taughtSubjects(subjects as any[], className, assignedIds).map((subject) => subject.id)
+          : assignedIds;
       const allSubjectDetails = [...subjectDetails];
       for (const subjId of classSubjectIds) {
         if (allSubjectDetails.some((sd) => sd.subjectId === subjId)) continue;
-        const sub = subjects.find((s: any) => s.id === subjId);
+        const sub = offered.find((s: any) => s.id === subjId);
         if (!sub) continue;
         allSubjectDetails.push({
           subjectId: subjId,
@@ -1095,7 +1095,12 @@ export default function ReportCardsPage() {
 
     const reportList: StudentReport[] = students.map((student) => {
       const studentRows = fetched.rows.filter((row: any) => row.student_id === student.id);
-      const subjectsCBC = reportSubjects.map((subject) => {
+      // What the class is taught, plus anything this pupil has marks in.
+      const taught = taughtSubjects(subjects as any[], className, Object.keys(subjectTeachers[classId] || {}));
+      const marked = (subjects as any[]).filter(
+        (subject) => !taught.includes(subject) && studentRows.some((row: any) => row.subject_id === subject.id),
+      );
+      const subjectsCBC = [...taught, ...marked].map((subject) => {
         const rows = studentRows.filter((row: any) => row.subject_id === subject.id);
         const u1ForSubj = rows.filter((row: any) => row.assessment_type === "u1");
         const u2ForSubj = rows.filter((row: any) => row.assessment_type === "u2");
@@ -2623,7 +2628,11 @@ export default function ReportCardsPage() {
             ${
               selectedClassStage !== "nursery" && reportFormat === "numerical"
                 ? `<div class="summary-card"><div class="summary-value">${report.position || "—"}</div><div class="summary-label">Position</div></div>
-                 <div class="summary-card"><div class="summary-value">${escapeHtml(report.division)}</div><div class="summary-label">Division</div></div>`
+                 ${
+                   report.division === "Not applicable"
+                     ? ""
+                     : `<div class="summary-card"><div class="summary-value">${escapeHtml(report.division)}</div><div class="summary-label">Division</div></div>`
+                 }`
                 : ""
             }
           </div>`
